@@ -146,6 +146,13 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results (if known): no QLoRA training has been run yet; no adapter or model metric is claimed.
 - Files changed / result files: `train/train_ehrsql_qlora.py`, `train/test_train_ehrsql_qlora.py`, `docs/LOG.md`; no new result file.
 
+### 2026-12-06 | Validation Agent | Approach selected for the survey's Validation component (E2)
+- What happened: compared three options for the Validation Agent on branch `feature/validation-agent`: the Text2SQL Dataset Analyzer, SQLDriller, and a lightweight hybrid. Inspected source code and tests, and ran the analyzer's bundled Spider demo and edge-case records locally.
+- Decision / change: use the Text2SQL Dataset Analyzer (Apache-2.0, pinned commit `f6ff1cc`) as a library in a separate Python 3.11 venv (`.venv-validation/`), with a thin project layer in `agentic_pipeline/agents/validation/`. From SQLDriller, use only its published corrected Spider labels, later. Consistency checks start with the analyzer's deterministic question-SQL rules. No database rows or MIMIC-III data go to external LLM APIs.
+- Why: the analyzer already provides parsing, schema, antipattern, consistency, and execution checks with a plugin registry that accepts our own checks (tested). SQLDriller needs Docker, Java, paid LLM calls, and long runs, and supports Spider/BIRD/Beaver only. Analyzer gaps found and to be handled by the new layer: it silently creates an empty database when one is missing, connects read-write, treats EHRSQL impossible questions (null SQL) as parse failures, lacks duplicate-ID/empty-question/multi-statement checks, and gives no overall per-example status.
+- Effect on results (if known): none; no validation results yet. Stage A and Stage B code, configs, splits, and results are unchanged.
+- Files changed / result files: `CLAUDE.md`, `agentic_pipeline/agents/validation/requirements.txt`, `.gitignore`, `agentic_pipeline/README.md`, `agentic_pipeline/agents/validation/docs/*.md`, `agentic_pipeline/docs/DEVELOPMENT_WORKFLOW.md`, `docs/LOG.md`; no result file.
+
 ---
 
 ## Open questions

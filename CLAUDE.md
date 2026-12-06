@@ -1,0 +1,106 @@
+# CLAUDE.md
+
+Instructions for Claude Code in this repository. `AGENTS.md` holds the original
+project rules (written for Stage A); they still apply unless this file says
+otherwise. Do not overwrite or casually edit `AGENTS.md`.
+
+## Project
+
+Final-year project: an agentic framework that fine-tunes a small language model
+(under 10B parameters) for Text-to-SQL, per organization. The design comes from
+the team's survey, *An Agentic Framework for Automated, Per-Organization
+Fine-Tuning of Small Language Models for Text-to-SQL: A Survey and Proposal*.
+The survey's framework has **not** been implemented or evaluated; never describe
+it as if it has.
+
+Main metric: execution accuracy (EX).
+
+## Stages (existing work: preserve it)
+
+- **Stage A**: Spider pipeline test. Protocol: `docs/PROTOCOL.md`, tasks:
+  `docs/TASKS.md`. Complete.
+- **Stage B**: EHRSQL MIMIC-III domain fine-tuning. Protocol:
+  `docs/STAGE_B_PROTOCOL.md`, tasks: `docs/STAGE_B_TASKS.md`. In progress
+  (SFT data prepared, QLoRA trainer added); still being refined.
+- Run history and decisions: `docs/LOG.md`. Results: `results/`.
+
+Do not change Stage A or Stage B code, configs, splits, results, or docs unless a
+change is necessary and the user approves it. Frozen settings (prompts, metrics,
+seeds, splits) stay frozen.
+
+## Current work: Validation Agent
+
+- Branch: `feature/validation-agent`. Check `git branch --show-current` and
+  `git status` before assuming state.
+- This branch is allowed to build the Validation component (survey component E2).
+  This overrides the "no agents" scope line in `AGENTS.md` **for validation only**.
+  Other agents (data generation, gatekeeper, feedback loop) remain out of scope.
+- **Never call validation work "Stage B".** Stage B means the EHRSQL fine-tuning
+  experiments.
+- **Start here:** `handoff/VALIDATION_HANDOFF.md` holds the current state,
+  the next build step, its specification, and verified analyzer facts.
+- **Folder layout:** `agentic_pipeline/README.md` is the map. Each agent lives
+  entirely in `agentic_pipeline/agents/<component>/` (README, docs,
+  requirements, yaml, code, tests). The Validation Agent is
+  `agentic_pipeline/agents/validation/`. Shared code goes in
+  `agentic_pipeline/common/` only when a second agent needs it. Do not create
+  folders for agents that are not being built.
+- `agentic_pipeline/agents/validation/docs/` (v2, 2026-12-06) is approved.
+  `DATA_CONTRACT.md` there is authoritative for input/output format, statuses,
+  and error codes.
+- **Approved approach (2026-12-06):** `vsabadosh/text2sql-dataset-analyzer` is
+  the base, installed as a pinned dependency
+  (`agentic_pipeline/agents/validation/requirements.txt`) in
+  `.venv-validation/` (Python 3.11). Our code is a thin layer that registers
+  extra analyzers with its `@register_analyzer` plugin registry and calls its
+  `run_pipeline`. Do not fork or vendor the analyzer. From SQLDriller, use only
+  its published corrected Spider labels for now.
+- Consistency check: start with the analyzer's deterministic question-SQL rules.
+- LLM-based checks: only where a method cited by the survey or the selected
+  implementation uses one, and never with database rows or MIMIC-III data sent
+  to an external API (decision to be confirmed when semantic checks start).
+
+### Validation principles (from the survey)
+
+- Execution success does not prove a query is correct; reference SQL can be wrong.
+- Test/evaluation examples get the same validation as training examples, but are
+  never used for training or agent-driven refinement, and are never auto-repaired.
+- Validation reports; it does not silently modify reference SQL. Uncertain cases
+  are `needs_review`.
+- EHRSQL `is_impossible` items have no SQL by design; they are not parse failures.
+- External LLM APIs receive only approved metadata. Do not send database rows
+  (especially MIMIC-III data) to external services.
+
+## Reuse before writing new code
+
+Existing utilities to reuse, not replace:
+
+- `harness/executor.py`: read-only SQLite execution (`mode=ro`, single
+  SELECT/WITH statement, timeout, error categories).
+- `harness/schema.py`: schema from `sqlite_master`.
+- `harness/scorer.py`, `harness/check_gold.py`: Spider EX scoring and gold checks.
+- `data/ehrsql.py`, `harness/ehrsql_scorer.py`, `harness/ehrsql_output.py`:
+  EHRSQL loading, abstention scoring, output cleaning.
+- `configs/ehrsql.yaml`: known gold-query failures per split.
+
+## Environment
+
+- User shell is **fish** on CachyOS Linux. Give fish-compatible commands
+  (`set -x VAR value`, `source .venv/bin/activate.fish`, no bash-only syntax).
+- System Python is 3.14. Never install packages globally; use a project venv
+  (`uv` is available). The dataset analyzer requires Python >=3.11 with pinned
+  dependencies, so it needs its own venv rather than the training stack.
+- Real training/evaluation runs on Kaggle (`docs/KAGGLE.md`). Raw data
+  (`data/raw/`) is not present locally by default and is git-ignored.
+
+## Working rules
+
+- Ask before downloading data or models, cloning repositories, or installing
+  packages.
+- Inspect files before making claims about them; do not rely on READMEs alone.
+- Explain proposed changes to existing files and get approval first.
+- One step at a time: finish, report the result, then wait before the next major
+  step.
+- Keep it simple: no new frameworks, agents, or abstractions unless needed.
+- Never invent results. Log manual decisions in `docs/LOG.md`.
+- No secrets in the repo.

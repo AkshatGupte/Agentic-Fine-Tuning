@@ -49,3 +49,13 @@ Thumbs.db
 # results/*.json          (run scores)
 # results/predictions/    (small per-example prediction files)
 # docs/, configs/, harness/, train/
+
+# ---------- Agentic pipeline (agents) ----------
+# one venv per agent, e.g. .venv-validation/
+.venv-*/
+.ruff_cache/
+.coverage
+htmlcov/
+.env.*
+!.env.example
+validation_reports/
