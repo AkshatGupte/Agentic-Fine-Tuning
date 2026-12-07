@@ -1,34 +1,31 @@
-# Validation Agent Handoff (2026-12-06)
+# Validation Agent Handoff (updated 2026-12-07)
 
-Start here when continuing Validation Agent development. Everything needed to
-begin **build step 2** is in this file and the files it links. Research,
-approach selection, the data contract, and environment setup are done and
-approved by the user. Do not reopen them unless the user asks.
+Start here when continuing Validation Agent development. Milestone M1 steps
+1–3 are done, committed, and tested. **The next session starts with step 4**
+(section 5). Sections 6–7 hold the context for everything after step 4.
 
-Stage A history is in `docs/LOG.md` and `docs/TASKS.md`; the project overview is `docs/PROJECT_OVERVIEW.md`.
+Research, approach, data contract, folder layout, and the step 1–3 code are
+approved. Do not reopen them unless the user asks.
 
 ## 0. First actions in the new session
 
-1. Read, in order: `CLAUDE.md`, this file,
-   `agentic_pipeline/README.md` (system map and folder rules),
-   `agentic_pipeline/agents/validation/README.md`,
+1. Read, in order: `CLAUDE.md`, this file, `docs/PROJECT_OVERVIEW.md`,
+   `agentic_pipeline/README.md`, `agentic_pipeline/agents/validation/README.md`,
    `agentic_pipeline/agents/validation/docs/DATA_CONTRACT.md`,
    `agentic_pipeline/agents/validation/docs/PLAN.md`,
    `agentic_pipeline/docs/DEVELOPMENT_WORKFLOW.md`.
-2. Check state: `git branch --show-current` (expect `feature/validation-agent`)
-   and `git status` (expect a clean working tree; the files in section 2 are
-   committed).
-3. Check the environment: `.venv-validation/bin/text2sql --help` runs, and
-   `~/nltk_data/corpora/wordnet.zip` exists.
-4. Start **build step 2** (section 5). The user approved the layout and the
-   contract; no further approval is needed to start writing step 2 code.
-5. After step 2 is done and tested, **stop and report** before step 3
-   (project rule: one step at a time).
-
-The user has ADHD and may have the `/i-have-adhd` output style on: lead with
-the next action, number steps, restate progress ("step 2 of 4 done"), give
-concrete time estimates, end with one next action. The user uses the **fish**
-shell; give fish-compatible commands.
+2. Check state:
+   - `git branch --show-current` → `feature/validation-agent`;
+   - `git log --oneline -3` → top commit `b11f6c4` (step 3 + docs), then
+     `5e94549` (step 2), `8403f2c` (approach);
+   - `git status` → clean (`survey_paper.pdf` in the repo root is git-ignored).
+3. Check the environment:
+   - `.venv-validation/bin/text2sql --help` runs;
+   - `~/nltk_data/corpora/wordnet.zip` exists;
+   - `.venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests -q`
+     → **114 passed**.
+4. Ask the user the step 4 data question (section 5.1), then run step 4.
+5. After step 4, **stop and report** (one step at a time).
 
 ## 1. What this is
 
@@ -38,12 +35,16 @@ Text-to-SQL: A Survey and Proposal*. The survey proposes it; nothing from the
 survey has been implemented or evaluated before this work. Never call this
 work "Stage B" (that means the EHRSQL fine-tuning experiments).
 
+It checks Text-to-SQL examples (Spider, EHRSQL) before they are used for
+training or evaluation and labels each one `accepted`, `rejected`, or
+`needs_review`, without changing the original.
+
 Survey requirements that shape the design:
 
 - Checks cover execution, consistency, and whether examples make sense,
   supported by analyst-corrected labels.
 - Accepted examples feed training; test examples get the same validation but
-  stay out of training and agent-driven refinement.
+  stay out of training and agent-driven refinement, and are never repaired.
 - Execution success is not proof of correctness; reference labels can be wrong
   (Qin et al. 2022; Jin et al. 2026: 52.8% BIRD, 66.1% Spider 2.0-Snow
   annotation errors).
@@ -51,240 +52,338 @@ Survey requirements that shape the design:
   filtering with noise injection, measuring time and cost, so output keeps
   per-check results and `duration_ms`.
 
-## 2. Repository state
+## 2. Repository state (2026-12-07)
 
-Branch `feature/validation-agent`. All files below are **committed** on this
-branch (commit "Validation agent: approach, data contract, folder structure,
-handoff", 2026-12-06), **not pushed**. Ask the user before pushing.
+Branch `feature/validation-agent`. Commits:
 
-| Path | State | Content |
+| Commit | Content | Pushed |
 |---|---|---|
-| `CLAUDE.md` | new | Project rules for Claude Code; validation scope and decisions |
-| `handoff/VALIDATION_HANDOFF.md` | new | This file |
-| `agentic_pipeline/README.md` | new | System map: survey loop, which agent lives where, folder rules |
-| `agentic_pipeline/docs/DEVELOPMENT_WORKFLOW.md` | new | Shared: Git and branches per agent, venv per agent (fish), tests, safety |
-| `agentic_pipeline/agents/validation/README.md` | new | What the Validation Agent does, file list with status, setup |
-| `agentic_pipeline/agents/validation/docs/DATA_CONTRACT.md` | new (v2) | Input/output format, statuses, roles, error codes. **Authoritative.** |
-| `agentic_pipeline/agents/validation/docs/PLAN.md` | new (v2) | Approach, layout, milestones M1–M3 |
-| `agentic_pipeline/agents/validation/requirements.txt` | new | Pinned analyzer commit + pytest |
-| `.gitignore` | modified | Adds `.venv-*/` (one venv per agent), `.ruff_cache/`, `.coverage`, `htmlcov/`, `.env.*`, `!.env.example`, `validation_reports/` |
-| `docs/LOG.md` | modified | Entry "2026-12-06 \| Validation Agent \| Approach selected …" |
-| `walkthrough-validation-architecture.html` | new (2026-12-07) | Interactive diagram of the current architecture, with input and output per step (replaces the 6 Dec layout diagram) |
-| `.venv-validation/` | new, ignored | Python 3.11.18 venv with the analyzer installed |
+| `8403f2c` | Approach, data contract, folder structure, first handoff | yes |
+| `5e94549` | Step 2: `adapters.py`, `integrity.py`, tests | **no** |
+| `b11f6c4` | Step 3: `verdict.py`, `run_validation.py`, `validation.yaml`, tests; `docs/PROJECT_OVERVIEW.md`, `docs/FEATURES_AND_TASKS.md`, `walkthrough-validation-architecture.html`; removed `handoff/HANDOFF.md` and the old layout walkthrough | **no** |
 
-Earlier clean-up (user-approved): removed `validation-agent-starter.zip` and the
-starter pack's empty folders; moved the starter docs into the agent folder
-(`VALIDATION_AGENT_PLAN.md` became `docs/PLAN.md`) and
-`requirements-validation.txt` became `agents/validation/requirements.txt`.
+Ask the user before pushing. **A Kaggle run of step 4 needs the branch pushed
+first** (Kaggle clones from GitHub).
 
-**Folder rules** (from `agentic_pipeline/README.md`): one agent per folder
-`agentic_pipeline/agents/<component>/` holding its README, docs, requirements,
-yaml, code, and tests; shared code in `agentic_pipeline/common/` only when a
-second agent needs it; root `harness/`, `data/`, `train/`, `configs/`, `docs/`
-(Stage A/B) are reused, never changed. Do not create folders for other agents.
+Files of the agent (`agentic_pipeline/agents/validation/`):
 
-Stage A and Stage B code, configs, splits, results, and docs are unchanged
-(except the appended LOG entry). Keep it that way.
+| File | Purpose |
+|---|---|
+| `README.md` | What it does, file status, setup, how to run |
+| `docs/PLAN.md` | Approach, milestones M1–M3 |
+| `docs/DATA_CONTRACT.md` | Input/output format, statuses, error codes (**authoritative**) |
+| `requirements.txt` | Pinned analyzer commit + pytest |
+| `adapters.py` | Spider/EHRSQL source records → input records |
+| `integrity.py` | `check_record`, `find_duplicate_ids`, analyzer plugin `record_integrity` |
+| `verdict.py` | Analyzer steps/metrics → six checks → final status |
+| `run_validation.py` | CLI: load, integrity, DB check, temp DB copy, analyzer, verdict, report |
+| `validation.yaml` | `runner:` settings + analyzer chain |
+| `tests/` | 114 tests: `test_adapters.py`, `test_integrity.py`, `test_verdict.py`, `test_run_validation.py`, `conftest.py` (fixture DBs `toy`, `empty`) |
+
+Project-level files from this work: `docs/PROJECT_OVERVIEW.md` (problem
+statement → high-level design), `docs/FEATURES_AND_TASKS.md` (feature
+checklist), `walkthrough-validation-architecture.html` (interactive diagram),
+`docs/LOG.md` entries of 2026-12-06 and 2026-12-07.
+
+Stage A and Stage B code, configs, splits, and results are unchanged. Keep it
+that way.
 
 ## 3. Approved decisions
 
 1. **Approach:** Text2SQL Dataset Analyzer
    (`github.com/vsabadosh/text2sql-dataset-analyzer`, Apache-2.0, package
    `text2sql-pipeline`, module `text2sql_pipeline`) pinned at commit
-   `f6ff1cc96905adf190efacf42c3319afcdb62300`, used **as a library**. Do not
-   fork or vendor it. Our code is a thin layer in `agentic_pipeline/agents/validation/`.
-2. **SQLDriller** (SJTU-IPADS, SIGMOD '25): not adopted now (needs Docker,
-   Java, paid OpenAI calls, 10–15 h runs, Spider/BIRD/Beaver only). Later (M2),
-   use only its published corrected Spider labels
-   (`data/spider/opt/dev_fix.json`: 247 of 1,034 dev items with
-   `original`/`fixed`/`note`).
-3. **Consistency:** start with the analyzer's deterministic question–SQL rules.
+   `f6ff1cc96905adf190efacf42c3319afcdb62300`, used **as a library** in
+   `.venv-validation/` (Python 3.11). Do not fork or vendor it.
+2. **SQLDriller** (SIGMOD '25): not adopted as a tool (Docker, Java, paid
+   OpenAI calls, 10–15 h runs). In M2, use only its published corrected Spider
+   labels (`data/spider/opt/dev_fix.json` in its repo: 247 of 1,034 dev items
+   with `original` / `fixed` / `note`).
+3. **Consistency:** the analyzer's deterministic question–SQL rules.
 4. **LLMs:** only where a method cited by the survey or the selected
    implementation uses one; review signal only; never send database rows or
    MIMIC-III data to external APIs. Not part of M1.
-5. **Contract rules** (all approved, including these):
-   - impossible question that has SQL → `needs_review` (`IMPOSSIBLE_HAS_SQL`);
-   - empty result → warning (`EMPTY_RESULT`);
-   - timeout → `needs_review` (`EXECUTION_TIMEOUT`);
-   - `source: analyst_correction`: would-be `rejected` → `needs_review`;
-   - unknown tables/columns are detected by SQLite execution errors, not a
-     separate static resolver.
+5. **Contract rules:** impossible question with SQL → `needs_review`
+   (`IMPOSSIBLE_HAS_SQL`); empty result → warning; timeout → `needs_review`;
+   `source: analyst_correction` would-be `rejected` → `needs_review`; unknown
+   tables/columns come from SQLite execution errors.
+6. **No per-feature markdown files** (2026-12-07). Development specs for later
+   milestones are written only after the user studies the matching survey
+   section (see 7.4).
 
-## 4. Layout (approved)
+## 4. How it works now (implemented behaviour)
 
-```text
-agentic_pipeline/
-  __init__.py                # add (empty)
-  README.md                  # exists: system map
-  docs/DEVELOPMENT_WORKFLOW.md   # exists
-  agents/
-    __init__.py              # add (empty)
-    validation/
-      __init__.py            # add (empty)
-      README.md              # exists; update file statuses as steps finish
-      docs/PLAN.md           # exists
-      docs/DATA_CONTRACT.md  # exists
-      requirements.txt       # exists
-      adapters.py            # step 2
-      integrity.py           # step 2
-      verdict.py             # step 3
-      run_validation.py      # step 3
-      validation.yaml        # step 3
-      tests/
-        __init__.py          # add (empty): avoids test-name clashes with future agents' tests/
-        conftest.py          # fixture SQLite DB(s) built in tmp_path
-        test_adapters.py     # step 2
-        test_integrity.py    # step 2
-        test_verdict.py      # step 3
-        test_run_validation.py  # step 3 (end-to-end on fixture DB)
+Run from the repository root (fish):
+
+```fish
+.venv-validation/bin/python -m agentic_pipeline.agents.validation.run_validation \
+    --source spider --input data/splits/dev_eval.json \
+    --db-root data/raw/spider/database --smoke
+
+.venv-validation/bin/python -m agentic_pipeline.agents.validation.run_validation \
+    --source ehrsql --data-root data/raw/ehrsql/dataset/ehrsql --split valid --limit 200
 ```
 
-Import path: `from agentic_pipeline.agents.validation import adapters`.
+Arguments: `--source spider|ehrsql`; Spider `--input` (+ `--role` if the file
+name is unknown) and `--db-root`; EHRSQL `--data-root` and `--split
+train|valid|test` (`--db-root` defaults to `--data-root`); `--config`
+(default `validation.yaml`); `--output-dir` (default `runner.output_dir` =
+`validation_reports`); `--run-name`; `--limit N` (first N records);
+`--smoke` (`runner.smoke_limit` = 10).
 
-Run tests from the repository root:
-`.venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests -v`
-(`python -m` puts the repo root on `sys.path`, so `harness`, `data`, and
-`agentic_pipeline` import directly; verified for `harness.executor`,
-`harness.schema`, `data.ehrsql` under Python 3.11).
+Flow inside `run_validation.run()`:
 
-## 5. Build steps (M1)
+1. `adapters.load_spider` / `load_ehrsql` → input records (DATA_CONTRACT §1).
+   Spider `id = spider_<file stem>_<index>`; EHRSQL `id = ehrsql_<split>_<id>`;
+   EHRSQL `None` / `""` / `"null"` SQL → `None`. A source record missing a key
+   gives an input record missing that field (integrity reports it); a missing
+   EHRSQL `id` gives no `id` (output `id` is then `null`).
+2. `integrity.check_record` on every record (timed) + `find_duplicate_ids`.
+3. Database check per `db_id` (not for impossible questions): name must match
+   `^[A-Za-z0-9_-]+$`; file at `<root>/<db_id>/<db_id>.sqlite` or
+   `<root>/<db_id>.sqlite`; `harness.schema.get_schema` must open it and return
+   tables. Else `DB_MISSING` / `DB_EMPTY`.
+4. Records that are not impossible and whose database passed are written as
+   analyzer rows (`id` = row index; `record_id`, `role`, `source`, `split`,
+   `is_impossible` as metadata; `original` not sent). Their databases are
+   copied to a `tempfile.TemporaryDirectory`; the analyzer config gets
+   `sourceDb.endpoint`, `load.params.path`, `output.base_dir =
+   <run_dir>/analyzer`. Chain: `record_integrity` → schema → syntax →
+   consistency → antipattern → execution (`select_only`, 10 s).
+5. `verdict.build_output` per record → checks `integrity`, `database`,
+   `sql_parse`, `antipattern`, `consistency`, `execution`. Impossible → all
+   but integrity `not_applicable`; no usable `db_id` or failed DB → `skipped`.
+   Check status: `failed` (rejecting code) > `review` > `warning` > `passed`.
+   Record status: rejected > needs_review > accepted; then the
+   analyst-correction downgrade. Review codes are listed under `errors`.
+6. `<output_dir>/<run_name>/results.jsonl`, `summary.json`, `analyzer/`.
+   `run_dir` must not exist (`FileExistsError`; never overwrites).
+   `summary.json`: `records`, `by_status`, `by_role`, `by_source`, `by_check`,
+   `error_codes`, `warning_codes`, `databases`, `time_ms.total`,
+   `time_ms.per_check` (database time counted once per database), plus run
+   info (`source`, `split`, `records_in_file`, `limit`, `smoke`, `config`,
+   `db_root`, `created_at`).
 
-| Step | Content | Status | Estimate |
-|---|---|---|---|
-| 1 | Revise docs | **done** | — |
-| 2 | `adapters.py` + `integrity.py` + tests | **done** (64 tests pass, 2026-12-07) | — |
-| 3 | `verdict.py` + `run_validation.py` + `validation.yaml` + tests | **done** (114 tests pass, 2026-12-07) | — |
-| 4 | Smoke run on small Spider and EHRSQL samples, log results | **next**, needs data | ~30 min |
+Implementation notes found while building (probe run, 2026-12-07):
 
-### Step 2 specification
-
-**`adapters.py`**: convert source records to input records
-(DATA_CONTRACT §1). Pure functions, no analyzer imports.
-
-- Spider: input is a JSON list (`train_spider.json`, `dev.json`, or
-  `data/splits/train_sft.json` / `dev_eval.json`, which are committed). Spider
-  records have `db_id`, `query`, `question` (plus token fields) and **no id**.
-  Set `id = f"spider_{split}_{index}"`, `sql = record["query"]`,
-  `is_impossible = False`, `source = "spider"`.
-- Role from file name (DATA_CONTRACT §4): `train_spider.json`,
-  `train_others.json`, `train_sft.json` → `train`; `dev.json`, `dev_eval.json`
-  → `test`. Unknown file name → raise and require an explicit `role` argument.
-- EHRSQL: records have `id`, `db_id`, `question`, `query`, `split`,
-  `is_impossible`. Locate files with `data.ehrsql._split_path(data_root, split)`
-  and `data.ehrsql.database_path(data_root)` (they handle both the official
-  nested layout and the flat Kaggle layout). **Do not use
-  `load_ehrsql_split`**: it raises on malformed records, but the validator must
-  report them, not crash. Read the JSON directly. `id = f"ehrsql_{split}_{record id}"`.
-  Role: `train` → `train`; `valid`, `test` → `test`.
-- EHRSQL missing SQL: treat `None`, empty string, and the string `"null"`
-  (case-insensitive) as no SQL (`sql = None`), matching `data/ehrsql.py`.
-  The untouched record is kept in `original`, so this is not a label change.
-- Never mutate the source record (copy it into `original`).
-- Malformed records (not a dict, missing keys) must still produce an input
-  record with what is available, so integrity can report `MISSING_FIELD` /
-  `INVALID_FIELD_TYPE`. Do not raise per record.
-
-**`integrity.py`**: record integrity (DATA_CONTRACT §5, check `integrity`).
-
-- A pure function, e.g. `check_record(record) -> list[Issue]`, where an issue
-  has `code`, `message`, and `severity` (error vs review). It checks:
-  `MISSING_FIELD`, `INVALID_FIELD_TYPE`, `EMPTY_QUESTION`,
-  `ANSWERABLE_MISSING_SQL`, `IMPOSSIBLE_HAS_SQL`, `MULTIPLE_STATEMENTS`,
-  `UNSUPPORTED_SQL_STATEMENT`.
-- Reuse `harness.executor._split_statements` and
-  `harness.executor._is_allowed_query` for the multi-statement and
-  SELECT/WITH-only checks. Do not write another SQL splitter. (Verified:
-  `_split_statements("SELECT 1; SELECT 2")` → 2 statements;
-  `_is_allowed_query("DELETE FROM t")` → `False`.) The analyzer's syntax check
-  **accepts** `SELECT 1; SELECT 2`, so this check is needed.
-- `find_duplicate_ids(records) -> set[str]`, a batch-level helper. Duplicates
-  cannot be detected per streamed item. The verdict step (step 3) attaches
-  `DUPLICATE_ID` to the `integrity` check of every record whose ID occurs more
-  than once.
-- A plugin class wrapping `check_record`, registered with the analyzer (see
-  section 6), placed **first** in the analyzer chain. On any error-severity
-  issue it sets step status `"failed"`, so the analyzer skips the later SQL
-  checks for that item. It stores the issues in its own annotation step.
-- Impossible questions are **not** sent to the analyzer. `run_validation.py`
-  (step 3) calls `check_record` directly for them, and their SQL checks are
-  `not_applicable`.
-
-**Tests** (fixture only, no real data): Spider and EHRSQL adapter mapping and
-roles; the `"null"` / `None` / `""` SQL cases; a malformed record not raising;
-each integrity code; duplicate IDs; the plugin marking `failed` and the
-analyzer skipping later steps. Use the end-to-end pattern in section 6 with a
-tiny SQLite DB in `tmp_path`.
-
-### Step 3 outline (for orientation; specify fully when reached)
-
-- `validation.yaml`: based on the analyzer's
-  `configs/pipeline.mini.ds.example.yaml` at the pinned commit, with these
-  changes:
-  - normalizers: `alias_mapper` only (drop `id_assign` and `db_identity_assign`);
-  - drop `semantic_llm_analyzer`;
-  - execution: `mode: select_only`, `timeout_seconds: 10` (project protocol);
-  - put our integrity plugin first.
-- `run_validation.py`:
-  1. Database check with `harness.schema.get_schema`: an unopenable file gives
-     `DB_MISSING`; an empty schema gives `DB_EMPTY`. Do not send those records
-     to the analyzer. Records that never reach the analyzer (impossible
-     questions, missing or empty databases) get their `integrity` check from
-     `check_record` directly; their other checks are `not_applicable`
-     (impossible) or `skipped` (database failed).
-  2. Copy only the needed `<db_id>.sqlite` files into a
-     `tempfile.TemporaryDirectory()` as `<tmp>/<db_id>/<db_id>.sqlite`. Point
-     `sourceDb.endpoint` there; the analyzer opens read-write and needs a
-     writable folder.
-  3. Write the analyzer input as JSON with `id = str(row_index)` (unique join
-     key) and the contract fields in metadata (`record_id`, `role`, `source`,
-     `split`, `is_impossible`). Do **not** send `original`; rejoin it by row
-     index.
-  4. Call `run_pipeline` and build output records with `verdict.py`.
-  5. Write `results.jsonl` and `summary.json` to
-     `validation_reports/<run_name>/` (git-ignored). Set the analyzer's
-     `output.base_dir` inside that folder.
-  6. CLI arguments: `--source spider|ehrsql`, Spider `--input` file, EHRSQL
-     `--data-root` + `--split`, `--db-root`, `--config`, `--output-dir`,
-     `--limit`, `--smoke`.
-  7. Follow `AGENTS.md` conventions: type hints, `pathlib`, `logging`, a
-     docstring with run examples, a smoke mode, settings in yaml.
-- `verdict.py`: map analyzer steps to contract checks using section 6;
-  precedence `rejected` > `needs_review` > `accepted`; apply `DUPLICATE_ID`
-  and the `analyst_correction` downgrade.
-
-### Step 4 notes
-
-- Raw data is **not local** (`data/raw/` is absent). Options: ask the user to
-  place Spider (`data/raw/spider/`: `database/`, `train_spider.json`,
-  `dev.json`) and EHRSQL (`data/raw/ehrsql/dataset/ehrsql/`) locally, or run
-  on Kaggle (`/kaggle/input/datasets/akshatgupte/spider-data-2`,
-  `/kaggle/input/ehrsql-mimic-iii-stage-b`). On Kaggle the analyzer needs
-  Python ≥ 3.11, internet for the git install, and the WordNet download; its
-  pinned dependencies may conflict with preinstalled packages. **Ask before
-  downloading data.**
-- Include EHRSQL `valid` records with impossible questions.
-- Check how often `CONSISTENCY_UNRESOLVED` fires (see section 7.1) and report it.
-- Save a small summary to `results/YYYY-MM-DD_validation_<source>_<split>_smoke.json`
-  (project rule: runs write results) and add a `docs/LOG.md` entry.
-
-### Step 3 notes (2026-12-07, from a probe run of the full chain)
-
-- `SELEC name` **passes** the analyzer's syntax check; execution then fails
-  it as `mode_rejected`. In our chain the integrity plugin catches it first
-  (`UNSUPPORTED_SQL_STATEMENT`), so the analyzer never runs it.
-- "older than 50" with SQL `age > 30`, and even "older than 100" with
-  `age > 100`, come back `UNRESOLVED`
-  (`COMPARISON_BOUNDARY_ROLE_UNRESOLVED`): a warning only. Relevant to 7.1.
-- The first consistency item takes about 1 s (WordNet load); that time is in
-  its `duration_ms`.
-- Antipattern `failed` (its parser cannot read the SQL) is mapped to
-  `CHECK_INCONCLUSIVE` (needs_review); this case is not in the table below.
+- `SELEC name` **passes** the analyzer's syntax check; execution then fails it
+  as `mode_rejected`. In our chain the integrity plugin catches it first, so
+  it is rejected as `UNSUPPORTED_SQL_STATEMENT` (not `SQL_PARSE_ERROR`).
+- "older than 50" with `age > 30`, and even "older than 100" with
+  `age > 100`, come back `UNRESOLVED` (`COMPARISON_BOUNDARY_ROLE_UNRESOLVED`,
+  `SQL_LITERAL_UNLICENSED`): warning only. A SQL literal absent from the
+  question is also UNRESOLVED. Expect this warning to be common (see 6.1).
+- The first consistency item takes about 1 s (WordNet load); it is inside
+  that item's `duration_ms`.
+- Antipattern `failed` (its parser cannot read the SQL) → `CHECK_INCONCLUSIVE`
+  (needs_review). Schema `failed` (analysis crashed) → `CHECK_INCONCLUSIVE`.
+- Execution error messages are trimmed to the SQLite message
+  (`verdict.clean_message`).
+- `alias_mapper` turns question/SQL/db_id into strings, so inside the analyzer
+  some type errors are invisible; the authoritative integrity result is the
+  runner's own `check_record` on the input record.
 - `schema_validation_metrics.jsonl` has one line per database
-  (`item_id: null`); the runner matches it by `db_id`. Per record, the
-  `database` check shows that database-level time; `summary.json` counts it
-  once per database.
+  (`item_id: null`), matched by `db_id`.
 
-## 6. Analyzer facts (verified on the pinned commit)
+## 5. Step 4: smoke run on real samples (NEXT, ~30 min + data setup)
+
+| Step | Content | Status |
+|---|---|---|
+| 1 | Revise docs | done |
+| 2 | `adapters.py` + `integrity.py` + tests | done (`5e94549`) |
+| 3 | `verdict.py` + `run_validation.py` + `validation.yaml` + tests | done (`b11f6c4`) |
+| 4 | Smoke run on small Spider and EHRSQL samples, log results | **next** |
+
+Goal: prove the validator runs end to end on real data, and measure the
+label distribution, check times, and how often `CONSISTENCY_UNRESOLVED` fires.
+**Code changes are not expected.** If a real-data run exposes a bug, fix it
+with a test, and tell the user.
+
+### 5.1 Ask the user first: where is the data?
+
+`data/raw/` is **not on this machine**. **Ask before downloading anything.**
+
+- **Option A, local:** the user places
+  - Spider at `data/raw/spider/` (`database/`, `train_spider.json`, `dev.json`);
+  - EHRSQL at `data/raw/ehrsql/dataset/ehrsql/` (nested: `mimic_iii/` with
+    `mimic_iii.sqlite`, `train.json`, `valid.json`, `test.json`; the runner
+    also accepts the flat layout).
+  Fastest; no install work.
+- **Option B, Kaggle:** datasets already exist:
+  Spider `DATA_ROOT=/kaggle/input/datasets/akshatgupte/spider-data-2`
+  (contains `database/`, `train_spider.json`, `dev.json`, `tables.json`);
+  EHRSQL `/kaggle/input/ehrsql-mimic-iii-stage-b` (`docs/LOG.md` 2026-10-28:
+  `mimic_iii.sqlite` sits at the dataset root; list the folder to see where
+  the split files are; the runner accepts nested and flat layouts). Needs: branch pushed,
+  Internet ON, `GITHUB_TOKEN` secret (see `docs/KAGGLE.md` for the clone
+  cell), then `git checkout feature/validation-agent`. **Not tried on Kaggle
+  yet.** Kaggle's Python may be older than 3.11 and its preinstalled packages
+  may clash with the analyzer's pins, so install into a separate environment:
+
+  ```python
+  !pip install -q uv
+  !uv venv -p 3.11 /kaggle/working/venv-val        # uv downloads Python 3.11 if needed
+  !uv pip install --python /kaggle/working/venv-val -r agentic_pipeline/agents/validation/requirements.txt
+  !/kaggle/working/venv-val/bin/text2sql lexical-data
+  !/kaggle/working/venv-val/bin/python -m pytest agentic_pipeline/agents/validation/tests -q
+  ```
+
+  Use `--output-dir /kaggle/working/validation_reports`; download the report
+  folder before the session ends (`/kaggle/working` is cleared).
+
+### 5.2 Runs
+
+All databases are read-only for us; the runner copies them to a temp folder.
+
+1. **Spider dev sample (test role):**
+   `--source spider --input data/splits/dev_eval.json --db-root <spider>/database --limit 50`
+   (`data/splits/` is committed, so only the databases are needed).
+2. **Spider train sample (train role):**
+   `--source spider --input data/splits/train_sft.json --db-root <spider>/database --limit 50`.
+3. **EHRSQL valid sample, including impossible questions:**
+   `--source ehrsql --data-root <ehrsql root> --split valid --limit 200`.
+   Check `summary.json` → `by_check.execution.not_applicable > 0`. If it is 0,
+   the first 200 records have no impossible question: rerun with a larger
+   limit or the full split (1,122 records; 362 impossible).
+4. Optional, if time allows: full `dev_eval.json` (300) and full EHRSQL
+   `valid` (1,122); report wall time from `time_ms.total`.
+
+Expectations to verify, not assume:
+
+- Spider gold SQL passed the Stage A gold check (100% EX on `dev_eval`), so
+  execution errors there would be surprising: inspect any before reporting.
+- EHRSQL has **four known gold failures per evaluation split** (missing
+  columns `systolic_bp_lower`, `temperature_lower` ×2, `sao2_lower`; IDs in
+  `configs/ehrsql.yaml` → `evaluation.gold_failure_ids_by_split`; in our
+  output they appear as `ehrsql_valid_<id>`). In `valid`, those records should come out
+  `rejected` with `UNKNOWN_COLUMN` if they fall inside the limit. This is an
+  independent cross-check of the validator against Stage B; report whether
+  the IDs match.
+- Impossible EHRSQL questions should be `accepted` with SQL checks
+  `not_applicable` (their `query` is `"null"`).
+
+### 5.3 What to report and save
+
+For each run, from `summary.json` and `results.jsonl`:
+
+- counts by status and by check status;
+- error and warning codes with counts; **`CONSISTENCY_UNRESOLVED` share of
+  answerable records** (for decision 6.1), with 3–5 example messages;
+- `ANTIPATTERN_DEFECT` patterns seen;
+- time: total and per check;
+- anything surprising, with record IDs.
+
+Save (project rule: runs write results; never invent numbers):
+
+- `results/YYYY-MM-DD_validation_<source>_<split>_smoke.json` per run: the
+  run's `summary.json` content plus `git_commit` (`git rev-parse --short HEAD`),
+  `analyzer_commit` (`f6ff1cc`), and the exact command. Only the summary is
+  committed; `validation_reports/` stays git-ignored (it contains copies of
+  questions and SQL).
+- A `docs/LOG.md` entry `YYYY-MM-DD | Validation Agent | M1 step 4 smoke runs`
+  (format at the top of `docs/LOG.md`), plus run-summary lines if useful.
+
+### 5.4 Close M1 after step 4 (ask before committing)
+
+- Tick the M1 "Done when" boxes in `docs/PLAN.md` §4 that the runs satisfy.
+- Update `agentic_pipeline/agents/validation/README.md` status,
+  `docs/FEATURES_AND_TASKS.md` (Validation "Real-data smoke run" line),
+  `docs/PROJECT_OVERVIEW.md` §8, and this handoff (step table, next step).
+- Report to the user, then ask: commit? push?
+
+## 6. Decisions waiting for the user after step 4
+
+1. **`CONSISTENCY_UNRESOLVED`: warning or `needs_review`?** Show the measured
+   share and examples. If it fires on most records, `needs_review` would flood
+   reviewers; if rare and meaningful, promote it. A change edits
+   `verdict.CODE_EFFECTS`, DATA_CONTRACT §5, tests, and gets a LOG entry.
+2. **Push and shared layout on `main`.** Agreed plan, pending go-ahead: push
+   the branch, then a small PR that puts only the shared layout on `main`
+   (`agentic_pipeline/README.md`, `agentic_pipeline/docs/`,
+   `agentic_pipeline/__init__.py`, `agentic_pipeline/agents/__init__.py`,
+   `CLAUDE.md`, `.gitignore`, `docs/PROJECT_OVERVIEW.md`,
+   `docs/FEATURES_AND_TASKS.md`), so future agent branches start from it.
+   Then a PR for the Validation Agent itself once M1 is closed. PR bodies end
+   with the attribution line from the session's system reminder.
+3. **What next:** M2 (section 7.1–7.2), M3 (7.3), the E2 evaluation (7.5),
+   another agent (7.6), or Stage B3 training (outside this branch).
+
+## 7. After M1: context for later work
+
+The user wants to **study the matching survey section before each new
+feature** and write the spec from it. Do not start M2, M3, or another agent
+until the user has done that and asked. Then write a short spec first
+(goal, input/output, rules, reuse, tests, done-when), get approval, build in
+small steps.
+
+### 7.1 M2a: label quality (Spider)
+
+- Source: SQLDriller's published corrections, `data/spider/opt/dev_fix.json`
+  in the SQLDriller repository (SJTU-IPADS): 247 of 1,034 Spider dev items,
+  fields `original`, `fixed`, `note`. **Ask before downloading or cloning.**
+  Check its license first.
+- Our `data/splits/dev_eval.json` is a 300-item random sample of Spider dev
+  **without IDs**; match records by `(db_id, query)` (and `question` as a
+  tie-break), and report unmatched ones.
+- Output idea: how many `dev_eval` items have a published correction, and how
+  our validator labelled them (does `accepted` hide wrong labels?). This
+  measures label noise in the Stage A evaluation set; it must **not** change
+  `dev_eval` or any Stage A result (frozen).
+- Possible new contract code (needs approval): e.g. `KNOWN_LABEL_CORRECTION`
+  → `needs_review`.
+
+### 7.2 M2b: train/test leakage
+
+- Find the same normalized question or SQL in both roles (`train` vs `test`).
+- Spider: train and dev use different databases (`docs/PROTOCOL.md` §2), so
+  exact leakage should be rare; check anyway.
+- EHRSQL: all splits share one database (`mimic_iii`) and its questions come
+  from templates, so SQL-level similarity across splits may be high. Define
+  the normalization (case, whitespace, literals) with the user before judging
+  any overlap as leakage.
+- Batch-level check (like `find_duplicate_ids`); report only, never move
+  records between splits (splits are frozen).
+
+### 7.3 M3: semantic checks (decision first)
+
+Options to choose with the user (PLAN.md §4):
+
+- Execution-consistency adapted from SQLDriller, local only: run our own
+  models' SQL (Stage A/B adapters and baselines; predictions already exist in
+  `results/predictions/*.jsonl`) and compare results with the reference SQL;
+  disagreements become `needs_review`.
+- The analyzer's `semantic_llm_analyzer` with a **local** model only (e.g.
+  Ollama); it is removed from `validation.yaml` now.
+
+Before any LLM use: resolve 9.3 (MIMIC-III terms). Never send database rows or
+MIMIC-III data to external APIs.
+
+### 7.4 Development specs
+
+Agreed 2026-12-07: one spec per milestone or agent (not per small feature),
+written before coding, in the component's `docs/` folder, after the user has
+studied the survey section. No template file yet.
+
+### 7.5 E2 evaluation from the survey
+
+Noise injection: corrupt a known share of examples (e.g. wrong column, wrong
+literal, missing condition), then compare **no filtering**, **confidence
+filtering**, and **execution filtering** with manually validated test labels,
+measuring time and cost (`time_ms` in `summary.json` exists for this). Design
+it from the survey text with the user; nothing is built yet.
+
+### 7.6 Other agents
+
+E1 data generation, E3 gatekeeper (rollback/retry), E4 analyst feedback, E5
+orchestration are **out of scope on this branch**. Each gets its own folder
+`agentic_pipeline/agents/<component>/` (README, docs, requirements, yaml,
+code, tests), its own venv `.venv-<component>/`, and its own branch
+`feature/<component>-agent` from an up-to-date `main`. Shared code goes to
+`agentic_pipeline/common/` only when a second agent needs it. The analyst
+feedback agent will produce `source: analyst_correction` records, which the
+validator already handles.
+
+## 8. Analyzer facts (verified on the pinned commit)
 
 **Plugin registration** (tested end to end on 2026-12-06):
 
@@ -313,9 +412,11 @@ called. Writing a metric with `sink.write` is optional.
 puts **every other input field into `metadata`** (verified).
 
 **Skip rule:** if any earlier step has status `"failed"`, later analyzers
-record `"skipped"` (`core/utils.py: has_previous_failure`). Only the syntax,
-execution, and our integrity plugin produce `"failed"`. Antipattern and
-consistency produce `"warns"` / `"errors"` / `"skipped"`, never `"failed"`.
+record `"skipped"` (`core/utils.py: has_previous_failure`). `"failed"` comes
+from our integrity plugin, syntax, execution, antipattern (its parser cannot
+read the SQL), and schema (the analysis itself crashed). Consistency produces
+`"ok"` / `"warns"` / `"errors"` / `"skipped"`, never `"failed"`, and can be
+`"skipped"` without an earlier failure (unparseable SQL or empty question).
 
 **Database layout:** `<sourceDb.endpoint>/<db_id>/<db_id>.sqlite` (matches
 Spider `database/` and EHRSQL's nested `mimic_iii/mimic_iii.sqlite`; not the
@@ -376,7 +477,7 @@ Full execution error kinds (`_ERROR_SIGNATURES` in
 | no matching rows | execution ok, `row_count 0` |
 | `ORDER BY age DESC LIMIT 1` with a tie | `determinism SET_AMBIGUOUS`, `tie_at_cut True` |
 | `SELECT nme` | execution failed, kind `missing_column` |
-| `SELEC name` | syntax failed; later steps skipped |
+| `SELEC name` | syntax **ok** (corrected 2026-12-07); execution failed, kind `mode_rejected`. Our integrity plugin rejects it first |
 
 **Other:**
 
@@ -385,20 +486,27 @@ Full execution error kinds (`_ERROR_SIGNATURES` in
   `~/nltk_data` (already present on this machine).
 - A pydantic `UserWarning` about `DataItem.schema` shadowing is harmless.
 
-## 7. Open items (not blockers for step 2)
+## 9. Open items
 
-1. **Consistency strength:** an obvious literal mismatch came back UNRESOLVED,
-   which the approved contract treats as a warning only. Measure how often it
-   fires in the step 4 smoke run, then let the user decide whether
-   `CONSISTENCY_UNRESOLVED` should become `needs_review`.
-2. **Data for step 4:** local files or Kaggle; ask the user.
+1. **Step 4 data location:** local or Kaggle (5.1).
+2. **`CONSISTENCY_UNRESOLVED` effect:** decide after step 4 (6.1).
 3. **MIMIC-III terms:** confirm whether the EHRSQL SQLite database derives from
    credentialed MIMIC-III (PhysioNet terms may forbid sharing with external
-   LLMs). Relevant before any M3 LLM use, not M1.
-4. **Push and shared layout on `main`:** the branch is committed locally, not
-   pushed. Agreed plan, pending the user's go-ahead: push, then a small PR that
-   puts only the shared layout (`agentic_pipeline/README.md`,
-   `agentic_pipeline/docs/`, `CLAUDE.md`, `.gitignore`) on `main`, so future
-   agent branches start from it.
-5. **M2/M3:** see `agentic_pipeline/agents/validation/docs/PLAN.md` §4. Do not
-   start them in M1.
+   LLMs). Needed before any M3 LLM use.
+4. **Push and PRs:** commits `5e94549` and `b11f6c4` are local only (6.2).
+5. **Problem statement wording:** section 1 of `docs/PROJECT_OVERVIEW.md` was
+   written from repo docs; the user may replace it with the official text.
+6. **`survey_paper.pdf`** (repo root): the team's survey, git-ignored by the
+   user's choice (2026-12-07), so it exists only on this machine. Read it only
+   when the user asks (e.g. while writing specs, 7.4).
+
+## 10. Working with this user
+
+- Shell is **fish**; give fish-compatible commands.
+- The user may use the `/i-have-adhd` output style: lead with the next action,
+  number steps, restate progress ("step 4 of 4"), give time estimates, end
+  with one next action.
+- State things directly; do not phrase answers as "it is not X, it is Y".
+- Use simple words and explain technical terms when explaining architecture.
+- Ask before downloading data, installing packages, committing, or pushing.
+- One step at a time: finish, report, wait.
