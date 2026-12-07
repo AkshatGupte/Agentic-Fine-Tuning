@@ -1,0 +1,122 @@
+# Validation Agent settings (M1, deterministic checks).
+#
+# Two parts:
+#   runner:   read by run_validation.py and removed before the rest is passed on.
+#   the rest: a Text2SQL Dataset Analyzer pipeline config (pinned commit f6ff1cc),
+#             based on its configs/pipeline.mini.ds.example.yaml with these changes:
+#             - normalize: alias_mapper only (no id_assign, no db_identity_assign);
+#             - analyze: our record_integrity plugin first; semantic_llm_analyzer removed;
+#             - query_execution_analyzer: mode select_only, timeout_seconds 10 (project protocol);
+#             - progress bar and markdown reports off.
+#
+# run_validation.py fills in per run: sourceDb.endpoint (a temporary copy of the
+# databases), load.params.path (the analyzer input file), output.base_dir.
+
+runner:
+  smoke_limit: 10                     # records processed with --smoke
+  output_dir: validation_reports      # git-ignored; one subfolder per run
+
+sourceDb:
+  dialect: sqlite
+  kind: file
+
+load:
+  name: json
+
+progress:
+  show_progress: false
+
+normalize:
+  - name: alias_mapper
+    params:
+      mapping:
+        question: question
+        sql: query
+        dbId: db_id
+        id: id
+
+analyze:
+  # Ours (integrity.py). Must stay first: on an error it marks the item
+  # "failed", so every later analyzer skips it.
+  - name: record_integrity
+    params:
+      enabled: true
+
+  - name: schema_validation_analyzer
+    params:
+      enabled: true
+
+  - name: query_syntax_analyzer
+    params:
+      enabled: true
+
+  - name: question_sql_consistency_analyzer
+    params:
+      enabled: true
+      language: en
+      rules:
+        - literal_alignment
+        - question_lexical_integrity
+        - comparison_boundary_alignment
+        - string_match_alignment
+        - temporal_anchor_provenance
+        - ordering_topk_alignment
+        - aggregation_alignment
+      emit_supported: false
+      context:
+        evidence_keys: [evidence]
+        reference_datetime_keys: [reference_datetime, as_of_date]
+        value_aliases_file: null
+      near_miss:
+        min_length: 4
+        short_length: 5
+        short_budget: 1
+        long_budget: 2
+
+  - name: query_antipattern_analyzer
+    params:
+      enabled: true
+      penalties:
+        critical: 30
+        high: 15
+        medium: 5
+        low: 2
+      antipatterns:
+        sqlite:
+          critical:
+            - null_comparison_equals
+            - chained_comparison_semantics
+            - conditional_count_non_null_else
+            - unquoted_date_arithmetic
+            - inconsistent_condition
+            - unsafe_update_delete
+            - cartesian_product
+          high:
+            - not_in_nullable
+            - limit_without_order_by
+            - offset_without_order_by
+            - missing_group_by
+            - scalar_subquery_cardinality
+            - template_placeholder_literal
+          medium:
+            - function_in_where
+            - correlated_subquery
+            - leading_wildcard_like
+          low:
+            - select_star
+            - redundant_distinct
+            - select_in_exists
+
+  - name: query_execution_analyzer
+    params:
+      enabled: true
+      mode: select_only
+      timeout_seconds: 10.0
+      safety_limit: null      # run queries exactly as written
+      read_cap: 100000        # rows read per query; rows are never stored
+
+output:
+  dataset_name: analyzer
+  jsonl_enabled: true
+  reports:
+    enabled: false

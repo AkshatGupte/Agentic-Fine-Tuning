@@ -5,7 +5,7 @@ begin **build step 2** is in this file and the files it links. Research,
 approach selection, the data contract, and environment setup are done and
 approved by the user. Do not reopen them unless the user asks.
 
-`handoff/HANDOFF.md` is the older Stage A handoff; it does not cover this work.
+Stage A history is in `docs/LOG.md` and `docs/TASKS.md`; the project overview is `docs/PROJECT_OVERVIEW.md`.
 
 ## 0. First actions in the new session
 
@@ -69,7 +69,7 @@ handoff", 2026-12-06), **not pushed**. Ask the user before pushing.
 | `agentic_pipeline/agents/validation/requirements.txt` | new | Pinned analyzer commit + pytest |
 | `.gitignore` | modified | Adds `.venv-*/` (one venv per agent), `.ruff_cache/`, `.coverage`, `htmlcov/`, `.env.*`, `!.env.example`, `validation_reports/` |
 | `docs/LOG.md` | modified | Entry "2026-12-06 \| Validation Agent \| Approach selected …" |
-| `walkthrough-validation-agent.html` | new | Interactive diagram of the layout (made with the `/walkthrough` skill) |
+| `walkthrough-validation-architecture.html` | new (2026-12-07) | Interactive diagram of the current architecture, with input and output per step (replaces the 6 Dec layout diagram) |
 | `.venv-validation/` | new, ignored | Python 3.11.18 venv with the analyzer installed |
 
 Earlier clean-up (user-approved): removed `validation-agent-starter.zip` and the
@@ -153,8 +153,8 @@ Run tests from the repository root:
 |---|---|---|---|
 | 1 | Revise docs | **done** | — |
 | 2 | `adapters.py` + `integrity.py` + tests | **done** (64 tests pass, 2026-12-07) | — |
-| 3 | `verdict.py` + `run_validation.py` + `validation.yaml` + tests | **next** | ~1 h |
-| 4 | Smoke run on small Spider and EHRSQL samples, log results | todo, needs data | ~30 min |
+| 3 | `verdict.py` + `run_validation.py` + `validation.yaml` + tests | **done** (114 tests pass, 2026-12-07) | — |
+| 4 | Smoke run on small Spider and EHRSQL samples, log results | **next**, needs data | ~30 min |
 
 ### Step 2 specification
 
@@ -266,6 +266,23 @@ tiny SQLite DB in `tmp_path`.
 - Check how often `CONSISTENCY_UNRESOLVED` fires (see section 7.1) and report it.
 - Save a small summary to `results/YYYY-MM-DD_validation_<source>_<split>_smoke.json`
   (project rule: runs write results) and add a `docs/LOG.md` entry.
+
+### Step 3 notes (2026-12-07, from a probe run of the full chain)
+
+- `SELEC name` **passes** the analyzer's syntax check; execution then fails
+  it as `mode_rejected`. In our chain the integrity plugin catches it first
+  (`UNSUPPORTED_SQL_STATEMENT`), so the analyzer never runs it.
+- "older than 50" with SQL `age > 30`, and even "older than 100" with
+  `age > 100`, come back `UNRESOLVED`
+  (`COMPARISON_BOUNDARY_ROLE_UNRESOLVED`): a warning only. Relevant to 7.1.
+- The first consistency item takes about 1 s (WordNet load); that time is in
+  its `duration_ms`.
+- Antipattern `failed` (its parser cannot read the SQL) is mapped to
+  `CHECK_INCONCLUSIVE` (needs_review); this case is not in the table below.
+- `schema_validation_metrics.jsonl` has one line per database
+  (`item_id: null`); the runner matches it by `db_id`. Per record, the
+  `database` check shows that database-level time; `summary.json` counts it
+  once per database.
 
 ## 6. Analyzer facts (verified on the pinned commit)
 

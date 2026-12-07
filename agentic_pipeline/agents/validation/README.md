@@ -10,7 +10,8 @@ It reuses the
 consistency, and execution checks. This folder adds a thin layer for record
 integrity, impossible questions, train/test roles, and the final verdict.
 
-**Status:** milestone M1 in development. Not yet usable.
+**Status:** milestone M1, steps 1–3 done: runs end to end on fixture data.
+Step 4 (smoke run on real Spider and EHRSQL samples) is next.
 
 ## Files
 
@@ -21,10 +22,10 @@ integrity, impossible questions, train/test roles, and the final verdict.
 | `requirements.txt` | Dependencies (pinned analyzer) | done |
 | `adapters.py` | Spider/EHRSQL records → input records | done (step 2) |
 | `integrity.py` | Record integrity checks (analyzer plugin) | done (step 2) |
-| `verdict.py` | Analyzer results → accepted / rejected / needs_review | step 3 |
-| `run_validation.py` | Command-line entry point | step 3 |
-| `validation.yaml` | Analyzer checks and settings | step 3 |
-| `tests/` | Tests on a small fixture database | step 2 done; step 3 todo |
+| `verdict.py` | Analyzer results → accepted / rejected / needs_review | done (step 3) |
+| `run_validation.py` | Command-line entry point | done (step 3) |
+| `validation.yaml` | Analyzer checks and settings | done (step 3) |
+| `tests/` | Tests on small fixture databases (114 tests) | done (steps 2–3) |
 
 ## Setup and tests (fish)
 
@@ -34,5 +35,22 @@ uv pip install --python .venv-validation -r agentic_pipeline/agents/validation/r
 .venv-validation/bin/text2sql lexical-data
 .venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests -v
 ```
+
+## Run (fish)
+
+```fish
+# Spider: first 10 records (--smoke); use --limit N or neither for more
+.venv-validation/bin/python -m agentic_pipeline.agents.validation.run_validation \
+    --source spider --input data/splits/dev_eval.json \
+    --db-root data/raw/spider/database --smoke
+
+# EHRSQL: the database is found under --data-root (nested or flat layout)
+.venv-validation/bin/python -m agentic_pipeline.agents.validation.run_validation \
+    --source ehrsql --data-root data/raw/ehrsql/dataset/ehrsql --split valid --limit 200
+```
+
+Output in `validation_reports/<run_name>/` (git-ignored): `results.jsonl` (one
+output record per input record), `summary.json` (counts and time), and
+`analyzer/` (the analyzer's raw output). Inputs and databases are never changed.
 
 Run from the repository root. More: `agentic_pipeline/docs/DEVELOPMENT_WORKFLOW.md`.

@@ -153,6 +153,13 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results (if known): none; no validation results yet. Stage A and Stage B code, configs, splits, and results are unchanged.
 - Files changed / result files: `CLAUDE.md`, `agentic_pipeline/agents/validation/requirements.txt`, `.gitignore`, `agentic_pipeline/README.md`, `agentic_pipeline/agents/validation/docs/*.md`, `agentic_pipeline/docs/DEVELOPMENT_WORKFLOW.md`, `docs/LOG.md`; no result file.
 
+### 2026-12-07 | Project docs | Overview and task list added; redundant files removed
+- What happened: added `docs/PROJECT_OVERVIEW.md` (problem statement through high-level design) and `docs/FEATURES_AND_TASKS.md` (all features and tasks with status). Reviewed the repository for redundant files.
+- Decision / change: user approved removing `handoff/HANDOFF.md` (Stage A handoff, covered by this log, `docs/TASKS.md`, and the overview, and out of date about agents) and `walkthrough-validation-agent.html` (6 Dec layout diagram, replaced by `walkthrough-validation-architecture.html`). Per-feature markdown files were considered and not adopted, to avoid duplicating the protocols, data contract, and code docstrings.
+- Why: one source of truth per topic; stale copies mislead.
+- Effect on results (if known): none. No Stage A or Stage B code, configs, splits, or results changed.
+- Files changed / result files: `docs/PROJECT_OVERVIEW.md`, `docs/FEATURES_AND_TASKS.md`, `handoff/VALIDATION_HANDOFF.md`, `docs/LOG.md`; removed `handoff/HANDOFF.md`, `walkthrough-validation-agent.html`.
+
 ---
 
 ## Open questions
