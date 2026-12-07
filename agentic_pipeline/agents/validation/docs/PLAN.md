@@ -64,7 +64,7 @@ The system-wide folder rules are in `agentic_pipeline/README.md`.
 
 ## 4. Milestones
 
-### M1 — Deterministic validation (current)
+### M1 — Deterministic validation (done 2026-12-08)
 
 1. Docs revised (this file, data contract, workflow).
 2. `adapters.py` + `integrity.py`, with tests.
@@ -73,11 +73,11 @@ The system-wide folder rules are in `agentic_pipeline/README.md`.
 
 Done when:
 
-- [ ] Unit tests cover accepted, rejected, needs_review, and impossible cases.
-- [ ] A small Spider sample and a small EHRSQL sample (including impossible
+- [x] Unit tests cover accepted, rejected, needs_review, and impossible cases.
+- [x] A small Spider sample and a small EHRSQL sample (including impossible
       questions) run end to end.
-- [ ] `results.jsonl` and `summary.json` are written; inputs are unchanged.
-- [ ] Results are logged in `docs/LOG.md`.
+- [x] `results.jsonl` and `summary.json` are written; inputs are unchanged.
+- [x] Results are logged in `docs/LOG.md` (2026-12-08).
 
 ### M2 — Label quality and leakage (after M1)
 

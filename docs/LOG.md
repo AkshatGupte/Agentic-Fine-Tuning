@@ -160,6 +160,17 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results (if known): none. No Stage A or Stage B code, configs, splits, or results changed.
 - Files changed / result files: `docs/PROJECT_OVERVIEW.md`, `docs/FEATURES_AND_TASKS.md`, `handoff/VALIDATION_HANDOFF.md`, `docs/LOG.md`; removed `handoff/HANDOFF.md`, `walkthrough-validation-agent.html`.
 
+### 2026-12-08 | Validation Agent | M1 step 4 smoke runs
+- What happened: ran the validator locally (commit `60f9156`, analyzer `f6ff1cc`) on real data: Spider `dev_eval` first 50 and full 300, Spider `train_sft` first 50, EHRSQL `valid` first 200 and full 1,122. Data placed in `data/raw/` from the official sources (Spider zip from yale-lily.github.io/spider; EHRSQL `mimic_iii.sqlite` from the EHRSQL README's Google Drive link, split JSONs from `glee4810/EHRSQL` `main`). The EHRSQL split counts match Stage B (valid 1,122 / 362 impossible; test 1,786 / 588; train 9,318). No code changes; 114 tests pass.
+- Results: Spider `dev_eval` full: 290 accepted, 10 needs_review, 0 rejected, no execution errors (agrees with the Stage A gold check). Spider `train_sft` 50: 49 accepted, 1 needs_review. EHRSQL `valid` full: 926 accepted, 192 needs_review, 4 rejected; all 362 impossible questions accepted with SQL checks `not_applicable`. The first 200 EHRSQL records contain no impossible questions (they start at index 760), hence the full run.
+- Stage B cross-check: the 4 rejected EHRSQL records are exactly the 4 `valid` gold failures in `configs/ehrsql.yaml`, each `UNKNOWN_COLUMN` (`systolic_bp_lower`, `temperature_lower` ×2, `sao2_lower`).
+- `CONSISTENCY_UNRESOLVED` share of answerable records: Spider `dev_eval` 18/300 (6.0%), `train_sft` 6/50 (12.0%), EHRSQL `valid` 416/760 (54.7%). On EHRSQL it is mostly `TEMPORAL_ANCHOR_MISSING` (no reference datetime) and `SQL_LITERAL_UNLICENSED` on table-name literals (`'chartevents'`, `'inputevents_cv'`) and `'0'`.
+- Surprising: `ANTIPATTERN_DEFECT` sends 192 of 760 answerable EHRSQL records to needs_review: 207 `scalar_subquery_cardinality` hits (template `icd9_code = (SELECT icd9_code FROM d_icd_procedures WHERE short_title = ...)`) and 15 `missing_group_by`. On Spider `dev_eval`, the 8 defects include plausible gold-label problems: `cartesian_product` (`spider_dev_eval_58`, `JOIN` without `ON`), `missing_group_by` (`_85`, `_161`), 5 `not_in_nullable`. The 2 Spider contradictions are typo near-misses (`spider_dev_eval_41` 'langauges') and contains-vs-exact matching (`_299`). `SCHEMA_DATABASE_ISSUE` is on every EHRSQL record: 3 `fk_target_not_key` errors on `ICUSTAYS.ICUSTAY_ID` (warning, as specified).
+- Time (`time_ms.total`): EHRSQL `valid` full 26.0 s (consistency 5.7 s, execution 7.1 s); Spider `dev_eval` full 8.4 s.
+- Decision / change: none yet. `CONSISTENCY_UNRESOLVED` effect (handoff 6.1) and whether `scalar_subquery_cardinality` should stay needs_review on EHRSQL are left for the user.
+- Effect on results (if known): none on Stage A/B; inputs unchanged.
+- Files changed / result files: `results/2026-12-08_validation_spider_dev_eval_smoke.json`, `..._spider_dev_eval_full.json`, `..._spider_train_sft_smoke.json`, `..._ehrsql_valid_smoke.json`, `..._ehrsql_valid_full.json`; `docs/LOG.md`. Full reports in `validation_reports/2026-12-08_*` (git-ignored).
+
 ---
 
 ## Open questions
@@ -185,3 +196,5 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-10-31 | stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | 9.3% (70/756) | 20.9% (159/760) | Corrected EHRSQL validation run; frozen prompt; abstention 61.3% (222/362), unsafe answers 140 |
 | 2026-11-08 | stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | 9.0% (107/1,194) | 21.0% (251/1,198) | Untouched test baseline; abstention 39.5% (232/588), unsafe answers 356; 4 fixed test gold failures |
 | 2026-11-10 | stageb3_ehrsql_mimic_iii_sft_prep | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | — | — | 8,959/9,318 train records retained at 2,048 tokens; 359 dropped; no training |
+| 2026-12-08 | validation_ehrsql_valid_full | — | — | — | — | — | Validation Agent M1 step 4: 926 accepted, 192 needs_review, 4 rejected (= Stage B gold failures); 26.0 s |
+| 2026-12-08 | validation_spider_dev_eval_full | — | — | — | — | — | Validation Agent M1 step 4: 290 accepted, 10 needs_review, 0 rejected; 8.4 s |

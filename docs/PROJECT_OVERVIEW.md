@@ -162,8 +162,9 @@ Principles from the survey that shape it:
 
 Built on the open-source **Text2SQL Dataset Analyzer** (Apache-2.0, pinned
 version), used as a library, with a thin layer of our own code. Status:
-milestone M1 steps 1–3 done and tested on small test databases; step 4 (a
-small run on real Spider and EHRSQL data) is next.
+milestone M1 done (2026-12-08): tested on small test databases and run on
+real Spider and EHRSQL data. On EHRSQL validation it rejected exactly the four
+known broken gold queries and accepted all 362 impossible questions.
 
 ## 5. How it works (high level)
 
@@ -242,13 +243,13 @@ An interactive diagram is in `walkthrough-validation-architecture.html`.
 - **Honesty:** no invented results; the survey framework is described as
   proposed until it is built and measured.
 
-## 8. Current status and next steps (2026-12-07)
+## 8. Current status and next steps (2026-12-08)
 
 | Part | Status | Next |
 |---|---|---|
 | Stage A (Spider) | Complete | — |
 | Stage B (EHRSQL) | Baselines done; SFT data and trainer ready | Run QLoRA training, evaluate the adapter on test (B3); optional 7B (B4) |
-| Validation Agent (E2) | M1 steps 1–3 done | Step 4: small real-data run; then M2 (label quality, leakage), M3 (meaning checks) |
+| Validation Agent (E2) | M1 done (2026-12-08) | Two rule decisions, then M2 (label quality, leakage) or M3 (meaning checks) |
 | Data generation (E1), Gatekeeper (E3), Feedback (E4) | Planned | Not started; each gets its own folder and branch when work starts |
 
 ## 9. Sources in this repository

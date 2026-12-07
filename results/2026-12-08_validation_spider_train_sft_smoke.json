@@ -1,0 +1,280 @@
+{
+  "run_name": "2026-12-08_spider_train_sft_50",
+  "created_at": "2026-12-07T18:55:47+00:00",
+  "config": "/home/rendred/Projects/Agentic-Fine-Tuning/agentic_pipeline/agents/validation/validation.yaml",
+  "db_root": "data/raw/spider/database",
+  "source": "spider",
+  "input": "data/splits/train_sft.json",
+  "split": "train_sft",
+  "records_in_file": 3000,
+  "limit": 50,
+  "smoke": false,
+  "records": 50,
+  "by_status": {
+    "accepted": 49,
+    "needs_review": 1
+  },
+  "by_role": {
+    "train": {
+      "accepted": 49,
+      "needs_review": 1
+    }
+  },
+  "by_source": {
+    "spider": {
+      "accepted": 49,
+      "needs_review": 1
+    }
+  },
+  "by_check": {
+    "integrity": {
+      "passed": 50
+    },
+    "database": {
+      "warning": 15,
+      "passed": 35
+    },
+    "sql_parse": {
+      "passed": 50
+    },
+    "antipattern": {
+      "passed": 45,
+      "warning": 4,
+      "review": 1
+    },
+    "consistency": {
+      "passed": 43,
+      "warning": 6,
+      "review": 1
+    },
+    "execution": {
+      "warning": 1,
+      "passed": 49
+    }
+  },
+  "error_codes": {
+    "ANTIPATTERN_DEFECT": 1,
+    "CONSISTENCY_CONTRADICTION": 1
+  },
+  "warning_codes": {
+    "SCHEMA_DATABASE_ISSUE": 15,
+    "EMPTY_RESULT": 1,
+    "CONSISTENCY_UNRESOLVED": 6,
+    "ANTIPATTERN_REMARK": 4
+  },
+  "databases": {
+    "music_2": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "insurance_fnol": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "bike_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "customers_and_addresses": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "machine_repair": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "gas_company": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "browser_web": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "climbing": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "game_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "chinook_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "products_gen_characteristics": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "network_2": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "customers_card_transactions": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "aircraft": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "hr_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "musical": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "race_track": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "small_bank_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "school_finance": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "film_rank": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "store_product": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "book_2": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "solvency_ii": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "customers_and_invoices": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "tracking_share_transactions": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "manufactory_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "dorm_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "baseball_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "entrepreneur": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "driving_school": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "farm": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "roller_coaster": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "train_station": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "performance_attendance": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "election": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "apartment_rentals": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "gymnast": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "ship_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    }
+  },
+  "time_ms": {
+    "total": 4304.262,
+    "per_check": {
+      "integrity": 0.83,
+      "database": 225.243,
+      "sql_parse": 29.23,
+      "antipattern": 372.91,
+      "consistency": 1191.6,
+      "execution": 33.48
+    }
+  },
+  "git_commit": "60f9156",
+  "analyzer_commit": "f6ff1cc",
+  "command": ".venv-validation/bin/python -m agentic_pipeline.agents.validation.run_validation --source spider --input data/splits/train_sft.json --db-root data/raw/spider/database --limit 50 --run-name 2026-12-08_spider_train_sft_50",
+  "derived_from_results_jsonl": {
+    "answerable_records": 50,
+    "answerable_with_consistency_unresolved": 6,
+    "consistency_unresolved_share_of_answerable": 0.12,
+    "rejected_ids": [],
+    "needs_review_ids": [
+      "spider_train_sft_7"
+    ]
+  }
+}

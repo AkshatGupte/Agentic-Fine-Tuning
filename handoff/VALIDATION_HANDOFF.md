@@ -1,8 +1,9 @@
-# Validation Agent Handoff (updated 2026-12-07)
+# Validation Agent Handoff (updated 2026-12-08)
 
-Start here when continuing Validation Agent development. Milestone M1 steps
-1–3 are done, committed, and tested. **The next session starts with step 4**
-(section 5). Sections 6–7 hold the context for everything after step 4.
+Start here when continuing Validation Agent development. **Milestone M1 is
+done** (2026-12-08): steps 1–3 built and tested, step 4 run on real Spider and
+EHRSQL data (section 5.5). **The next session starts with the decisions in
+section 6.** Section 7 holds the context for later milestones.
 
 Research, approach, data contract, folder layout, and the step 1–3 code are
 approved. Do not reopen them unless the user asks.
@@ -16,16 +17,18 @@ approved. Do not reopen them unless the user asks.
    `agentic_pipeline/docs/DEVELOPMENT_WORKFLOW.md`.
 2. Check state:
    - `git branch --show-current` → `feature/validation-agent`;
-   - `git log --oneline -3` → top commit `b11f6c4` (step 3 + docs), then
-     `5e94549` (step 2), `8403f2c` (approach);
+   - `git log --oneline -3` → the M1-close commit (if the user approved it),
+     then `60f9156` (handoff), `b11f6c4` (step 3 + docs);
    - `git status` → clean (`survey_paper.pdf` in the repo root is git-ignored).
 3. Check the environment:
    - `.venv-validation/bin/text2sql --help` runs;
    - `~/nltk_data/corpora/wordnet.zip` exists;
    - `.venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests -q`
      → **114 passed**.
-4. Ask the user the step 4 data question (section 5.1), then run step 4.
-5. After step 4, **stop and report** (one step at a time).
+4. Local data is in place (`data/raw/spider/`,
+   `data/raw/ehrsql/dataset/ehrsql/mimic_iii/`); check it exists before runs.
+5. Ask the user which section 6 decision to take first. One step at a time:
+   finish, report, wait.
 
 ## 1. What this is
 
@@ -59,11 +62,13 @@ Branch `feature/validation-agent`. Commits:
 | Commit | Content | Pushed |
 |---|---|---|
 | `8403f2c` | Approach, data contract, folder structure, first handoff | yes |
-| `5e94549` | Step 2: `adapters.py`, `integrity.py`, tests | **no** |
-| `b11f6c4` | Step 3: `verdict.py`, `run_validation.py`, `validation.yaml`, tests; `docs/PROJECT_OVERVIEW.md`, `docs/FEATURES_AND_TASKS.md`, `walkthrough-validation-architecture.html`; removed `handoff/HANDOFF.md` and the old layout walkthrough | **no** |
+| `5e94549` | Step 2: `adapters.py`, `integrity.py`, tests | yes |
+| `b11f6c4` | Step 3: `verdict.py`, `run_validation.py`, `validation.yaml`, tests; `docs/PROJECT_OVERVIEW.md`, `docs/FEATURES_AND_TASKS.md`, `walkthrough-validation-architecture.html`; removed `handoff/HANDOFF.md` and the old layout walkthrough | yes |
+| `60f9156` | Handoff for step 4; `.gitignore` for the survey PDF | no |
+| (pending) | M1 close: step 4 results in `results/`, `docs/LOG.md`, status updates | no |
 
-Ask the user before pushing. **A Kaggle run of step 4 needs the branch pushed
-first** (Kaggle clones from GitHub).
+Ask the user before committing or pushing (checked 2026-12-08:
+`origin/feature/validation-agent` was at `b11f6c4`).
 
 Files of the agent (`agentic_pipeline/agents/validation/`):
 
@@ -185,14 +190,14 @@ Implementation notes found while building (probe run, 2026-12-07):
 - `schema_validation_metrics.jsonl` has one line per database
   (`item_id: null`), matched by `db_id`.
 
-## 5. Step 4: smoke run on real samples (NEXT, ~30 min + data setup)
+## 5. Step 4: smoke run on real samples (done 2026-12-08)
 
 | Step | Content | Status |
 |---|---|---|
 | 1 | Revise docs | done |
 | 2 | `adapters.py` + `integrity.py` + tests | done (`5e94549`) |
 | 3 | `verdict.py` + `run_validation.py` + `validation.yaml` + tests | done (`b11f6c4`) |
-| 4 | Smoke run on small Spider and EHRSQL samples, log results | **next** |
+| 4 | Smoke run on small Spider and EHRSQL samples, log results | done (2026-12-08, 5.5) |
 
 Goal: prove the validator runs end to end on real data, and measure the
 label distribution, check times, and how often `CONSISTENCY_UNRESOLVED` fires.
@@ -291,6 +296,32 @@ Save (project rule: runs write results; never invent numbers):
   `docs/PROJECT_OVERVIEW.md` §8, and this handoff (step table, next step).
 - Report to the user, then ask: commit? push?
 
+### 5.5 Step 4 results (2026-12-08, local data)
+
+Data came from the official sources (Kaggle copies were gone): Spider zip from
+yale-lily.github.io/spider; EHRSQL `mimic_iii.sqlite` from the EHRSQL README's
+Google Drive link; split JSONs from `glee4810/EHRSQL` `main` (counts match
+Stage B). Details: `docs/LOG.md` 2026-12-08 entry and
+`results/2026-12-08_validation_*.json`. No code changes were needed.
+
+| Run | accepted | needs_review | rejected | time |
+|---|---|---|---|---|
+| Spider `dev_eval` full (300) | 290 | 10 | 0 | 8.4 s |
+| Spider `train_sft` first 50 | 49 | 1 | 0 | 4.3 s |
+| EHRSQL `valid` full (1,122) | 926 | 192 | 4 | 26.0 s |
+
+- The 4 EHRSQL rejections are exactly the 4 Stage B `valid` gold failures
+  (`UNKNOWN_COLUMN`). All 362 impossible questions `accepted`, SQL checks
+  `not_applicable`. Impossible questions start at index 760 of `valid.json`,
+  so `--limit 200` contains none.
+- `CONSISTENCY_UNRESOLVED` share of answerable records: Spider `dev_eval`
+  6.0% (18/300), EHRSQL `valid` 54.7% (416/760).
+- EHRSQL `ANTIPATTERN_DEFECT`: 192/760 records to needs_review, mostly
+  `scalar_subquery_cardinality` (207 hits on the `icd9_code = (SELECT ...
+  WHERE short_title = ...)` template).
+- Spider defects look like real gold problems: `spider_dev_eval_58`
+  (cartesian product), `_85`, `_161` (missing GROUP BY), 5 `not_in_nullable`.
+
 ## 6. Decisions waiting for the user after step 4
 
 1. **`CONSISTENCY_UNRESOLVED`: warning or `needs_review`?** Show the measured
@@ -305,7 +336,11 @@ Save (project rule: runs write results; never invent numbers):
    `docs/FEATURES_AND_TASKS.md`), so future agent branches start from it.
    Then a PR for the Validation Agent itself once M1 is closed. PR bodies end
    with the attribution line from the session's system reminder.
-3. **What next:** M2 (section 7.1–7.2), M3 (7.3), the E2 evaluation (7.5),
+3. **`scalar_subquery_cardinality` on EHRSQL:** it sends about 25% of
+   answerable EHRSQL records to needs_review (5.5). Keep, or downgrade this
+   pattern to a warning? A change edits `verdict.py`, DATA_CONTRACT §5, tests,
+   and gets a LOG entry.
+4. **What next:** M2 (section 7.1–7.2), M3 (7.3), the E2 evaluation (7.5),
    another agent (7.6), or Stage B3 training (outside this branch).
 
 ## 7. After M1: context for later work
@@ -488,12 +523,12 @@ Full execution error kinds (`_ERROR_SIGNATURES` in
 
 ## 9. Open items
 
-1. **Step 4 data location:** local or Kaggle (5.1).
+1. ~~Step 4 data location~~: resolved 2026-12-08, local (5.5).
 2. **`CONSISTENCY_UNRESOLVED` effect:** decide after step 4 (6.1).
 3. **MIMIC-III terms:** confirm whether the EHRSQL SQLite database derives from
    credentialed MIMIC-III (PhysioNet terms may forbid sharing with external
    LLMs). Needed before any M3 LLM use.
-4. **Push and PRs:** commits `5e94549` and `b11f6c4` are local only (6.2).
+4. **Push and PRs:** `60f9156` and the M1-close commit are local only (6.2).
 5. **Problem statement wording:** section 1 of `docs/PROJECT_OVERVIEW.md` was
    written from repo docs; the user may replace it with the official text.
 6. **`survey_paper.pdf`** (repo root): the team's survey, git-ignored by the

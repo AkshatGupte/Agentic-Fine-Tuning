@@ -10,8 +10,10 @@ It reuses the
 consistency, and execution checks. This folder adds a thin layer for record
 integrity, impossible questions, train/test roles, and the final verdict.
 
-**Status:** milestone M1, steps 1–3 done: runs end to end on fixture data.
-Step 4 (smoke run on real Spider and EHRSQL samples) is next.
+**Status:** milestone M1 done (2026-12-08): tested on fixture data and run end
+to end on real Spider (`dev_eval`, `train_sft`) and EHRSQL (`valid`) data;
+results in `docs/LOG.md` and `results/2026-12-08_validation_*.json`. Next:
+M2 or M3, after a spec (see `docs/PLAN.md`).
 
 ## Files
 
