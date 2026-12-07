@@ -152,8 +152,8 @@ Run tests from the repository root:
 | Step | Content | Status | Estimate |
 |---|---|---|---|
 | 1 | Revise docs | **done** | — |
-| 2 | `adapters.py` + `integrity.py` + tests | **next** | ~1 h |
-| 3 | `verdict.py` + `run_validation.py` + `validation.yaml` + tests | todo | ~1 h |
+| 2 | `adapters.py` + `integrity.py` + tests | **done** (64 tests pass, 2026-12-07) | — |
+| 3 | `verdict.py` + `run_validation.py` + `validation.yaml` + tests | **next** | ~1 h |
 | 4 | Smoke run on small Spider and EHRSQL samples, log results | todo, needs data | ~30 min |
 
 ### Step 2 specification

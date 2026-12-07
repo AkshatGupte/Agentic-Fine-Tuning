@@ -19,12 +19,12 @@ integrity, impossible questions, train/test roles, and the final verdict.
 | `docs/PLAN.md` | Approach, milestones M1–M3 | done |
 | `docs/DATA_CONTRACT.md` | Input/output format, statuses, error codes (authoritative) | done |
 | `requirements.txt` | Dependencies (pinned analyzer) | done |
-| `adapters.py` | Spider/EHRSQL records → input records | step 2 |
-| `integrity.py` | Record integrity checks (analyzer plugin) | step 2 |
+| `adapters.py` | Spider/EHRSQL records → input records | done (step 2) |
+| `integrity.py` | Record integrity checks (analyzer plugin) | done (step 2) |
 | `verdict.py` | Analyzer results → accepted / rejected / needs_review | step 3 |
 | `run_validation.py` | Command-line entry point | step 3 |
 | `validation.yaml` | Analyzer checks and settings | step 3 |
-| `tests/` | Tests on a small fixture database | steps 2–3 |
+| `tests/` | Tests on a small fixture database | step 2 done; step 3 todo |
 
 ## Setup and tests (fish)
 
