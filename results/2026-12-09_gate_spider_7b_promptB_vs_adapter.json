@@ -1,0 +1,156 @@
+{
+  "run_name": "spider_7b_promptB_vs_adapter",
+  "created_at": "2026-12-09",
+  "decision": "reject",
+  "human_review": "not_needed",
+  "failed_rules": [
+    "R1_ex_gain",
+    "R2_mcnemar",
+    "R3_regression_budget"
+  ],
+  "source": "spider",
+  "split": "dev_eval",
+  "inputs": {
+    "incumbent": {
+      "path": "results/predictions/step5_promptB_qwen2.5-coder-7b.jsonl",
+      "sha256": "5f111965fcd1c71b43a4b03344725ab862a1f545e7c471591d4b8c8f971bbec6"
+    },
+    "candidate": {
+      "path": "results/predictions/step5_adapter_qwen2.5-coder-7b.jsonl",
+      "sha256": "b06951081e41c7e2d06a0d693f146f66b75024e78761e76a9724ed9fc62e9d79"
+    },
+    "gate_set": {
+      "path": "results/2026-12-09_gate_set_spider_dev_eval.json",
+      "sha256": "1b7e247090af4a850ccf55fc810800904df295890de3320203978a7b6b9fef89",
+      "name": "spider_dev_eval_gate_set"
+    },
+    "config": "/home/rendred/Projects/Agentic-Fine-Tuning/agentic_pipeline/agents/gatekeeper/gatekeeper.yaml"
+  },
+  "thresholds": {
+    "min_ex_gain_pp": 1.0,
+    "mcnemar_alpha": 0.05,
+    "max_regression_pct": 5.0,
+    "protected_ids": [],
+    "unsafe_must_not_increase": true
+  },
+  "rules": {
+    "R1_ex_gain": {
+      "passed": false,
+      "value_pp": 0.346,
+      "threshold_pp": 1.0
+    },
+    "R2_mcnemar": {
+      "passed": false,
+      "p_value": 0.5,
+      "alpha": 0.05,
+      "test": "exact one-sided McNemar",
+      "fixed": 24,
+      "regressed": 23
+    },
+    "R3_regression_budget": {
+      "passed": false,
+      "regressed": 23,
+      "value_pct": 7.9585,
+      "threshold_pct": 5.0
+    },
+    "R4_protected_set": {
+      "passed": true,
+      "protected_ids": 0,
+      "protected_regressed": []
+    },
+    "R5_abstention": {
+      "passed": true,
+      "applies": false,
+      "incumbent_unsafe": null,
+      "candidate_unsafe": null
+    }
+  },
+  "gate_set_counts": {
+    "answerable": 290,
+    "impossible": 0,
+    "excluded": 1,
+    "answerable_compared": 289,
+    "impossible_compared": 0
+  },
+  "ex_on_gate_set": {
+    "incumbent": {
+      "correct": 212,
+      "total": 289,
+      "ex": 0.7336
+    },
+    "candidate": {
+      "correct": 213,
+      "total": 289,
+      "ex": 0.737
+    }
+  },
+  "ex_on_full_split_reporting_only": {
+    "incumbent": {
+      "correct": 217,
+      "total": 299,
+      "ex": 0.7258
+    },
+    "candidate": {
+      "correct": 218,
+      "total": 300,
+      "ex": 0.7267
+    }
+  },
+  "fixed_ids": [
+    "spider_dev_eval_57",
+    "spider_dev_eval_66",
+    "spider_dev_eval_68",
+    "spider_dev_eval_90",
+    "spider_dev_eval_92",
+    "spider_dev_eval_99",
+    "spider_dev_eval_106",
+    "spider_dev_eval_144",
+    "spider_dev_eval_146",
+    "spider_dev_eval_153",
+    "spider_dev_eval_171",
+    "spider_dev_eval_172",
+    "spider_dev_eval_179",
+    "spider_dev_eval_197",
+    "spider_dev_eval_209",
+    "spider_dev_eval_211",
+    "spider_dev_eval_221",
+    "spider_dev_eval_223",
+    "spider_dev_eval_224",
+    "spider_dev_eval_242",
+    "spider_dev_eval_243",
+    "spider_dev_eval_254",
+    "spider_dev_eval_256",
+    "spider_dev_eval_287"
+  ],
+  "regressed_ids": [
+    "spider_dev_eval_10",
+    "spider_dev_eval_48",
+    "spider_dev_eval_67",
+    "spider_dev_eval_83",
+    "spider_dev_eval_88",
+    "spider_dev_eval_102",
+    "spider_dev_eval_126",
+    "spider_dev_eval_155",
+    "spider_dev_eval_156",
+    "spider_dev_eval_158",
+    "spider_dev_eval_170",
+    "spider_dev_eval_185",
+    "spider_dev_eval_188",
+    "spider_dev_eval_222",
+    "spider_dev_eval_231",
+    "spider_dev_eval_245",
+    "spider_dev_eval_251",
+    "spider_dev_eval_258",
+    "spider_dev_eval_267",
+    "spider_dev_eval_273",
+    "spider_dev_eval_274",
+    "spider_dev_eval_283",
+    "spider_dev_eval_295"
+  ],
+  "new_unsafe_ids": [],
+  "excluded_ids": [
+    "spider_dev_eval_25"
+  ],
+  "git_commit": "dea0ea6 (uncommitted changes)",
+  "command": "python -m agentic_pipeline.agents.gatekeeper.run_gate --source spider --split dev_eval --incumbent results/predictions/step5_promptB_qwen2.5-coder-7b.jsonl --candidate results/predictions/step5_adapter_qwen2.5-coder-7b.jsonl --gate-set results/2026-12-09_gate_set_spider_dev_eval.json --run-name spider_7b_promptB_vs_adapter"
+}

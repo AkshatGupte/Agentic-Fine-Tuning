@@ -8,7 +8,7 @@ current one (the **incumbent**). It compares both models' answers on a fixed
 It reads existing prediction files (`results/predictions/*.jsonl`); it does
 not run SQL or models.
 
-**Status:** spec approved (2026-12-09); build steps 1–3 of 4 done (setup; `gate.py`; `run_gate.py`; 54 tests). Next: real runs (step 4).
+**Status:** spec approved (2026-12-09); build steps 1–4 done (2026-12-09): 54 tests; run on existing Stage A/B predictions (all three `reject`; `docs/LOG.md` 2026-12-09). Rollback/retry: later.
 
 ## Files
 

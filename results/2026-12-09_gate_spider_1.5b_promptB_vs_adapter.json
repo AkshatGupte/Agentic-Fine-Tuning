@@ -1,0 +1,180 @@
+{
+  "run_name": "spider_1.5b_promptB_vs_adapter",
+  "created_at": "2026-12-09",
+  "decision": "reject",
+  "human_review": "not_needed",
+  "failed_rules": [
+    "R1_ex_gain",
+    "R2_mcnemar",
+    "R3_regression_budget"
+  ],
+  "source": "spider",
+  "split": "dev_eval",
+  "inputs": {
+    "incumbent": {
+      "path": "results/predictions/step3_promptB_qwen2.5-coder-1.5b.jsonl",
+      "sha256": "c10ea4db247dd7eed5ff26e4b5c348c7232082576cc9aa351e02b6e24fd1262e"
+    },
+    "candidate": {
+      "path": "results/predictions/step4_adapter_qwen2.5-coder-1.5b.jsonl",
+      "sha256": "8946b8a4507e2463f84c4ff5a476d28da668136ac4e11bfdd1b3f04096f80eaa"
+    },
+    "gate_set": {
+      "path": "results/2026-12-09_gate_set_spider_dev_eval.json",
+      "sha256": "1b7e247090af4a850ccf55fc810800904df295890de3320203978a7b6b9fef89",
+      "name": "spider_dev_eval_gate_set"
+    },
+    "config": "/home/rendred/Projects/Agentic-Fine-Tuning/agentic_pipeline/agents/gatekeeper/gatekeeper.yaml"
+  },
+  "thresholds": {
+    "min_ex_gain_pp": 1.0,
+    "mcnemar_alpha": 0.05,
+    "max_regression_pct": 5.0,
+    "protected_ids": [],
+    "unsafe_must_not_increase": true
+  },
+  "rules": {
+    "R1_ex_gain": {
+      "passed": false,
+      "value_pp": 0.3448,
+      "threshold_pp": 1.0
+    },
+    "R2_mcnemar": {
+      "passed": false,
+      "p_value": 0.5,
+      "alpha": 0.05,
+      "test": "exact one-sided McNemar",
+      "fixed": 37,
+      "regressed": 36
+    },
+    "R3_regression_budget": {
+      "passed": false,
+      "regressed": 36,
+      "value_pct": 12.4138,
+      "threshold_pct": 5.0
+    },
+    "R4_protected_set": {
+      "passed": true,
+      "protected_ids": 0,
+      "protected_regressed": []
+    },
+    "R5_abstention": {
+      "passed": true,
+      "applies": false,
+      "incumbent_unsafe": null,
+      "candidate_unsafe": null
+    }
+  },
+  "gate_set_counts": {
+    "answerable": 290,
+    "impossible": 0,
+    "excluded": 0,
+    "answerable_compared": 290,
+    "impossible_compared": 0
+  },
+  "ex_on_gate_set": {
+    "incumbent": {
+      "correct": 174,
+      "total": 290,
+      "ex": 0.6
+    },
+    "candidate": {
+      "correct": 175,
+      "total": 290,
+      "ex": 0.6034
+    }
+  },
+  "ex_on_full_split_reporting_only": {
+    "incumbent": {
+      "correct": 178,
+      "total": 300,
+      "ex": 0.5933
+    },
+    "candidate": {
+      "correct": 179,
+      "total": 300,
+      "ex": 0.5967
+    }
+  },
+  "fixed_ids": [
+    "spider_dev_eval_0",
+    "spider_dev_eval_1",
+    "spider_dev_eval_13",
+    "spider_dev_eval_20",
+    "spider_dev_eval_30",
+    "spider_dev_eval_62",
+    "spider_dev_eval_64",
+    "spider_dev_eval_69",
+    "spider_dev_eval_77",
+    "spider_dev_eval_88",
+    "spider_dev_eval_97",
+    "spider_dev_eval_99",
+    "spider_dev_eval_100",
+    "spider_dev_eval_106",
+    "spider_dev_eval_108",
+    "spider_dev_eval_112",
+    "spider_dev_eval_133",
+    "spider_dev_eval_134",
+    "spider_dev_eval_137",
+    "spider_dev_eval_149",
+    "spider_dev_eval_157",
+    "spider_dev_eval_167",
+    "spider_dev_eval_172",
+    "spider_dev_eval_182",
+    "spider_dev_eval_190",
+    "spider_dev_eval_221",
+    "spider_dev_eval_225",
+    "spider_dev_eval_229",
+    "spider_dev_eval_231",
+    "spider_dev_eval_252",
+    "spider_dev_eval_264",
+    "spider_dev_eval_269",
+    "spider_dev_eval_275",
+    "spider_dev_eval_276",
+    "spider_dev_eval_280",
+    "spider_dev_eval_287",
+    "spider_dev_eval_298"
+  ],
+  "regressed_ids": [
+    "spider_dev_eval_4",
+    "spider_dev_eval_17",
+    "spider_dev_eval_53",
+    "spider_dev_eval_54",
+    "spider_dev_eval_57",
+    "spider_dev_eval_63",
+    "spider_dev_eval_73",
+    "spider_dev_eval_78",
+    "spider_dev_eval_83",
+    "spider_dev_eval_96",
+    "spider_dev_eval_103",
+    "spider_dev_eval_113",
+    "spider_dev_eval_126",
+    "spider_dev_eval_140",
+    "spider_dev_eval_144",
+    "spider_dev_eval_168",
+    "spider_dev_eval_175",
+    "spider_dev_eval_180",
+    "spider_dev_eval_183",
+    "spider_dev_eval_194",
+    "spider_dev_eval_210",
+    "spider_dev_eval_212",
+    "spider_dev_eval_218",
+    "spider_dev_eval_233",
+    "spider_dev_eval_240",
+    "spider_dev_eval_242",
+    "spider_dev_eval_251",
+    "spider_dev_eval_258",
+    "spider_dev_eval_261",
+    "spider_dev_eval_265",
+    "spider_dev_eval_271",
+    "spider_dev_eval_274",
+    "spider_dev_eval_278",
+    "spider_dev_eval_281",
+    "spider_dev_eval_294",
+    "spider_dev_eval_297"
+  ],
+  "new_unsafe_ids": [],
+  "excluded_ids": [],
+  "git_commit": "dea0ea6 (uncommitted changes)",
+  "command": "python -m agentic_pipeline.agents.gatekeeper.run_gate --source spider --split dev_eval --incumbent results/predictions/step3_promptB_qwen2.5-coder-1.5b.jsonl --candidate results/predictions/step4_adapter_qwen2.5-coder-1.5b.jsonl --gate-set results/2026-12-09_gate_set_spider_dev_eval.json --run-name spider_1.5b_promptB_vs_adapter"
+}

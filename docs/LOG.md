@@ -198,6 +198,19 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none on Stage A/B; inputs unchanged.
 - Files changed / result files: `results/2026-12-08_validation_ehrsql_train_full.json`, `..._ehrsql_test_full.json`, `..._ehrsql_valid_full_phase1.json`, `results/2026-12-08_gate_set_ehrsql_valid.json`; `docs/LOG.md`, `handoff/HANDOFF.md`. Full reports in `validation_reports/2026-12-08_ehrsql_{train,test}_full`, `..._valid_full_phase1` (git-ignored).
 
+### 2026-12-09 | Gatekeeper | E3 built (spec, gate.py, run_gate.py) and run on existing predictions
+- What happened: Gatekeeper (survey E3) built on branch `feature/gatekeeper-agent` from the approved spec (`agentic_pipeline/agents/gatekeeper/docs/SPEC.md`): `gate.py` (load predictions and gate set, match IDs, rules R1–R5, exact one-sided McNemar), `run_gate.py` (command line, result JSON, refuses `test`, never overwrites), 54 tests; own environment `.venv-gatekeeper` (Python 3.11, PyYAML 6.0.3, pytest 9.2.0). It reads the `correct` / `gold_failed` / `is_impossible` / `unsafe_answer` fields the frozen Stage A/B scorers wrote; it runs no SQL. Check: full-split EX recomputed from the prediction files reproduces every logged number (178/300, 179/300, 217/299, 218/300, 69/756, 70/756).
+- Decision / change (user, 2026-12-09): McNemar one-sided, α 0.05; regressions counted on answerable questions only (impossible ones covered by R5); gold failures in either file excluded from both sides; `CLAUDE.md` scope line for the Gatekeeper. Rollback/retry and the survey's E3 evaluation are later phases.
+- Spider development gate set: `results/2026-12-09_gate_set_spider_dev_eval.json`, 290 accepted `dev_eval` IDs from a fresh validation run (`2026-12-09_spider_dev_eval_full_gate`, identical per record to `2026-12-08_spider_dev_eval_full_rule2`).
+- Results (all three `reject`; counts recomputed by an independent script, identical):
+  - Spider 1.5B Prompt B → adapter: gate-set EX 174/290 → 175/290 (+0.34 pp), fixed 37, regressed 36 (12.4%), p = 0.5. Fails R1, R2, R3.
+  - Spider 7B Prompt B → adapter: 212/289 → 213/289 (+0.35 pp), fixed 24, regressed 23 (8.0%), p = 0.5; `spider_dev_eval_25` excluded (7B Prompt B gold timeout). Fails R1, R2, R3.
+  - EHRSQL 1.5B Prompt A → Prompt B (`valid` gate set): 69/741 → 70/741 (+0.13 pp), fixed 19, regressed 18 (2.4%), p = 0.5; unsafe answers 268 → 140, 0 new unsafe. Fails R1, R2; passes R3, R5.
+- Note: p = 0.5 exactly whenever fixed = regressed + 1 (symmetry of Binomial(n, 0.5)); not a bug.
+- Surprising: Prompt B, the frozen Stage B prompt chosen mainly for abstention (correct abstention 26.0% → 61.3%), would be rejected by this gate, because R1/R2 credit only answerable EX and R5 only forbids more unsafe answers. Open question below; rules unchanged.
+- Effect on results: none on Stage A/B; inputs unchanged.
+- Files changed / result files: `agentic_pipeline/agents/gatekeeper/` (new), `CLAUDE.md`, `agentic_pipeline/README.md`; `results/2026-12-09_gate_set_spider_dev_eval.json`, `results/2026-12-09_validation_spider_dev_eval_full_gate.json`, `results/2026-12-09_gate_spider_1.5b_promptB_vs_adapter.json`, `results/2026-12-09_gate_spider_7b_promptB_vs_adapter.json`, `results/2026-12-09_gate_ehrsql_1.5b_promptA_vs_promptB.json`.
+
 ---
 
 ## Open questions
@@ -206,6 +219,7 @@ Keep entries short. Newest entry at the bottom.
 - [x] Final dev model: `Qwen/Qwen2.5-Coder-1.5B-Instruct` (1.5B).
 - [x] Frozen prompt: B (chosen from the full Step 3 aggregate results).
 - [x] Stage B3: train only on Validation-Agent-`accepted` EHRSQL `train` records? Current SFT data has 8,959 records, including 79 rejected (missing columns) and 149 needs_review; accepted only = 8,731. **Decided (user, 2026-12-09): no filtering; Stage B3 keeps all 8,959 records** (options offered: keep all, drop the 79 rejected, accepted only). Stage B SFT data and settings unchanged.
+- [ ] Gatekeeper: should a gain in correct abstention (EHRSQL impossible questions) count towards promotion? Today R1/R2 use answerable EX only and R5 only blocks more unsafe answers, so Prompt A → Prompt B (unsafe 268 → 140) is rejected. Raised 2026-12-09; rules unchanged until the user decides.
 
 ---
 
@@ -229,3 +243,6 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-08 | validation_ehrsql_test_full | — | — | — | — | — | Phase 1: 1,750 accepted, 32 needs_review, 4 rejected (= Stage B test gold failures); 39.7 s |
 | 2026-12-08 | validation_ehrsql_train_full | — | — | — | — | — | Phase 1: 9,090 accepted, 149 needs_review, 79 rejected (missing `*_lower` columns); 310.6 s |
 | 2026-12-08 | gate_set_ehrsql_valid | — | — | — | — | — | Frozen gate set: 741 answerable + 362 impossible accepted `valid` IDs |
+| 2026-12-09 | gate_spider_1.5b_promptB_vs_adapter | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter | 174/290 → 175/290 (gate set) | — | Gatekeeper: reject (fixed 37, regressed 36 = 12.4%, p 0.5) |
+| 2026-12-09 | gate_spider_7b_promptB_vs_adapter | Qwen/Qwen2.5-Coder-7B-Instruct | B | QLoRA adapter | 212/289 → 213/289 (gate set) | — | Gatekeeper: reject (fixed 24, regressed 23 = 8.0%, p 0.5; 1 gold failure excluded) |
+| 2026-12-09 | gate_ehrsql_1.5b_promptA_vs_promptB | Qwen/Qwen2.5-Coder-1.5B-Instruct | A → B | — | 69/741 → 70/741 (gate set) | — | Gatekeeper: reject (fixed 19, regressed 18 = 2.4%, p 0.5; unsafe 268 → 140) |

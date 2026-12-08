@@ -24,7 +24,7 @@ the agents are run, not a separate step.
 | Data generation | E1 | `agents/data_generation/` | planned |
 | **Validation** | **E2** | [`agents/validation/`](agents/validation/) | **in development (M1)** |
 | Fine-tuning | — | `finetuning/` (repository root) | Stage A/B code; not an agent yet |
-| **Gatekeeper**, rollback, retry | **E3** | [`agents/gatekeeper/`](agents/gatekeeper/) | **in development (spec approved)** |
+| **Gatekeeper**, rollback, retry | **E3** | [`agents/gatekeeper/`](agents/gatekeeper/) | **gate built (2026-12-09); rollback/retry later** |
 | Analyst feedback | E4 | `agents/feedback/` | planned |
 
 Planned folders are created only when work on that agent starts.
