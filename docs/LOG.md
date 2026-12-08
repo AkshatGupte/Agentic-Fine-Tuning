@@ -146,6 +146,14 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results (if known): no QLoRA training has been run yet; no adapter or model metric is claimed.
 - Files changed / result files: `train/train_ehrsql_qlora.py`, `train/test_train_ehrsql_qlora.py`, `docs/LOG.md`; no new result file.
 
+### 2026-12-08 | Repository layout | Fine-tuning code and shared code separated
+- What happened: user asked to separate fine-tuning files from code every part needs. Files moved with `git mv` (history kept): `harness/executor.py`, `harness/schema.py` → `common/sql/`; `data/ehrsql.py` → `common/datasets/`; `harness/`, `train/`, `configs/`, `scripts/`, `data/prepare_spider.py`, `requirements.txt` → `finetuning/`. `data/` now holds data only (`splits/`, `raw/`); `results/` stays at the root.
+- Decision / change: only code already shared (Stage A/B and the Validation Agent use the executor, schema reader, and EHRSQL loader) went to `common/`; scorers stay in `finetuning/harness/` until a second user needs them. Changes inside files: import paths, `Path(__file__).parents[1]` → `parents[2]` in scripts run by file path, default `--config` paths, usage lines, and paths in `docs/KAGGLE.md`, `PROTOCOL.md`, `STAGE_B_PROTOCOL.md`, `TASKS.md`, the `AGENTS.md` layout block, `.gitignore` comment; new root `README.md`. Earlier LOG entries and result files keep their old paths as history.
+- Why: clearer structure: one place for shared code, one for Stage A/B, one per agent (`agentic_pipeline/`).
+- Effect on results: none. No prompt, metric, seed, split, timeout, or config value changed. Verified before (on `main`) and after: 27 Stage A/B tests pass; Spider gold check EX 100.0% (300/300); EHRSQL gold check valid and test: 4 gold failures each, answerable EX 100.0% (756/756, 1194/1194); result and prediction files identical apart from timestamps, commit, and config path. Every script's `--help` runs by file path and with `-m`.
+- New commands: e.g. `python finetuning/harness/run_baseline.py --config finetuning/configs/base.yaml ...`, `python -m pytest finetuning`. Kaggle notebooks must use the new paths.
+- Files changed / result files: moves above; `AGENTS.md`, `README.md`, `.gitignore`, `docs/`; no result files.
+
 ---
 
 ## Open questions

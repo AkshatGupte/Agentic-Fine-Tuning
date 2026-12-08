@@ -41,7 +41,7 @@ If a task seems to need something out of scope, **stop and ask the user**.
 2. **Read first.** Before coding, read `docs/PROTOCOL.md` (frozen settings) and `docs/TASKS.md`.
 3. **Do not change frozen settings** (prompt template, metric, seeds, data splits) without asking. If you think one should change, explain why and wait.
 4. **Keep code simple.** Short scripts, clear names, comments for anything not obvious. No heavy frameworks beyond the ones listed below.
-5. **Everything must be configurable.** Model name, paths, seeds, and training settings go in `configs/*.yaml`, not hard-coded.
+5. **Everything must be configurable.** Model name, paths, seeds, and training settings go in `finetuning/configs/*.yaml`, not hard-coded.
 6. **Make runs reproducible.** Set seeds. Every run writes a JSON result file to `results/` with its settings and scores (see `docs/PROTOCOL.md`).
 7. **Test small first.** Every script must have a quick "smoke test" mode (a few examples, tiny settings) that runs on a laptop CPU, because the real runs happen on Kaggle GPUs.
 8. **Log decisions.** When you or the user make a manual choice (change a setting, drop bad data, fix a bug that affected scores), add a line to `docs/LOG.md`.
@@ -67,12 +67,18 @@ slm-sql-project/
     TASKS.md             # step-by-step tasks
     KAGGLE.md            # how to run on Kaggle
     LOG.md               # decisions and run notes
-  configs/               # yaml settings for each script
-  data/                  # dataset prep scripts (data files are NOT committed)
-  harness/               # SQL runner, EX scorer, prompts, baseline runner
-  train/                 # SFT data builder, QLoRA trainer, adapter evaluator
+  common/                # shared by every part (moved 2026-12-08, docs/LOG.md)
+    sql/                 # read-only SQL runner (executor.py), schema reader (schema.py)
+    datasets/            # dataset loaders (ehrsql.py)
+  finetuning/            # Stage A and Stage B
+    configs/             # yaml settings for each script
+    data/                # dataset prep scripts (prepare_spider.py)
+    harness/             # EX scorer, prompts, generation, baseline runner, gold checks
+    train/               # SFT data builder, QLoRA trainer, adapter evaluator
+    scripts/             # smoke-test scripts
+    requirements.txt
+  data/                  # data only: splits/ (committed), raw/ (NOT committed)
   results/               # JSON results per run (small files only)
-  requirements.txt
 ```
 
 ## 6. Code style
