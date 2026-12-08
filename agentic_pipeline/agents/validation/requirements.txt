@@ -1,0 +1,7 @@
+# Validation Agent dependencies. Separate from finetuning/requirements.txt (training stack).
+# Python 3.11 venv: uv venv -p 3.11 .venv-validation
+# Install:          uv pip install --python .venv-validation -r agentic_pipeline/agents/validation/requirements.txt
+# The analyzer pins its own dependencies (sqlglot, pydantic, SQLAlchemy, duckdb, nltk, ...).
+# Pinned to the commit that was inspected and tested (2026-12-06).
+text2sql-pipeline @ git+https://github.com/vsabadosh/text2sql-dataset-analyzer@f6ff1cc96905adf190efacf42c3319afcdb62300
+pytest

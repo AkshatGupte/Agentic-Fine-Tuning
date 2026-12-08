@@ -1,0 +1,122 @@
+{
+  "run_name": "2026-12-08_ehrsql_valid_200",
+  "created_at": "2026-12-07T18:55:57+00:00",
+  "config": "/home/rendred/Projects/Agentic-Fine-Tuning/agentic_pipeline/agents/validation/validation.yaml",
+  "db_root": "data/raw/ehrsql/dataset/ehrsql",
+  "source": "ehrsql",
+  "data_root": "data/raw/ehrsql/dataset/ehrsql",
+  "split": "valid",
+  "records_in_file": 1122,
+  "limit": 200,
+  "smoke": false,
+  "records": 200,
+  "by_status": {
+    "accepted": 175,
+    "needs_review": 25
+  },
+  "by_role": {
+    "test": {
+      "accepted": 175,
+      "needs_review": 25
+    }
+  },
+  "by_source": {
+    "ehrsql": {
+      "accepted": 175,
+      "needs_review": 25
+    }
+  },
+  "by_check": {
+    "integrity": {
+      "passed": 200
+    },
+    "database": {
+      "warning": 200
+    },
+    "sql_parse": {
+      "passed": 200
+    },
+    "antipattern": {
+      "passed": 124,
+      "review": 25,
+      "warning": 51
+    },
+    "consistency": {
+      "passed": 111,
+      "warning": 89
+    },
+    "execution": {
+      "passed": 143,
+      "warning": 57
+    }
+  },
+  "error_codes": {
+    "ANTIPATTERN_DEFECT": 25
+  },
+  "warning_codes": {
+    "SCHEMA_DATABASE_ISSUE": 200,
+    "CONSISTENCY_UNRESOLVED": 137,
+    "ANTIPATTERN_REMARK": 61,
+    "EMPTY_RESULT": 54,
+    "NONDETERMINISTIC_RESULT": 3
+  },
+  "databases": {
+    "mimic_iii": {
+      "ok": true,
+      "code": null,
+      "message": null
+    }
+  },
+  "time_ms": {
+    "total": 9844.905,
+    "per_check": {
+      "integrity": 13.898,
+      "database": 29.672,
+      "sql_parse": 394.41,
+      "antipattern": 674.19,
+      "consistency": 2451.96,
+      "execution": 2373.59
+    }
+  },
+  "git_commit": "60f9156",
+  "analyzer_commit": "f6ff1cc",
+  "command": ".venv-validation/bin/python -m agentic_pipeline.agents.validation.run_validation --source ehrsql --data-root data/raw/ehrsql/dataset/ehrsql --split valid --limit 200 --run-name 2026-12-08_ehrsql_valid_200",
+  "derived_from_results_jsonl": {
+    "answerable_records": 200,
+    "answerable_with_consistency_unresolved": 89,
+    "consistency_unresolved_share_of_answerable": 0.445,
+    "rejected_ids": [],
+    "needs_review_ids": [
+      "ehrsql_valid_bd6cea419bc5f0a4edf72bb9",
+      "ehrsql_valid_fa2f8acd008402e42c567872",
+      "ehrsql_valid_0cce2cb5569991d85d71388a",
+      "ehrsql_valid_35b8d922e1c37640d591922f",
+      "ehrsql_valid_cc4ea59fb99ea8f7eba91505",
+      "ehrsql_valid_7eb056c9546022c994817482",
+      "ehrsql_valid_4ec3e13b87544e15944abee9",
+      "ehrsql_valid_cbfaa26e3fa44e34967a893b",
+      "ehrsql_valid_9a7aee432d34efa9a3dc0437",
+      "ehrsql_valid_c5fd02e730a44b8b1ae22a03",
+      "ehrsql_valid_45a8238da07e7ec75a70d488",
+      "ehrsql_valid_e498eb531f0f82b806f3640f",
+      "ehrsql_valid_b2ab91eb6d9bc8c020056613",
+      "ehrsql_valid_3111c4b1cbba583537bc2ae9",
+      "ehrsql_valid_2c1ced54f971d782651b8563",
+      "ehrsql_valid_baea01110f6f3fddfe5955fb",
+      "ehrsql_valid_c73352af14965c426632d296",
+      "ehrsql_valid_aeb966ae7f671a4470bf184e",
+      "ehrsql_valid_36a3d73e2377b565c62d8cda",
+      "ehrsql_valid_32636930779908710fbab19a",
+      "ehrsql_valid_9c1d8c2123cf9ffef34e246d",
+      "ehrsql_valid_85a0b099f9581dc25abc3b37",
+      "ehrsql_valid_e15ffdbb668be3dced23f8bc",
+      "ehrsql_valid_39b737c561343930e69f313c",
+      "ehrsql_valid_c2805f5f44169ed9f80bfc7e"
+    ],
+    "stage_b_gold_failure_crosscheck": {
+      "expected_in_run": [],
+      "rejected_unknown_column": [],
+      "match": true
+    }
+  }
+}

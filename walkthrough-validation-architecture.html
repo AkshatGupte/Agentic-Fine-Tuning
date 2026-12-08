@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en" style="color-scheme: dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Walkthrough: Validation Agent architecture</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: { colors: {
+      wt: {
+        bg: '#000000', surface: '#0a0a0a', raised: '#141414',
+        border: '#2a2a2a', fg: '#ffffff', muted: '#a0a0a0',
+        accent: '#a855f7', file: '#c084fc', red: '#ef4444',
+      },
+      node: {
+        component: '#a855f7', composable: '#7c3aed', utility: '#6d28d9',
+        external: '#525252', event: '#d8b4fe', data: '#9333ea',
+      },
+    }}},
+  };
+</script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  .mermaid-wrap svg { max-width: none !important; height: auto !important; }
+  .mermaid-wrap .node { cursor: pointer; }
+  .mermaid-wrap .node:hover rect,
+  .mermaid-wrap .node:hover polygon,
+  .mermaid-wrap .node:hover circle,
+  .mermaid-wrap .node:hover .label-container { filter: brightness(1.3); transition: filter .15s; }
+  .dt-body p { color:#a0a0a0; font-size:.88rem; line-height:1.65; margin-bottom:10px; }
+  .dt-body .shiki, .dt-body pre.code-fallback {
+    background: #000000; border: 1px solid #2a2a2a; border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px;
+  }
+  .dt-body .shiki { background: #000000 !important; }
+  .dt-body .shiki code, .dt-body pre.code-fallback code {
+    font-family: 'SF Mono','Fira Code',monospace; font-size: .78rem; line-height: 1.55;
+    background: none; padding: 0; border-radius: 0;
+  }
+  .dt-body .shiki code { color: inherit; }
+  .dt-body pre.code-fallback code { color: #e0e0e0; }
+  .io-label { font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; font-weight:600; color:#c084fc; }
+  .io-text { color:#e5e5e5; font-size:.86rem; line-height:1.6; }
+</style>
+</head>
+<body class="bg-wt-bg">
+<div id="root"></div>
+<script type="module">
+import { createHighlighter } from 'https://cdn.jsdelivr.net/npm/shiki@3.22.0/+esm';
+const { useState, useEffect, useRef, useCallback } = React;
+const h = React.createElement;
+
+// ---------------------------------------------------------------------------
+const SUMMARY = "The Validation Agent reads Text-to-SQL examples (a question plus its SQL answer), checks each one, and gives it one label: accepted, rejected, or needs_review. Our own code translates the data, checks the basics and the databases, then hands the rest to a reused library (the analyzer) for SQL checks. Our code then combines everything into one verdict per example and writes a report; the input files and databases are never changed.";
+
+const DIAGRAM = `
+graph TD
+  subgraph s1["1 · Read the data"]
+    datasetFiles["Dataset files<br/>(Spider / EHRSQL)"]
+    adapters["Adapter<br/>(translator)"]
+  end
+  subgraph s2["2 · Our first checks"]
+    integrity["Integrity check<br/>(is the record complete?)"]
+    databaseCheck["Database check<br/>(does the DB exist?)"]
+    router["Record sorter"]
+    tempCopy["Temporary database copy"]
+  end
+  subgraph s3["3 · Analyzer library (reused)"]
+    integrityPlugin["Integrity guard<br/>(our plugin, runs first)"]
+    schemaSyntax["Schema + syntax checks"]
+    meaningPatterns["Meaning + bad-pattern checks"]
+    execution["Run the query"]
+  end
+  subgraph s4["4 · Decide and report"]
+    verdict["Verdict<br/>(one label per record)"]
+    report["Report files"]
+  end
+
+  datasetFiles -->|"read by"| adapters
+  adapters -->|"input records"| integrity
+  integrity -->|"records"| databaseCheck
+  databaseCheck -->|"DB results"| router
+  router -->|"good DBs"| tempCopy
+  router -->|"normal records"| integrityPlugin
+  integrityPlugin -->|"passes or blocks"| schemaSyntax
+  schemaSyntax --> meaningPatterns
+  meaningPatterns --> execution
+  tempCopy -.->|"queries run on copies"| execution
+  execution -->|"check results"| verdict
+  integrity -->|"issues"| verdict
+  router -->|"impossible or bad-DB records skip the analyzer"| verdict
+  verdict -->|"output records"| report
+
+  click datasetFiles nodeClickHandler "View details"
+  click adapters nodeClickHandler "View details"
+  click integrity nodeClickHandler "View details"
+  click databaseCheck nodeClickHandler "View details"
+  click router nodeClickHandler "View details"
+  click tempCopy nodeClickHandler "View details"
+  click integrityPlugin nodeClickHandler "View details"
+  click schemaSyntax nodeClickHandler "View details"
+  click meaningPatterns nodeClickHandler "View details"
+  click execution nodeClickHandler "View details"
+  click verdict nodeClickHandler "View details"
+  click report nodeClickHandler "View details"
+
+  classDef component fill:#a855f7,stroke:#c084fc,color:#fff
+  classDef utility fill:#6d28d9,stroke:#8b5cf6,color:#fff
+  classDef external fill:#525252,stroke:#737373,color:#fff
+  classDef data fill:#9333ea,stroke:#a855f7,color:#fff
+  class datasetFiles,report data
+  class adapters,integrity,databaseCheck,router,tempCopy,verdict utility
+  class integrityPlugin component
+  class schemaSyntax,meaningPatterns,execution external
+`;
+
+const NODES = {
+  datasetFiles: {
+    title: "Dataset files (Spider / EHRSQL)",
+    description: "The raw data: a JSON file with a list of examples, plus SQLite database files the SQL runs against. Each dataset stores examples in its own way: Spider has no ID and keeps SQL in \"query\"; EHRSQL has an ID, an \"is_impossible\" flag, and writes \"no SQL\" as the text \"null\".",
+    input: "Nothing: this is where everything starts.",
+    output: "Source records (one example each, in the dataset's own format) and the database files.",
+    files: ["data/splits/dev_eval.json", "data/splits/train_sft.json", "data/raw/ (not on this machine yet)"],
+    code: `{"db_id": "flight_2",
+ "query": "SELECT T1.AirportCode FROM AIRPORTS AS T1 JOIN ...",
+ "question": "Give the code of the airport with the least flights."}`,
+    lang: "json",
+  },
+  adapters: {
+    title: "Adapter (translator)",
+    description: "Rewrites every dataset's examples into one shared shape, so all later steps work the same for any dataset. It is the only place that knows dataset names; it never changes the source record and never crashes on a bad one.",
+    input: "Source records from one file (Spider) or one split (EHRSQL).",
+    output: "Input records: id, question, sql, db_id, is_impossible, role (train or test), source, split, and original (an untouched copy).",
+    files: ["agentic_pipeline/agents/validation/adapters.py"],
+    code: `record: dict[str, Any] = {
+    "id": f"spider_{split}_{index}",
+    "is_impossible": False,
+    "role": role,
+    "source": "spider",`,
+    lang: "python",
+  },
+  integrity: {
+    title: "Integrity check (is the record complete?)",
+    description: "Checks each record's basics: all fields present, right types, a non-empty question, SQL present when it should be, exactly one read-only SQL statement. It also finds IDs used more than once in the whole file.",
+    input: "Input records.",
+    output: "A list of issues per record (code, message, severity), plus the set of duplicate IDs. Severity \"error\" leads to rejected, \"review\" to needs_review.",
+    files: ["agentic_pipeline/agents/validation/integrity.py", "agentic_pipeline/agents/validation/run_validation.py"],
+    code: `duplicates = integrity.find_duplicate_ids(records)
+for record in records:
+    issues.append(integrity.check_record(record))`,
+    lang: "python",
+  },
+  databaseCheck: {
+    title: "Database check (does the DB exist?)",
+    description: "For each database a record points to, checks that the file exists, opens read-only, and has at least one table. It runs once per database, not once per record.",
+    input: "A db_id (database name) and the database folder (--db-root).",
+    output: "ok, or DB_MISSING (file absent, unreadable, or unsafe name), or DB_EMPTY (no tables).",
+    files: ["agentic_pipeline/agents/validation/run_validation.py", "common/sql/schema.py (reused)"],
+    code: `schema = get_schema(path)
+...
+if not schema.strip():
+    return done(False, "DB_EMPTY", f"Database has no tables: {path}", None)`,
+    lang: "python",
+  },
+  router: {
+    title: "Record sorter",
+    description: "Decides which records go to the analyzer. Impossible questions (no SQL by design) and records whose database failed skip it and go straight to the verdict.",
+    input: "Input records and the database results.",
+    output: "Two groups: records for the analyzer, and records that skip it. Records for the analyzer are written as rows with id = row number, so results can be matched back later.",
+    files: ["agentic_pipeline/agents/validation/run_validation.py"],
+    code: `to_analyze = [
+    index for index, record in enumerate(records)
+    if not is_impossible(record)
+    and (db_id := usable_db_id(record)) is not None and db_checks[db_id].ok
+]`,
+    lang: "python",
+  },
+  tempCopy: {
+    title: "Temporary database copy",
+    description: "Copies the good database files into a throwaway folder, because the analyzer opens databases in a mode that allows writing. The originals are never touched, and the copies are deleted when the run ends.",
+    input: "Paths of the databases that passed the database check.",
+    output: "Copies at <temp folder>/<db_id>/<db_id>.sqlite, used by the analyzer.",
+    files: ["agentic_pipeline/agents/validation/run_validation.py"],
+    code: `with tempfile.TemporaryDirectory(prefix="validation_db_") as tmp:
+    for db_id, source_path in databases.items():
+        target = db_root / db_id / f"{db_id}.sqlite"
+        shutil.copy2(source_path, target)`,
+    lang: "python",
+  },
+  integrityPlugin: {
+    title: "Integrity guard (our plugin, runs first)",
+    description: "Our integrity check, plugged into the analyzer as its first step. If it finds an error it marks the record \"failed\", and every later analyzer step then skips that record, so broken or unsafe SQL never runs.",
+    input: "Analyzer items (the rows from the record sorter).",
+    output: "A step note on each item: ok, warns, or failed, with the list of issues.",
+    files: ["agentic_pipeline/agents/validation/integrity.py", "agentic_pipeline/agents/validation/validation.yaml"],
+    code: `if has_errors(issues):
+    status = "failed"
+elif issues:
+    status = "warns"
+else:
+    status = "ok"`,
+    lang: "python",
+  },
+  schemaSyntax: {
+    title: "Schema + syntax checks (analyzer)",
+    description: "Schema check: looks at the database's structure once per database (for example, broken links between tables). Syntax check: tries to read (parse) the SQL as valid SQL grammar.",
+    input: "Analyzer items and the database copies.",
+    output: "Step notes \"schema_analysis\" (ok / warns / errors) and \"query_syntax\" (ok / failed / skipped), plus metric files with details and times.",
+    files: ["agentic_pipeline/agents/validation/validation.yaml", "text2sql_pipeline (installed library)"],
+    code: `- name: record_integrity
+- name: schema_validation_analyzer
+- name: query_syntax_analyzer`,
+    lang: "yaml",
+  },
+  meaningPatterns: {
+    title: "Meaning + bad-pattern checks (analyzer)",
+    description: "Consistency: compares the question's words with the SQL (for example, a value in the SQL that the question never mentions). Antipattern: looks for known SQL mistakes, such as \"= NULL\" instead of \"IS NULL\".",
+    input: "Analyzer items.",
+    output: "Step notes with counts: contradicted / unresolved (consistency), defects / remarks (antipattern), plus metric files listing each finding.",
+    files: ["agentic_pipeline/agents/validation/validation.yaml", "text2sql_pipeline (installed library)"],
+    code: `- name: question_sql_consistency_analyzer
+- name: query_antipattern_analyzer
+  # e.g. null_comparison_equals: \`= NULL\` instead of \`IS NULL\``,
+    lang: "yaml",
+  },
+  execution: {
+    title: "Run the query (analyzer)",
+    description: "Runs the SQL on the database copy, read-only, with a 10-second limit. It reports whether it worked, how many rows came back, and whether ties at a LIMIT make the answer unclear.",
+    input: "Analyzer items and the database copies.",
+    output: "Step note \"query_execution\": ok (with row_count and determinism) or failed (with an error kind such as missing_column or timeout).",
+    files: ["agentic_pipeline/agents/validation/validation.yaml", "text2sql_pipeline (installed library)"],
+    code: `- name: query_execution_analyzer
+  params:
+    mode: select_only
+    timeout_seconds: 10.0`,
+    lang: "yaml",
+  },
+  verdict: {
+    title: "Verdict (one label per record)",
+    description: "Turns every result into six named checks (integrity, database, sql_parse, antipattern, consistency, execution) with standard codes, then picks one label. Order: any failed check means rejected; else any review means needs_review; else accepted (warnings allowed).",
+    input: "Per record: the input record, its integrity issues, duplicate flag, database result, and the analyzer's step notes and metric lines.",
+    output: "An output record: id, status (the label), role, source, the six checks, all errors and warnings, and the untouched input record.",
+    files: ["agentic_pipeline/agents/validation/verdict.py"],
+    code: `if "failed" in statuses:
+    status = "rejected"
+elif "review" in statuses:
+    status = "needs_review"
+else:
+    status = "accepted"`,
+    lang: "python",
+  },
+  report: {
+    title: "Report files",
+    description: "Saves the results in a new folder for each run and never overwrites an earlier run. The training step later uses only records that are both accepted and role \"train\".",
+    input: "All output records and the database results.",
+    output: "validation_reports/<run_name>/results.jsonl (one output record per line), summary.json (counts by label, role, source, code; time per check), analyzer/ (the analyzer's raw files).",
+    files: ["agentic_pipeline/agents/validation/run_validation.py"],
+    code: `with (run_dir / "results.jsonl").open("w", encoding="utf-8") as file:
+    for output in outputs:
+        file.write(json.dumps(output, ensure_ascii=False, default=str) + "\\n")
+(run_dir / "summary.json").write_text(json.dumps(summary, indent=2))`,
+    lang: "python",
+  },
+};
+
+const GLOSSARY = [
+  ["Record", "One example: a question, its SQL answer, and which database it belongs to."],
+  ["Source record / input record", "Source record: the example as the dataset file stores it. Input record: the same example rewritten into our one shared shape."],
+  ["Adapter", "A translator from one dataset's format into the shared shape."],
+  ["Role (train / test)", "How the example will be used. train: may later be used to teach the model. test: only used to measure the model, never to teach it."],
+  ["Impossible question", "An EHRSQL question the database cannot answer on purpose; it has no SQL, and that is correct."],
+  ["Integrity", "Whether a record is complete and well-formed (fields present, right types), before looking at what the SQL means."],
+  ["Analyzer", "The reused Text2SQL Dataset Analyzer library: it runs the SQL checks. We install it, we do not change it."],
+  ["Plugin", "Our own check added into the analyzer's list of steps, without changing the analyzer's code."],
+  ["Schema", "The structure of a database: its tables, columns, and links between tables."],
+  ["Syntax / parse", "Syntax is SQL grammar. To parse is to read the SQL and check that the grammar is valid."],
+  ["Consistency", "Whether the question and the SQL say the same thing (for example, the same values)."],
+  ["Antipattern", "A known bad SQL habit that often gives wrong answers, like \"= NULL\"."],
+  ["Execution", "Actually running the SQL on the database."],
+  ["Read-only", "Allowed to look at data, never to change it."],
+  ["Skipped vs not_applicable", "skipped: an earlier check failed, so this one did not run. not_applicable: this check does not apply (for example, SQL checks on an impossible question)."],
+  ["Warning", "A note worth seeing that does not change the label (for example, the query returned no rows)."],
+  ["needs_review", "The tools are unsure or found a possible meaning problem; a person decides."],
+  ["Verdict", "The final label for one record: accepted, rejected, or needs_review."],
+  ["Step note / metric", "Step note: the short result each analyzer step attaches to a record. Metric: the analyzer's detailed line about that step, saved in a file."],
+  ["JSONL", "A text file with one JSON object per line (here, one output record per line)."],
+];
+
+const LEGEND = [
+  { label: 'Data files', color: 'bg-node-data' },
+  { label: 'Our code', color: 'bg-node-utility' },
+  { label: 'Our plugin inside the analyzer', color: 'bg-node-component' },
+  { label: 'Analyzer library (reused)', color: 'bg-node-external' },
+];
+
+// ---------------------------------------------------------------------------
+const langs = [...new Set(Object.values(NODES).map(n => n.lang).filter(Boolean))];
+if (langs.length === 0) langs.push('python');
+let highlighter = null;
+try { highlighter = await createHighlighter({ themes: ['vitesse-dark'], langs }); }
+catch (e) { console.warn('Shiki failed:', e); }
+const HIGHLIGHTED = {};
+for (const [id, node] of Object.entries(NODES)) {
+  if (node.code && highlighter) {
+    try { HIGHLIGHTED[id] = highlighter.codeToHtml(node.code, { lang: node.lang, theme: 'vitesse-dark' }); }
+    catch (e) { console.warn(`Highlight failed for ${id}:`, e); }
+  }
+}
+
+// ---------------------------------------------------------------------------
+function usePanZoom() {
+  const viewportRef = useRef(null), canvasRef = useRef(null), zoomDisplayRef = useRef(null);
+  const st = useRef({ zoom: 1, panX: 0, panY: 0 });
+  const drag = useRef({ on: false, lx: 0, ly: 0 });
+  const apply = useCallback(() => {
+    const { zoom, panX, panY } = st.current;
+    if (canvasRef.current) canvasRef.current.style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`;
+    if (zoomDisplayRef.current) zoomDisplayRef.current.textContent = Math.round(zoom * 100) + '%';
+  }, []);
+  const fitToScreen = useCallback(() => {
+    const svg = canvasRef.current?.querySelector('svg');
+    const vp = viewportRef.current;
+    if (!svg || !vp) return;
+    const s = st.current;
+    const vw = vp.clientWidth, vh = vp.clientHeight;
+    const sw = svg.getBoundingClientRect().width / s.zoom;
+    const sh = svg.getBoundingClientRect().height / s.zoom;
+    const fit = Math.max(0.15, Math.min(2, Math.min((vw - 80) / sw, (vh - 140) / sh)));
+    s.zoom = fit; s.panX = (vw - sw * fit) / 2; s.panY = Math.max(60, (vh - sh * fit) / 2);
+    apply();
+  }, [apply]);
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const r = vp.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top, s = st.current;
+      const f = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const nz = Math.min(4, Math.max(0.15, s.zoom * f)), sc = nz / s.zoom;
+      s.panX = mx - sc * (mx - s.panX); s.panY = my - sc * (my - s.panY); s.zoom = nz;
+      apply();
+    };
+    const onDown = (e) => {
+      if (e.target.closest('.node')) return;
+      drag.current = { on: true, lx: e.clientX, ly: e.clientY };
+      vp.setPointerCapture(e.pointerId);
+    };
+    const onMove = (e) => {
+      const d = drag.current; if (!d.on) return;
+      st.current.panX += e.clientX - d.lx; st.current.panY += e.clientY - d.ly;
+      d.lx = e.clientX; d.ly = e.clientY; apply();
+    };
+    const onUp = () => { drag.current.on = false; };
+    vp.addEventListener('wheel', onWheel, { passive: false });
+    vp.addEventListener('pointerdown', onDown);
+    vp.addEventListener('pointermove', onMove);
+    vp.addEventListener('pointerup', onUp);
+    vp.addEventListener('pointercancel', onUp);
+    window.addEventListener('resize', fitToScreen);
+    return () => {
+      vp.removeEventListener('wheel', onWheel);
+      vp.removeEventListener('pointerdown', onDown);
+      vp.removeEventListener('pointermove', onMove);
+      vp.removeEventListener('pointerup', onUp);
+      vp.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('resize', fitToScreen);
+    };
+  }, [apply, fitToScreen]);
+  const zoomIn = useCallback(() => { st.current.zoom = Math.min(4, st.current.zoom * 1.25); apply(); }, [apply]);
+  const zoomOut = useCallback(() => { st.current.zoom = Math.max(0.15, st.current.zoom / 1.25); apply(); }, [apply]);
+  return { viewportRef, canvasRef, zoomDisplayRef, zoomIn, zoomOut, fitToScreen };
+}
+
+function MermaidDiagram({ onNodeClick }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    window.nodeClickHandler = onNodeClick;
+    mermaid.initialize({
+      startOnLoad: false, theme: 'dark', securityLevel: 'loose',
+      themeVariables: {
+        primaryColor: '#0a0a0a', primaryTextColor: '#ffffff', primaryBorderColor: '#2a2a2a',
+        lineColor: '#a0a0a0', background: '#000000',
+        secondaryColor: '#000000', tertiaryColor: '#000000',
+        mainBkg: '#0a0a0a', nodeBorder: '#2a2a2a',
+        clusterBkg: 'rgba(10,10,10,0.8)', clusterBorder: '#7c3aed',
+        titleColor: '#ffffff', edgeLabelBackground: 'transparent',
+      },
+      flowchart: { useMaxWidth: false, htmlLabels: true, curve: 'basis' },
+    });
+    mermaid.render('walkthrough-diagram', DIAGRAM).then(({ svg, bindFunctions }) => {
+      if (ref.current) { ref.current.innerHTML = svg; bindFunctions?.(ref.current); }
+    }).catch(err => { if (ref.current) ref.current.textContent = 'Diagram error: ' + err.message; });
+    return () => { delete window.nodeClickHandler; };
+  }, [onNodeClick]);
+  return h('div', { ref, className: 'mermaid-wrap' });
+}
+
+function Summary({ collapsed, onToggle }) {
+  if (collapsed) {
+    return h('div', { onClick: onToggle,
+      className: 'fixed top-16 left-6 z-10 px-3 py-1.5 bg-wt-surface/60 backdrop-blur border border-wt-border rounded-full shadow-lg cursor-pointer hover:bg-wt-surface/80 transition-all duration-300' },
+      h('span', { className: 'text-xs text-wt-muted font-medium' }, 'ℹ︎ Summary'));
+  }
+  return h('div', { onClick: onToggle,
+    className: 'fixed top-16 left-6 z-10 max-w-lg px-4 py-3 bg-wt-surface/80 backdrop-blur border border-wt-border rounded-lg shadow-lg cursor-pointer transition-all duration-300' },
+    h('p', { className: 'text-sm text-wt-muted leading-relaxed' }, SUMMARY),
+    h('p', { className: 'text-[0.65rem] text-wt-muted/50 mt-1.5' }, 'Click to dismiss'));
+}
+
+function GlossaryPanel({ onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return h('div', { className: 'fixed top-4 right-4 bottom-4 w-[480px] z-30 bg-wt-surface border border-wt-border rounded-xl shadow-2xl flex flex-col overflow-hidden' },
+    h('button', { onClick: onClose,
+      className: 'absolute top-3 right-3 z-10 w-7 h-7 rounded-md border border-wt-border bg-wt-raised text-wt-muted flex items-center justify-center text-lg hover:bg-wt-red hover:border-wt-red hover:text-white transition-colors' }, '×'),
+    h('div', { className: 'flex-1 overflow-y-auto p-5' },
+      h('h2', { className: 'text-lg font-bold text-wt-fg mb-3 pr-9' }, 'Words to know'),
+      GLOSSARY.map(([term, meaning]) => h('div', { key: term, className: 'mb-3' },
+        h('div', { className: 'text-sm font-semibold text-wt-file' }, term),
+        h('div', { className: 'text-sm text-wt-muted leading-relaxed' }, meaning)))));
+}
+
+function DetailPanel({ nodeId, node, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const codeHtml = HIGHLIGHTED[nodeId];
+  return h('div', { className: 'fixed top-4 right-4 bottom-4 w-[560px] z-30 bg-wt-surface border border-wt-border rounded-xl shadow-2xl flex flex-col overflow-hidden' },
+    h('button', { onClick: onClose,
+      className: 'absolute top-3 right-3 z-10 w-7 h-7 rounded-md border border-wt-border bg-wt-raised text-wt-muted flex items-center justify-center text-lg hover:bg-wt-red hover:border-wt-red hover:text-white transition-colors' }, '×'),
+    h('div', { className: 'flex-1 overflow-y-auto p-5' },
+      h('h2', { className: 'text-lg font-bold text-wt-fg mb-3 pr-9' }, node.title),
+      h('div', { className: 'dt-body' }, h('p', null, node.description)),
+      h('div', { className: 'grid gap-3 my-3 p-3 rounded-lg border border-wt-border bg-wt-raised' },
+        h('div', null, h('div', { className: 'io-label' }, 'Input'), h('div', { className: 'io-text' }, node.input)),
+        h('div', null, h('div', { className: 'io-label' }, 'Output'), h('div', { className: 'io-text' }, node.output))),
+      h('div', { className: 'dt-body' },
+        codeHtml ? h('div', { dangerouslySetInnerHTML: { __html: codeHtml } })
+                 : h('pre', { className: 'code-fallback' }, h('code', null, node.code))),
+      h('div', { className: 'mt-4 pt-3 border-t border-wt-border' },
+        h('div', { className: 'text-[0.7rem] uppercase tracking-wider text-wt-muted font-semibold mb-1.5' }, 'Files'),
+        h('code', { className: 'text-sm text-wt-file font-mono leading-relaxed' },
+          node.files.map((f, i) => h('span', { key: i }, f, h('br')))))));
+}
+
+function ZoomControls({ zoomDisplayRef, onZoomIn, onZoomOut, onFit }) {
+  const btn = 'w-8 h-8 rounded-md border border-wt-border bg-wt-surface text-wt-fg hover:bg-wt-raised text-sm';
+  return h('div', { className: 'fixed bottom-5 left-5 z-20 flex items-center gap-1.5' },
+    h('button', { className: btn, onClick: onZoomOut }, '−'),
+    h('span', { ref: zoomDisplayRef, className: 'w-12 text-center text-xs text-wt-muted' }, '100%'),
+    h('button', { className: btn, onClick: onZoomIn }, '+'),
+    h('button', { className: btn + ' w-auto px-2', onClick: onFit }, 'Fit'));
+}
+
+function App() {
+  const [activeId, _setActiveId] = useState(null);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [summaryCollapsed, setSummaryCollapsed] = useState(true);
+  const pz = usePanZoom();
+  const setActiveNode = useCallback((nodeId) => {
+    setGlossaryOpen(false);
+    _setActiveId(nodeId);
+    document.querySelectorAll('.mermaid-wrap .node').forEach(n => { n.style.opacity = nodeId ? '0.4' : '1'; });
+    if (nodeId) {
+      const el = document.querySelector(`.mermaid-wrap .node[id*="${nodeId}"]`);
+      if (el) el.style.opacity = '1';
+    }
+  }, []);
+  const closeDetail = useCallback(() => {
+    _setActiveId(null);
+    document.querySelectorAll('.mermaid-wrap .node').forEach(n => { n.style.opacity = '1'; });
+  }, []);
+  const openGlossary = useCallback(() => { closeDetail(); setGlossaryOpen(true); }, [closeDetail]);
+  useEffect(() => { setTimeout(pz.fitToScreen, 700); }, [pz.fitToScreen]);
+
+  return h(React.Fragment, null,
+    h('header', { className: 'fixed top-0 inset-x-0 z-10 px-6 py-3.5 bg-gradient-to-b from-wt-bg to-transparent pointer-events-none' },
+      h('h1', { className: 'text-base font-semibold text-wt-fg' }, 'Validation Agent: how it works (M1, after step 3)'),
+      h('p', { className: 'text-sm text-wt-muted mt-0.5' }, 'From a dataset file to one label per example. Click a box to see its input and output.')),
+    h('button', { onClick: openGlossary,
+      className: 'fixed top-4 right-6 z-20 px-3 py-1.5 text-xs font-medium rounded-full border border-wt-accent text-wt-file bg-wt-surface hover:bg-wt-raised' }, 'Words to know'),
+    h(Summary, { collapsed: summaryCollapsed, onToggle: () => setSummaryCollapsed(c => !c) }),
+    h('div', { ref: pz.viewportRef, className: 'w-full h-screen overflow-hidden cursor-grab active:cursor-grabbing' },
+      h('div', { ref: pz.canvasRef, className: 'origin-top-left will-change-transform inline-block p-[80px_60px_60px]' },
+        h(MermaidDiagram, { onNodeClick: setActiveNode }))),
+    h(ZoomControls, { zoomDisplayRef: pz.zoomDisplayRef, onZoomIn: pz.zoomIn, onZoomOut: pz.zoomOut, onFit: pz.fitToScreen }),
+    h('div', { className: 'fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex gap-4 px-4 py-2 bg-wt-surface border border-wt-border rounded-lg shadow-xl' },
+      LEGEND.map(l => h('span', { key: l.label, className: 'flex items-center gap-1.5 text-xs text-wt-muted' },
+        h('span', { className: `w-2 h-2 rounded-full ${l.color}` }), l.label))),
+    activeId && NODES[activeId] && h(DetailPanel, { nodeId: activeId, node: NODES[activeId], onClose: closeDetail }),
+    glossaryOpen && h(GlossaryPanel, { onClose: () => setGlossaryOpen(false) }),
+    h('div', { className: 'fixed bottom-5 right-5 z-20 text-xs text-wt-muted opacity-50' }, 'Scroll zoom · Drag pan · Click boxes'));
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+</body>
+</html>
