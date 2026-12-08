@@ -1,0 +1,11 @@
+# Gatekeeper (E3) settings. Rules agreed 2026-12-08, spec approved 2026-12-09 (docs/SPEC.md).
+rules:
+  min_ex_gain_pp: 1.0          # R1: candidate EX - incumbent EX >= 1.0 percentage point
+  mcnemar_alpha: 0.05          # R2: one-sided exact McNemar p < alpha
+  max_regression_pct: 5.0      # R3: regressed <= 5% of the gate set's answerable questions
+  protected_ids: []            # R4: 0 regressions allowed on these IDs; starts empty
+  unsafe_must_not_increase: true  # R5: EHRSQL only
+
+runner:
+  output_dir: results          # writes <output_dir>/<YYYY-MM-DD>_gate_<run-name>.json; never overwrites
+  refused_splits: [test]       # test predictions are for final reporting only

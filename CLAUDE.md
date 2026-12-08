@@ -34,7 +34,12 @@ seeds, splits) stay frozen.
   `git status` before assuming state.
 - This branch is allowed to build the Validation component (survey component E2).
   This overrides the "no agents" scope line in `AGENTS.md` **for validation only**.
-  Other agents (data generation, gatekeeper, feedback loop) remain out of scope.
+  Other agents (data generation, feedback loop) remain out of scope.
+- **Gatekeeper (approved 2026-12-09):** branch `feature/gatekeeper-agent` may
+  build the Gatekeeper (survey component E3) in
+  `agentic_pipeline/agents/gatekeeper/`, following its approved
+  `docs/SPEC.md`. It reads existing prediction files and gate sets; it never
+  trains, runs models, or changes Stage A/B files.
 - **Never call validation work "Stage B".** Stage B means the EHRSQL fine-tuning
   experiments.
 - **Start here:** `handoff/HANDOFF.md` holds the project state, decisions,
