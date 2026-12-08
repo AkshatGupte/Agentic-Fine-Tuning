@@ -113,7 +113,7 @@ many such questions may break.
 | # | Phase | Status |
 |---|---|---|
 | 1 | Validate EHRSQL `train` + `test`; freeze the gate set | **done** 2026-12-08 (LOG entry "Phase 1"; `results/2026-12-08_gate_set_ehrsql_valid.json`: 741 + 362) |
-| 2 | Gatekeeper (E3): spec → build → tests | **next** |
+| 2 | Gatekeeper (E3): spec → build → tests | **built** 2026-12-09 on `feature/gatekeeper-agent` (LOG entry "Gatekeeper"; 54 tests; 3 real runs, all reject); PR pending |
 | 3 | Stage B3: train EHRSQL QLoRA adapter (Kaggle), gate it against Prompt B | after 2 |
 | 4 | Validation M3: meaning checks (local only) | later |
 | 5 | E2 evaluation experiment (noise injection; no / confidence / execution filtering; time and cost) | later |

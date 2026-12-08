@@ -1,0 +1,6 @@
+# Gatekeeper (E3) dependencies. Separate from finetuning/requirements.txt and .venv-validation.
+# Python 3.11 venv: uv venv -p 3.11 .venv-gatekeeper
+# Install:          uv pip install --python .venv-gatekeeper -r agentic_pipeline/agents/gatekeeper/requirements.txt
+# McNemar's exact test uses the standard library (math.comb); no statistics package.
+pyyaml==6.0.3
+pytest==9.2.0

@@ -1,0 +1,193 @@
+{
+  "run_name": "2026-12-09_spider_dev_eval_full_gate",
+  "created_at": "2026-12-08T21:08:58+00:00",
+  "config": "/home/rendred/Projects/Agentic-Fine-Tuning/agentic_pipeline/agents/validation/validation.yaml",
+  "db_root": "data/raw/spider/database",
+  "source": "spider",
+  "input": "data/splits/dev_eval.json",
+  "split": "dev_eval",
+  "records_in_file": 300,
+  "limit": null,
+  "smoke": false,
+  "records": 300,
+  "by_status": {
+    "accepted": 290,
+    "needs_review": 10
+  },
+  "by_role": {
+    "test": {
+      "accepted": 290,
+      "needs_review": 10
+    }
+  },
+  "by_source": {
+    "spider": {
+      "accepted": 290,
+      "needs_review": 10
+    }
+  },
+  "by_check": {
+    "integrity": {
+      "passed": 300
+    },
+    "database": {
+      "warning": 100,
+      "passed": 200
+    },
+    "sql_parse": {
+      "passed": 300
+    },
+    "antipattern": {
+      "passed": 289,
+      "review": 8,
+      "warning": 3
+    },
+    "consistency": {
+      "passed": 280,
+      "warning": 18,
+      "review": 2
+    },
+    "execution": {
+      "warning": 31,
+      "passed": 269
+    }
+  },
+  "error_codes": {
+    "ANTIPATTERN_DEFECT": 8,
+    "CONSISTENCY_CONTRADICTION": 2
+  },
+  "warning_codes": {
+    "SCHEMA_DATABASE_ISSUE": 100,
+    "EMPTY_RESULT": 15,
+    "NONDETERMINISTIC_RESULT": 16,
+    "CONSISTENCY_UNRESOLVED": 19,
+    "ANTIPATTERN_REMARK": 3
+  },
+  "databases": {
+    "flight_2": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "pets_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "student_transcripts_tracking": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "battle_death": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "wta_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "employee_hire_evaluation": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "car_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "network_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "tvshow": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "concert_singer": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "world_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "poker_player": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "orchestra": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "cre_Doc_Template_Mgt": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "singer": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "dog_kennels": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "course_teach": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "voter_1": {
+      "ok": true,
+      "code": null,
+      "message": null
+    },
+    "museum_visit": {
+      "ok": true,
+      "code": null,
+      "message": null
+    }
+  },
+  "time_ms": {
+    "total": 9158.119,
+    "per_check": {
+      "integrity": 5.041,
+      "database": 180.404,
+      "sql_parse": 168.63,
+      "antipattern": 381.96,
+      "consistency": 2095.89,
+      "execution": 1147.37
+    }
+  },
+  "git_commit": "dea0ea6",
+  "analyzer_commit": "f6ff1cc",
+  "command": ".venv-validation/bin/python -m agentic_pipeline.agents.validation.run_validation --source spider --input data/splits/dev_eval.json --db-root data/raw/spider/database --run-name 2026-12-09_spider_dev_eval_full_gate",
+  "derived_from_results_jsonl": {
+    "needs_review_ids": [
+      "spider_dev_eval_5",
+      "spider_dev_eval_41",
+      "spider_dev_eval_58",
+      "spider_dev_eval_85",
+      "spider_dev_eval_87",
+      "spider_dev_eval_124",
+      "spider_dev_eval_161",
+      "spider_dev_eval_173",
+      "spider_dev_eval_272",
+      "spider_dev_eval_299"
+    ],
+    "rejected_ids": [],
+    "identical_to_run": "2026-12-08_spider_dev_eval_full_rule2 (status and errors per record)"
+  }
+}
