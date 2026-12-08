@@ -58,7 +58,7 @@ Milestone M1, deterministic checks:
 - [x] **SQL checks (reused analyzer):** schema, syntax, question–SQL consistency, antipatterns, execution
 - [x] **Verdict:** one label per example; analyst-corrected examples go to review instead of rejection
 - [x] **Report:** `results.jsonl` and `summary.json`, with time per check
-- [x] **Command line and tests:** smoke mode; 114 tests on small test databases
+- [x] **Command line and tests:** smoke mode; 119 tests on small test databases
 - [x] **Real-data smoke run:** Spider `dev_eval` (300), `train_sft` (50), EHRSQL `valid` (1,122); results logged 2026-12-08
 
 Later milestones:

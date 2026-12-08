@@ -11,6 +11,9 @@ Rules:
   warnings, else ``passed``; or ``skipped`` / ``not_applicable``.
 - Record status precedence: rejected > needs_review > accepted.
 - ``source: analyst_correction``: a would-be ``rejected`` becomes ``needs_review``.
+- Antipattern defects whose pattern is listed in ``antipattern_warning_patterns``
+  (``runner`` section of validation.yaml) are reported as ``ANTIPATTERN_REMARK``
+  warnings instead of ``ANTIPATTERN_DEFECT`` (decision 2026-12-08, docs/LOG.md).
 - Review codes are listed under ``errors`` (they are problems a person must
   look at); only warning codes go under ``warnings``.
 
@@ -190,8 +193,18 @@ def sql_parse_check(step: dict[str, Any] | None, metric: dict[str, Any] | None) 
     return _inconclusive("sql_parse", step or {}, metric)
 
 
-def antipattern_check(step: dict[str, Any] | None, metric: dict[str, Any] | None) -> dict[str, Any]:
-    """Antipattern check: defects need review, remarks are warnings."""
+def antipattern_check(
+    step: dict[str, Any] | None,
+    metric: dict[str, Any] | None,
+    warning_patterns: Iterable[str] = (),
+) -> dict[str, Any]:
+    """Antipattern check: defects need review, remarks are warnings.
+
+    A defect whose pattern name is in ``warning_patterns`` becomes a remark
+    (warning); its message says so. Without metrics the pattern names are
+    unknown, so the step-count fallback still reports a defect.
+    """
+    lowered = set(warning_patterns)
     status = (step or {}).get("status")
     if status is None or status == "skipped":
         return make_check(duration_ms=_duration(metric), status="skipped")
@@ -202,10 +215,15 @@ def antipattern_check(step: dict[str, Any] | None, metric: dict[str, Any] | None
     patterns = ((metric or {}).get("features") or {}).get("antipatterns") or []
     findings = []
     for pattern in patterns:
-        code = "ANTIPATTERN_DEFECT" if pattern.get("status") == "defect" else "ANTIPATTERN_REMARK"
-        findings.append(
-            finding(code, f"{pattern.get('pattern')} ({pattern.get('severity')}): {pattern.get('message', '')}")
-        )
+        message = f"{pattern.get('pattern')} ({pattern.get('severity')}): {pattern.get('message', '')}"
+        if pattern.get("status") != "defect":
+            code = "ANTIPATTERN_REMARK"
+        elif pattern.get("pattern") in lowered:
+            code = "ANTIPATTERN_REMARK"
+            message += " [defect lowered to warning by antipattern_warning_patterns]"
+        else:
+            code = "ANTIPATTERN_DEFECT"
+        findings.append(finding(code, message))
     if not findings:  # Metrics unavailable: fall back to the step counts.
         if (step or {}).get("defect_count"):
             findings.append(finding("ANTIPATTERN_DEFECT", f"{step['defect_count']} antipattern defect(s)."))
@@ -288,6 +306,7 @@ def build_output(
     db_check: DbCheck | None = None,
     steps: dict[str, dict[str, Any]] | None = None,
     metrics: dict[str, dict[str, Any]] | None = None,
+    antipattern_warning_patterns: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Build one output record (DATA_CONTRACT section 2).
 
@@ -297,6 +316,7 @@ def build_output(
     - Otherwise ``steps`` (analyzer step name -> annotation) and ``metrics``
       (metrics file stem -> metric line; ``schema_validation`` is per database)
       give the database and SQL checks.
+    - ``antipattern_warning_patterns``: antipattern defects reported as warnings.
     """
     fields = record if isinstance(record, dict) else {}
     checks: dict[str, dict[str, Any]] = {"integrity": integrity_check(integrity_issues, duplicate, integrity_ms)}
@@ -319,7 +339,9 @@ def build_output(
         else:
             mapper = {
                 "sql_parse": sql_parse_check,
-                "antipattern": antipattern_check,
+                "antipattern": lambda step, metric: antipattern_check(
+                    step, metric, antipattern_warning_patterns
+                ),
                 "consistency": consistency_check,
                 "execution": execution_check,
             }

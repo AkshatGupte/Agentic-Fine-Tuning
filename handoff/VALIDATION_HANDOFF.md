@@ -24,7 +24,7 @@ approved. Do not reopen them unless the user asks.
    - `.venv-validation/bin/text2sql --help` runs;
    - `~/nltk_data/corpora/wordnet.zip` exists;
    - `.venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests -q`
-     → **114 passed**.
+     → **119 passed**.
 4. Local data is in place (`data/raw/spider/`,
    `data/raw/ehrsql/dataset/ehrsql/mimic_iii/`); check it exists before runs.
 5. Ask the user which section 6 decision to take first. One step at a time:
@@ -83,7 +83,7 @@ Files of the agent (`agentic_pipeline/agents/validation/`):
 | `verdict.py` | Analyzer steps/metrics → six checks → final status |
 | `run_validation.py` | CLI: load, integrity, DB check, temp DB copy, analyzer, verdict, report |
 | `validation.yaml` | `runner:` settings + analyzer chain |
-| `tests/` | 114 tests: `test_adapters.py`, `test_integrity.py`, `test_verdict.py`, `test_run_validation.py`, `conftest.py` (fixture DBs `toy`, `empty`) |
+| `tests/` | 119 tests (114 at M1 step 3): `test_adapters.py`, `test_integrity.py`, `test_verdict.py`, `test_run_validation.py`, `conftest.py` (fixture DBs `toy`, `empty`) |
 
 Project-level files from this work: `docs/PROJECT_OVERVIEW.md` (problem
 statement → high-level design), `docs/FEATURES_AND_TASKS.md` (feature
@@ -324,7 +324,8 @@ Stage B). Details: `docs/LOG.md` 2026-12-08 entry and
 
 ## 6. Decisions waiting for the user after step 4
 
-1. **`CONSISTENCY_UNRESOLVED`: warning or `needs_review`?** Show the measured
+1. ~~**`CONSISTENCY_UNRESOLVED`: warning or `needs_review`?**~~ Decided
+   2026-12-08: stays a warning (`docs/LOG.md`, DATA_CONTRACT §5). Original note: show the measured
    share and examples. If it fires on most records, `needs_review` would flood
    reviewers; if rare and meaningful, promote it. A change edits
    `verdict.CODE_EFFECTS`, DATA_CONTRACT §5, tests, and gets a LOG entry.
@@ -336,10 +337,10 @@ Stage B). Details: `docs/LOG.md` 2026-12-08 entry and
    `docs/FEATURES_AND_TASKS.md`), so future agent branches start from it.
    Then a PR for the Validation Agent itself once M1 is closed. PR bodies end
    with the attribution line from the session's system reminder.
-3. **`scalar_subquery_cardinality` on EHRSQL:** it sends about 25% of
-   answerable EHRSQL records to needs_review (5.5). Keep, or downgrade this
-   pattern to a warning? A change edits `verdict.py`, DATA_CONTRACT §5, tests,
-   and gets a LOG entry.
+3. ~~**`scalar_subquery_cardinality` on EHRSQL**~~ Decided 2026-12-08:
+   lowered to a warning through `runner.antipattern_warning_patterns` in
+   `validation.yaml`. EHRSQL `valid` is now 1,103 accepted / 15 needs_review /
+   4 rejected. 119 tests.
 4. **What next:** M2 (section 7.1–7.2), M3 (7.3), the E2 evaluation (7.5),
    another agent (7.6), or Stage B3 training (outside this branch).
 

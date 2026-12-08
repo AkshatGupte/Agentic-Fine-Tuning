@@ -256,6 +256,50 @@ def test_antipattern_counts_used_without_metrics() -> None:
     assert codes(out) == ["ANTIPATTERN_DEFECT"]
 
 
+SCALAR = {"pattern": "scalar_subquery_cardinality", "severity": "high", "status": "defect", "message": "2 rows?"}
+NULL_EQ = {"pattern": "null_comparison_equals", "severity": "critical", "status": "defect", "message": "Use IS NULL."}
+
+
+def antipattern_build(patterns: list[dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
+    return build(
+        steps=ok_steps(query_antipattern={"status": "warns", "defect_count": len(patterns)}),
+        metrics={"query_antipattern": metric("warns", features={"antipatterns": patterns})},
+        **kwargs,
+    )
+
+
+def test_antipattern_listed_defect_becomes_warning() -> None:
+    out = antipattern_build([SCALAR], antipattern_warning_patterns=["scalar_subquery_cardinality"])
+    assert out["status"] == "accepted"
+    assert check(out, "antipattern")["status"] == "warning"
+    assert codes(out) == []
+    assert codes(out, "warnings") == ["ANTIPATTERN_REMARK"]
+    assert out["warnings"][0]["message"].startswith("scalar_subquery_cardinality (high)")
+    assert "lowered to warning" in out["warnings"][0]["message"]
+
+
+def test_antipattern_unlisted_defect_still_needs_review() -> None:
+    out = antipattern_build([SCALAR, NULL_EQ], antipattern_warning_patterns=["scalar_subquery_cardinality"])
+    assert out["status"] == "needs_review"
+    assert codes(out) == ["ANTIPATTERN_DEFECT"]
+    assert out["errors"][0]["message"].startswith("null_comparison_equals")
+    assert codes(out, "warnings") == ["ANTIPATTERN_REMARK"]
+
+
+def test_antipattern_defect_without_list_needs_review() -> None:
+    out = antipattern_build([SCALAR])
+    assert out["status"] == "needs_review"
+    assert codes(out) == ["ANTIPATTERN_DEFECT"]
+
+
+def test_antipattern_count_fallback_ignores_list() -> None:
+    out = build(
+        steps=ok_steps(query_antipattern={"status": "warns", "defect_count": 1}),
+        antipattern_warning_patterns=["scalar_subquery_cardinality"],
+    )
+    assert codes(out) == ["ANTIPATTERN_DEFECT"]  # pattern names unknown without metrics
+
+
 def test_antipattern_unparseable_is_inconclusive() -> None:
     out = build(steps=ok_steps(query_antipattern={"status": "failed"}, query_execution={"status": "skipped"}))
     assert out["status"] == "needs_review"

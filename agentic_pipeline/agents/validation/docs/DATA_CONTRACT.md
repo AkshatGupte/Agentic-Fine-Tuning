@@ -123,14 +123,26 @@ Codes are stable; downstream code must use codes, not messages.
 | `AMBIGUOUS_COLUMN` | execution | rejected |
 | `EXECUTION_ERROR` | execution | rejected |
 | `EXECUTION_TIMEOUT` | execution | needs_review |
-| `ANTIPATTERN_DEFECT` | antipattern | needs_review (defect classes A–C) |
+| `ANTIPATTERN_DEFECT` | antipattern | needs_review (defect classes A–C; except patterns listed in `runner.antipattern_warning_patterns`, see below) |
 | `CONSISTENCY_CONTRADICTION` | consistency | needs_review |
 | `CHECK_INCONCLUSIVE` | any | needs_review (a check itself errored) |
 | `EMPTY_RESULT` | execution | warning |
 | `NONDETERMINISTIC_RESULT` | execution | warning (ties at a LIMIT) |
-| `ANTIPATTERN_REMARK` | antipattern | warning |
-| `CONSISTENCY_UNRESOLVED` | consistency | warning |
+| `ANTIPATTERN_REMARK` | antipattern | warning (also listed defect patterns) |
+| `CONSISTENCY_UNRESOLVED` | consistency | warning (confirmed 2026-12-08) |
 | `SCHEMA_DATABASE_ISSUE` | database | warning (database-level, e.g. FK type mismatch) |
+
+Decisions of 2026-12-08 (`docs/LOG.md`), from the M1 step 4 runs:
+
+- `CONSISTENCY_UNRESOLVED` stays a warning: it fires on 54.7% of answerable
+  EHRSQL `valid` records (6.0% of Spider `dev_eval`), mostly because the
+  dataset gives no reference date for phrases like "last year".
+- Antipattern defects whose pattern is listed in
+  `runner.antipattern_warning_patterns` (`validation.yaml`) are reported as
+  `ANTIPATTERN_REMARK` warnings, with "lowered to warning" in the message.
+  The list holds `scalar_subquery_cardinality`: 187 of 760 answerable EHRSQL
+  `valid` records were flagged, and 186 of their subqueries return at most
+  one row on the real database.
 
 Unknown tables and columns are detected by executing against SQLite (the
 authority for its own schema), not by a separate static resolver.

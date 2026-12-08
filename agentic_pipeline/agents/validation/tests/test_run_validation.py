@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from agentic_pipeline.agents.validation import run_validation
 from agentic_pipeline.agents.validation.run_validation import check_database
@@ -81,6 +82,10 @@ CASES: list[tuple[dict[str, Any], str, list[str], list[str]]] = [
     ({"is_impossible": True, "sql": None}, "accepted", [], []),
     ({"is_impossible": True}, "needs_review", ["IMPOSSIBLE_HAS_SQL"], []),
     ({"source": "analyst_correction", "sql": "SELECT nme FROM people"}, "needs_review", ["UNKNOWN_COLUMN"], []),
+    # scalar_subquery_cardinality is in runner.antipattern_warning_patterns (validation.yaml)
+    ({"question": "Who has the same age as Ben?",
+      "sql": "SELECT name FROM people WHERE age = (SELECT age FROM people WHERE name = 'Ben')"},
+     "accepted", [], ["ANTIPATTERN_REMARK"]),
 ]
 
 
@@ -134,7 +139,7 @@ def test_run_summary(run_dir: Path) -> None:
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
     assert summary["records"] == len(CASES) + 1
     assert sum(summary["by_status"].values()) == summary["records"]
-    assert summary["by_status"]["accepted"] == 3
+    assert summary["by_status"]["accepted"] == 4
     assert summary["by_role"]["train"] == summary["by_status"]
     assert summary["error_codes"]["DUPLICATE_ID"] == 2
     assert summary["warning_codes"]["EMPTY_RESULT"] == 2
@@ -145,6 +150,19 @@ def test_run_summary(run_dir: Path) -> None:
     }
     assert summary["time_ms"]["total"] > 0
     assert (run_dir / "analyzer").is_dir()
+
+
+def test_run_without_warning_patterns_keeps_defect(tmp_path: Path, db_root: Path) -> None:
+    config = yaml.safe_load(run_validation.DEFAULT_CONFIG.read_text(encoding="utf-8"))
+    assert config["runner"].pop("antipattern_warning_patterns") == ["scalar_subquery_cardinality"]
+    config_path = tmp_path / "no_patterns.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    sql = "SELECT name FROM people WHERE age = (SELECT age FROM people WHERE name = 'Ben')"
+    record = rec(0, question="Who has the same age as Ben?", sql=sql)
+    run_dir = run_validation.run([record], db_root, config_path, tmp_path / "reports", "no_patterns", {})
+    [output] = read_results(run_dir)
+    assert output["status"] == "needs_review"
+    assert [e["code"] for e in output["errors"]] == ["ANTIPATTERN_DEFECT"]
 
 
 def test_run_refuses_to_overwrite(tmp_path: Path, db_root: Path, run_dir: Path) -> None:

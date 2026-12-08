@@ -40,7 +40,7 @@ import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import yaml
 
@@ -172,6 +172,7 @@ def validate_records(
     db_root: Path,
     analyzer_config: dict[str, Any],
     run_dir: Path,
+    antipattern_warning_patterns: Iterable[str] = (),
 ) -> tuple[list[dict[str, Any]], dict[str, DbCheck]]:
     """Validate input records; return output records (same order) and database checks."""
     duplicates = integrity.find_duplicate_ids(records)
@@ -230,6 +231,7 @@ def validate_records(
                 db_check=db_checks.get(db_id) if db_id is not None else None,
                 steps=steps.get(str(index)),
                 metrics=metrics.get(str(index)),
+                antipattern_warning_patterns=antipattern_warning_patterns,
             )
         )
     return outputs, db_checks
@@ -290,7 +292,9 @@ def run(
     run_dir = output_dir / run_name
     run_dir.mkdir(parents=True, exist_ok=False)  # never overwrite an earlier run
 
-    outputs, db_checks = validate_records(records, db_root, analyzer_config, run_dir)
+    outputs, db_checks = validate_records(
+        records, db_root, analyzer_config, run_dir, runner_settings.get("antipattern_warning_patterns") or ()
+    )
     summary = {
         "run_name": run_name,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

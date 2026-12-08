@@ -15,6 +15,12 @@
 runner:
   smoke_limit: 10                     # records processed with --smoke
   output_dir: validation_reports      # git-ignored; one subfolder per run
+  # Antipattern defects reported as warnings (ANTIPATTERN_REMARK) instead of
+  # needs_review. Decision 2026-12-08 (docs/LOG.md): on EHRSQL valid,
+  # scalar_subquery_cardinality flagged 187 of 760 answerable records, and 186
+  # of their subqueries return at most one row on the real database.
+  antipattern_warning_patterns:
+    - scalar_subquery_cardinality
 
 sourceDb:
   dialect: sqlite

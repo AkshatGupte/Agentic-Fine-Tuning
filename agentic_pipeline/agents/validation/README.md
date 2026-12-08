@@ -27,7 +27,7 @@ M2 or M3, after a spec (see `docs/PLAN.md`).
 | `verdict.py` | Analyzer results → accepted / rejected / needs_review | done (step 3) |
 | `run_validation.py` | Command-line entry point | done (step 3) |
 | `validation.yaml` | Analyzer checks and settings | done (step 3) |
-| `tests/` | Tests on small fixture databases (114 tests) | done (steps 2–3) |
+| `tests/` | Tests on small fixture databases (119 tests) | done |
 
 ## Setup and tests (fish)
 

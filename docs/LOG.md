@@ -171,6 +171,13 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results (if known): none on Stage A/B; inputs unchanged.
 - Files changed / result files: `results/2026-12-08_validation_spider_dev_eval_smoke.json`, `..._spider_dev_eval_full.json`, `..._spider_train_sft_smoke.json`, `..._ehrsql_valid_smoke.json`, `..._ehrsql_valid_full.json`; `docs/LOG.md`. Full reports in `validation_reports/2026-12-08_*` (git-ignored).
 
+### 2026-12-08 | Validation Agent | Rule decisions: CONSISTENCY_UNRESOLVED and scalar_subquery_cardinality
+- What happened: the M1 step 4 runs showed two rules firing on large shares of EHRSQL `valid`. Checked `scalar_subquery_cardinality` against the real database: each flagged record's innermost `= (SELECT ...)` subquery was run read-only; 186 of 187 flagged records return at most one row (1 had no simple subquery to test). The lookup tables can hold duplicate names in general (`d_items.label`: 1,341 of 9,284 labels map to more than one `itemid`), but not for the values these questions use.
+- Decision / change (user, 2026-12-08): (1) `CONSISTENCY_UNRESOLVED` stays a warning. (2) `scalar_subquery_cardinality` defects become `ANTIPATTERN_REMARK` warnings, via a new `runner.antipattern_warning_patterns` list in `validation.yaml` (read by `run_validation.py`, applied in `verdict.antipattern_check`; message marked "lowered to warning"). Other antipattern defects still go to needs_review. 5 new tests (119 total).
+- Why: (1) as needs_review it would send 416 of 760 answerable EHRSQL records to a person, mostly for a missing reference date. (2) The flag means "not guaranteed one row by the schema"; on this database the risk did not occur, and it sent 25% of EHRSQL to review.
+- Effect on results: EHRSQL `valid` full: 1,103 accepted, 15 needs_review (all `missing_group_by`), 4 rejected (was 926 / 192 / 4); Stage B gold-failure cross-check still matches. Spider `dev_eval` full unchanged (290 / 10 / 0; no scalar-subquery flags).
+- Files changed / result files: `verdict.py`, `run_validation.py`, `validation.yaml`, `tests/test_verdict.py`, `tests/test_run_validation.py`, `docs/DATA_CONTRACT.md` §5; `results/2026-12-08_validation_ehrsql_valid_full_rule2.json`, `results/2026-12-08_validation_spider_dev_eval_full_rule2.json`.
+
 ---
 
 ## Open questions
