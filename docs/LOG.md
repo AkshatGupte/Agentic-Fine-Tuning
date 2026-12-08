@@ -186,6 +186,18 @@ Keep entries short. Newest entry at the bottom.
 - New commands: e.g. `python finetuning/harness/run_baseline.py --config finetuning/configs/base.yaml ...`, `python -m pytest finetuning`. Kaggle notebooks must use the new paths.
 - Files changed / result files: moves above; `AGENTS.md`, `README.md`, `.gitignore`, `docs/`; no result files.
 
+### 2026-12-08 | Validation Agent | Phase 1: EHRSQL train and test validated; gate set frozen
+- What happened: ran the validator (commit `a532fc6`, analyzer `f6ff1cc`; working tree had uncommitted doc-only changes) on the full EHRSQL `train` (9,318) and `test` (1,786), and re-ran `valid` (1,122) at the committed code. No code changes; 146 tests pass.
+- Results: `test`: 1,750 accepted, 32 needs_review, 4 rejected (39.7 s). `train`: 9,090 accepted, 149 needs_review, 79 rejected (310.6 s); `train` has no impossible questions. `valid` re-run: 1,103 / 15 / 4, identical per record (status and errors) to `2026-12-08_ehrsql_valid_full_rule2`.
+- Stage B cross-check (`test`): the 4 rejected records are exactly the 4 `test` gold failures in `finetuning/configs/ehrsql.yaml`, each `UNKNOWN_COLUMN` (`mean_bp_lower`, `sao2_lower`, `temperature_lower`, `diastolic_bp_lower`). All 588 impossible `test` questions accepted with SQL checks `not_applicable`.
+- Surprising: (1) all 79 `train` rejections are `UNKNOWN_COLUMN` on the same "has X been normal?" template, i.e. the same missing normal-range columns as the Stage B gold failures (`systolic_bp_lower` 21, `heart_rate_lower` 14, `temperature_lower` 14, `mean_bp_lower` 13, `sao2_lower` 11, `diastolic_bp_lower` 6). (2) `CONSISTENCY_CONTRADICTION` appears for the first time on EHRSQL (`test` 3, `train` 7), all `NEAR_MISS_LITERAL_MISMATCH` between a truncated SQL value and the question's full word (e.g. `'docusat'` vs "docusate", `'op red-int fix tib/fibul'`, `'dialys'`, `'other bronchoscopy'` vs "another bronchoscopy"). The 3 `test` literals exist in the database and the queries run; for `ehrsql_test_d4a8e87409fb5d50bb684ccc` the database holds both `'docusat'` (1 row) and `'docusate'` (5 rows), so that gold label is doubtful. needs_review is the intended outcome. (3) All `ANTIPATTERN_DEFECT` records are `missing_group_by` (`test` 29, `train` 142); every needs_review record has exactly one cause.
+- `CONSISTENCY_UNRESOLVED` share of answerable records: `test` 639/1,198 (53.3%), `train` 5,301/9,318 (56.9%); lowered `scalar_subquery_cardinality` records: `test` 265, `train` 2,311.
+- Gate set frozen (Gatekeeper rule, 2026-12-08): `results/2026-12-08_gate_set_ehrsql_valid.json` = the `accepted` IDs of EHRSQL `valid` from run `2026-12-08_ehrsql_valid_full_phase1`, generated from `results.jsonl`: 741 answerable + 362 impossible = 1,103; the 19 excluded IDs (4 rejected, 15 needs_review) are listed in the file.
+- Stage B SFT overlap (from `results/2026-11-10_stageb3_ehrsql_mimic_iii_sft_prep.json` `dropped_ids`): the 8,959 retained SFT records contain all 79 rejected and all 149 needs_review `train` records; accepted only would leave 8,731.
+- Decision / change: none. Whether Stage B3 trains only on accepted records is an open question for the user (below).
+- Effect on results: none on Stage A/B; inputs unchanged.
+- Files changed / result files: `results/2026-12-08_validation_ehrsql_train_full.json`, `..._ehrsql_test_full.json`, `..._ehrsql_valid_full_phase1.json`, `results/2026-12-08_gate_set_ehrsql_valid.json`; `docs/LOG.md`, `handoff/HANDOFF.md`. Full reports in `validation_reports/2026-12-08_ehrsql_{train,test}_full`, `..._valid_full_phase1` (git-ignored).
+
 ---
 
 ## Open questions
@@ -193,6 +205,7 @@ Keep entries short. Newest entry at the bottom.
 - [x] Confirm the Spider license is OK for this use (CC BY-SA 4.0).
 - [x] Final dev model: `Qwen/Qwen2.5-Coder-1.5B-Instruct` (1.5B).
 - [x] Frozen prompt: B (chosen from the full Step 3 aggregate results).
+- [ ] Stage B3: train only on Validation-Agent-`accepted` EHRSQL `train` records? Current SFT data has 8,959 records, including 79 rejected (missing columns) and 149 needs_review; accepted only = 8,731. Changes Stage B SFT data; needs user approval (raised 2026-12-08, Phase 1).
 
 ---
 
@@ -213,3 +226,6 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-11-10 | stageb3_ehrsql_mimic_iii_sft_prep | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | — | — | 8,959/9,318 train records retained at 2,048 tokens; 359 dropped; no training |
 | 2026-12-08 | validation_ehrsql_valid_full | — | — | — | — | — | Validation Agent M1 step 4: 926 accepted, 192 needs_review, 4 rejected (= Stage B gold failures); 26.0 s |
 | 2026-12-08 | validation_spider_dev_eval_full | — | — | — | — | — | Validation Agent M1 step 4: 290 accepted, 10 needs_review, 0 rejected; 8.4 s |
+| 2026-12-08 | validation_ehrsql_test_full | — | — | — | — | — | Phase 1: 1,750 accepted, 32 needs_review, 4 rejected (= Stage B test gold failures); 39.7 s |
+| 2026-12-08 | validation_ehrsql_train_full | — | — | — | — | — | Phase 1: 9,090 accepted, 149 needs_review, 79 rejected (missing `*_lower` columns); 310.6 s |
+| 2026-12-08 | gate_set_ehrsql_valid | — | — | — | — | — | Frozen gate set: 741 answerable + 362 impossible accepted `valid` IDs |

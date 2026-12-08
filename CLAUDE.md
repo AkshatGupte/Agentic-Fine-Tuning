@@ -37,8 +37,9 @@ seeds, splits) stay frozen.
   Other agents (data generation, gatekeeper, feedback loop) remain out of scope.
 - **Never call validation work "Stage B".** Stage B means the EHRSQL fine-tuning
   experiments.
-- **Start here:** `handoff/VALIDATION_HANDOFF.md` holds the current state,
-  the next build step, its specification, and verified analyzer facts.
+- **Start here:** `handoff/HANDOFF.md` holds the project state, decisions,
+  and the next phase. `handoff/VALIDATION_HANDOFF.md` holds Validation Agent
+  details (implemented behaviour, step 4 results, verified analyzer facts).
 - **Folder layout:** `agentic_pipeline/README.md` is the map. Each agent lives
   entirely in `agentic_pipeline/agents/<component>/` (README, docs,
   requirements, yaml, code, tests). The Validation Agent is

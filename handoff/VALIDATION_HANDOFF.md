@@ -1,5 +1,9 @@
 # Validation Agent Handoff (updated 2026-12-08)
 
+**For the current project state and next phase, start with
+`handoff/HANDOFF.md`** (2026-12-08); this file keeps the Validation Agent
+details.
+
 Start here when continuing Validation Agent development. **Milestone M1 is
 done** (2026-12-08): steps 1–3 built and tested, step 4 run on real Spider and
 EHRSQL data (section 5.5). **The next session starts with the decisions in
