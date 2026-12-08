@@ -64,11 +64,20 @@ Branch `feature/validation-agent`. Commits:
 | `8403f2c` | Approach, data contract, folder structure, first handoff | yes |
 | `5e94549` | Step 2: `adapters.py`, `integrity.py`, tests | yes |
 | `b11f6c4` | Step 3: `verdict.py`, `run_validation.py`, `validation.yaml`, tests; `docs/PROJECT_OVERVIEW.md`, `docs/FEATURES_AND_TASKS.md`, `walkthrough-validation-architecture.html`; removed `handoff/HANDOFF.md` and the old layout walkthrough | yes |
-| `60f9156` | Handoff for step 4; `.gitignore` for the survey PDF | no |
-| (pending) | M1 close: step 4 results in `results/`, `docs/LOG.md`, status updates | no |
+| `60f9156` | Handoff for step 4; `.gitignore` for the survey PDF | yes |
+| `4e7fd96` | M1 close: step 4 results in `results/`, `docs/LOG.md`, status updates | yes |
+| `324feb6` | Rule decisions (`CONSISTENCY_UNRESOLVED`, `scalar_subquery_cardinality`) | yes |
+| merge | Merge of `refactor/repo-layout` (new repository layout, see below) | no |
 
-Ask the user before committing or pushing (checked 2026-12-08:
-`origin/feature/validation-agent` was at `b11f6c4`).
+Ask the user before committing or pushing.
+
+**Repository layout (2026-12-08, branch `refactor/repo-layout`, commit
+`6221277`):** shared code in `common/` (`sql/executor.py`, `sql/schema.py`,
+`datasets/ehrsql.py`); Stage A/B code in `finetuning/` (`harness/`, `train/`,
+`configs/`, `scripts/`, `data/`, `requirements.txt`); `data/` holds data only.
+The agent imports `common.*`. That branch must be merged into `main` (its own
+PR) before the Validation Agent PR. Tests: `.venv-validation/bin/python -m
+pytest agentic_pipeline/agents/validation/tests finetuning` → 146 passed.
 
 Files of the agent (`agentic_pipeline/agents/validation/`):
 
@@ -146,7 +155,7 @@ Flow inside `run_validation.run()`:
 2. `integrity.check_record` on every record (timed) + `find_duplicate_ids`.
 3. Database check per `db_id` (not for impossible questions): name must match
    `^[A-Za-z0-9_-]+$`; file at `<root>/<db_id>/<db_id>.sqlite` or
-   `<root>/<db_id>.sqlite`; `harness.schema.get_schema` must open it and return
+   `<root>/<db_id>.sqlite`; `common.sql.schema.get_schema` must open it and return
    tables. Else `DB_MISSING` / `DB_EMPTY`.
 4. Records that are not impossible and whose database passed are written as
    analyzer rows (`id` = row index; `record_id`, `role`, `source`, `split`,
@@ -259,7 +268,7 @@ Expectations to verify, not assume:
   execution errors there would be surprising: inspect any before reporting.
 - EHRSQL has **four known gold failures per evaluation split** (missing
   columns `systolic_bp_lower`, `temperature_lower` ×2, `sao2_lower`; IDs in
-  `configs/ehrsql.yaml` → `evaluation.gold_failure_ids_by_split`; in our
+  `finetuning/configs/ehrsql.yaml` → `evaluation.gold_failure_ids_by_split`; in our
   output they appear as `ehrsql_valid_<id>`). In `valid`, those records should come out
   `rejected` with `UNKNOWN_COLUMN` if they fall inside the limit. This is an
   independent cross-check of the validator against Stage B; report whether
@@ -329,14 +338,13 @@ Stage B). Details: `docs/LOG.md` 2026-12-08 entry and
    share and examples. If it fires on most records, `needs_review` would flood
    reviewers; if rare and meaningful, promote it. A change edits
    `verdict.CODE_EFFECTS`, DATA_CONTRACT §5, tests, and gets a LOG entry.
-2. **Push and shared layout on `main`.** Agreed plan, pending go-ahead: push
-   the branch, then a small PR that puts only the shared layout on `main`
-   (`agentic_pipeline/README.md`, `agentic_pipeline/docs/`,
-   `agentic_pipeline/__init__.py`, `agentic_pipeline/agents/__init__.py`,
-   `CLAUDE.md`, `.gitignore`, `docs/PROJECT_OVERVIEW.md`,
-   `docs/FEATURES_AND_TASKS.md`), so future agent branches start from it.
-   Then a PR for the Validation Agent itself once M1 is closed. PR bodies end
-   with the attribution line from the session's system reminder.
+2. **PRs (updated 2026-12-08).** The user chose to restructure the repository
+   first. Plan: (a) PR `refactor/repo-layout` → `main` (layout only, Stage A/B
+   behaviour verified identical); (b) after it merges, PR
+   `feature/validation-agent` → `main` (contains the merge of (a), so only the
+   agent and its docs remain as new changes). This replaces the earlier
+   "shared layout" PR. PR bodies end with the attribution line from the
+   session's system reminder.
 3. ~~**`scalar_subquery_cardinality` on EHRSQL**~~ Decided 2026-12-08:
    lowered to a warning through `runner.antipattern_warning_patterns` in
    `validation.yaml`. EHRSQL `valid` is now 1,103 accepted / 15 needs_review /
@@ -415,7 +423,7 @@ orchestration are **out of scope on this branch**. Each gets its own folder
 `agentic_pipeline/agents/<component>/` (README, docs, requirements, yaml,
 code, tests), its own venv `.venv-<component>/`, and its own branch
 `feature/<component>-agent` from an up-to-date `main`. Shared code goes to
-`agentic_pipeline/common/` only when a second agent needs it. The analyst
+`common/` (repository root) only when a second user needs it. The analyst
 feedback agent will produce `source: analyst_correction` records, which the
 validator already handles.
 

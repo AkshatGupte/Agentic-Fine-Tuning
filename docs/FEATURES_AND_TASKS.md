@@ -76,7 +76,7 @@ Open decisions:
 ## Other agents (planned)
 
 - [ ] **Data generation (E1)**
-- [ ] **Fine-tuning as an automated agent step** (from the existing `train/` code)
+- [ ] **Fine-tuning as an automated agent step** (from the existing `finetuning/train/` code)
 - [ ] **Gatekeeper with rollback and retry (E3)**
 - [ ] **Analyst feedback loop (E4)**
 - [ ] **Orchestration (E5)**

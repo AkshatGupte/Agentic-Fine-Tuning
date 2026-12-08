@@ -28,7 +28,7 @@ git switch -c feature/<component>-agent
 
 Each agent has its own virtual environment, `.venv-<component>/`
 (git-ignored), installed from `agentic_pipeline/agents/<component>/requirements.txt`.
-It is separate from the fine-tuning stack (`requirements.txt` at the root).
+It is separate from the fine-tuning stack (`finetuning/requirements.txt`).
 Never install packages globally.
 
 Validation Agent (Python 3.11):
@@ -54,7 +54,7 @@ Run from the repository root:
 .venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests -v
 
 # Existing project tests (run in the fine-tuning environment)
-python -m pytest harness train
+python -m pytest finetuning
 ```
 
 Write tests for passing, failing, and uncertain cases. Tests use small fixture

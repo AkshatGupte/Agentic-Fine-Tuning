@@ -158,7 +158,7 @@ for record in records:
     description: "For each database a record points to, checks that the file exists, opens read-only, and has at least one table. It runs once per database, not once per record.",
     input: "A db_id (database name) and the database folder (--db-root).",
     output: "ok, or DB_MISSING (file absent, unreadable, or unsafe name), or DB_EMPTY (no tables).",
-    files: ["agentic_pipeline/agents/validation/run_validation.py", "harness/schema.py (reused)"],
+    files: ["agentic_pipeline/agents/validation/run_validation.py", "common/sql/schema.py (reused)"],
     code: `schema = get_schema(path)
 ...
 if not schema.strip():

@@ -42,8 +42,8 @@ seeds, splits) stay frozen.
 - **Folder layout:** `agentic_pipeline/README.md` is the map. Each agent lives
   entirely in `agentic_pipeline/agents/<component>/` (README, docs,
   requirements, yaml, code, tests). The Validation Agent is
-  `agentic_pipeline/agents/validation/`. Shared code goes in
-  `agentic_pipeline/common/` only when a second agent needs it. Do not create
+  `agentic_pipeline/agents/validation/`. Shared code goes in `common/` at the
+  repository root only when a second user (fine-tuning or an agent) needs it. Do not create
   folders for agents that are not being built.
 - `agentic_pipeline/agents/validation/docs/` (v2, 2026-12-06) is approved.
   `DATA_CONTRACT.md` there is authoritative for input/output format, statuses,
@@ -75,13 +75,18 @@ seeds, splits) stay frozen.
 
 Existing utilities to reuse, not replace:
 
-- `harness/executor.py`: read-only SQLite execution (`mode=ro`, single
+- `common/sql/executor.py`: read-only SQLite execution (`mode=ro`, single
   SELECT/WITH statement, timeout, error categories).
-- `harness/schema.py`: schema from `sqlite_master`.
-- `harness/scorer.py`, `harness/check_gold.py`: Spider EX scoring and gold checks.
-- `data/ehrsql.py`, `harness/ehrsql_scorer.py`, `harness/ehrsql_output.py`:
-  EHRSQL loading, abstention scoring, output cleaning.
-- `configs/ehrsql.yaml`: known gold-query failures per split.
+- `common/sql/schema.py`: schema from `sqlite_master`.
+- `finetuning/harness/scorer.py`, `finetuning/harness/check_gold.py`: Spider EX
+  scoring and gold checks.
+- `common/datasets/ehrsql.py`, `finetuning/harness/ehrsql_scorer.py`,
+  `finetuning/harness/ehrsql_output.py`: EHRSQL loading, abstention scoring,
+  output cleaning.
+- `finetuning/configs/ehrsql.yaml`: known gold-query failures per split.
+
+Layout (2026-12-08): `common/` shared code, `finetuning/` Stage A/B code,
+`agentic_pipeline/` agents, `data/` data only, `results/` run results.
 
 ## Environment
 

@@ -27,7 +27,7 @@ The code is written and smoke-tested in **VS Code**. The real GPU runs happen on
 1. Push the repo from VS Code to GitHub (private repo is fine).
 2. In the Kaggle notebook, turn **Internet ON** (Settings panel) and attach the `GITHUB_TOKEN` secret (Add-ons, Secrets).
 3. Run the clone cell from **section 8, Cell 1**. It reads the token from Kaggle Secrets and removes it from the saved git settings after cloning.
-4. Install only what is needed (section 8, Cell 2). Do not run `pip install -r requirements.txt` on Kaggle unless the agent says it is needed, because it can clash with Kaggle's preinstalled `torch` and `transformers`.
+4. Install only what is needed (section 8, Cell 2). Do not run `pip install -r finetuning/requirements.txt` on Kaggle unless the agent says it is needed, because it can clash with Kaggle's preinstalled `torch` and `transformers`.
 5. After you change code in VS Code and push, update the notebook with the "Updating the code" cell at the end of section 8.
 
 Do not edit code files inside the Kaggle notebook. Edit in VS Code and push, otherwise `git pull` can conflict.
@@ -51,7 +51,7 @@ When code changes, upload a **new version** of the dataset and re-attach it.
 ## 4. Data on Kaggle
 
 - Spider: upload as a **private Kaggle dataset**. It will appear at `/kaggle/input/<spider-dataset>/`.
-- Set `DATA_ROOT` in `configs/base.yaml` (or pass it as an argument) to that path.
+- Set `DATA_ROOT` in `finetuning/configs/base.yaml` (or pass it as an argument) to that path.
 - DATA_ROOT = /kaggle/input/datasets/akshatgupte/spider-data-2
 - Do not copy the data into git.
 
@@ -82,10 +82,10 @@ One notebook per job keeps things clear:
 | Notebook | Job |
 |---|---|
 | `01_setup_check` | clone repo, install, load Spider, print one example |
-| `02_check_gold` | run `harness/check_gold.py` |
-| `03_baseline` | run `harness/run_baseline.py` for Prompt A and B |
-| `04_train` | run `train/train_qlora.py` |
-| `05_eval_adapter` | run `train/eval_adapter.py` |
+| `02_check_gold` | run `finetuning/harness/check_gold.py` |
+| `03_baseline` | run `finetuning/harness/run_baseline.py` for Prompt A and B |
+| `04_train` | run `finetuning/train/train_qlora.py` |
+| `05_eval_adapter` | run `finetuning/train/eval_adapter.py` |
 | `06_7b_try` | the 7B experiments |
 
 Each notebook should be short: setup cells, then one command that runs a script from the repo. Keep the logic in the repo scripts, not in notebook cells.
@@ -109,7 +109,7 @@ token = UserSecretsClient().get_secret("GITHUB_TOKEN")
 ### Cell 2: Install only what is needed
 
 ```python
-# Steps 1 and 2 only need this. Do not install the full requirements.txt on Kaggle
+# Steps 1 and 2 only need this. Do not install the full finetuning/requirements.txt on Kaggle
 # unless the agent says it is needed, because it can clash with Kaggle's preinstalled torch/transformers.
 !pip install -q pyyaml
 ```
@@ -135,7 +135,7 @@ With the GPU off, this command fails. That is expected.
 ### Cell 5: Run the Step 1 check
 
 ```python
-!python scripts/smoke_load.py --data-root {DATA_ROOT}
+!python finetuning/scripts/smoke_load.py --data-root {DATA_ROOT}
 ```
 
 ### Updating the code after you push changes from VS Code
@@ -157,7 +157,7 @@ Never print the token or paste it into a cell, a file, or a chat message.
 | Model download fails | turn Internet ON, check `HF_TOKEN` in Secrets, or attach the model |
 | Files vanished after restart | `/kaggle/working` was cleared; reload from the saved dataset or checkpoint |
 | Very slow generation | use batch generation, left padding, and shorter `max_new_tokens` |
-| Package version conflicts | pin versions in `requirements.txt` after the first working run |
+| Package version conflicts | pin versions in `finetuning/requirements.txt` after the first working run |
 | `git clone` asks for a password or says "not found" | The secret is not attached to this notebook, the token expired, or it was not given access to this repo. Re-check all three. |
 | `Secret not found` error | The label must be exactly `GITHUB_TOKEN`, and the secret must be attached in this notebook. |
 | `nvidia-smi` fails | The GPU is off. Expected for Steps 1 and 2. Turn it on in Settings for Step 3 onward. |

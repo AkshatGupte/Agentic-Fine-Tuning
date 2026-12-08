@@ -29,7 +29,7 @@ from text2sql_pipeline.core.models import DataItem
 from text2sql_pipeline.core.utils import has_previous_failure
 from text2sql_pipeline.pipeline.registry import register_analyzer
 
-from harness.executor import _is_allowed_query, _split_statements
+from common.sql.executor import _is_allowed_query, _split_statements
 
 Severity = Literal["error", "review"]
 

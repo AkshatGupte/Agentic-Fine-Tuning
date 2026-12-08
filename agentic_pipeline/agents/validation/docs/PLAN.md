@@ -24,8 +24,8 @@ From the survey:
 | Part | Source |
 |---|---|
 | SQL parsing, database schema checks, antipatterns, question–SQL consistency rules, safe execution, metrics, reports | **Reused**: Text2SQL Dataset Analyzer (`vsabadosh/text2sql-dataset-analyzer`, Apache-2.0), pinned commit `f6ff1cc`, installed in `.venv-validation/` |
-| Dataset loading | **Reused**: `data/ehrsql.py`, Spider JSON files / `data/splits/` |
-| Database existence and schema reading | **Reused**: `harness/schema.py` |
+| Dataset loading | **Reused**: `common/datasets/ehrsql.py`, Spider JSON files / `data/splits/` |
+| Database existence and schema reading | **Reused**: `common/sql/schema.py` |
 | Record integrity, impossible-question handling, train/test role, verdict, runner | **New**, thin layer in `agentic_pipeline/agents/validation/` |
 | Label-noise reference for Spider | **Later**: SQLDriller's published corrected Spider labels (SIGMOD '25) |
 

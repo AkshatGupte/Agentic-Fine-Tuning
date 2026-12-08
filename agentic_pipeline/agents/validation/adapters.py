@@ -23,7 +23,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from data.ehrsql import _split_path
+from common.datasets.ehrsql import _split_path
 
 Role = Literal["train", "test"]
 ROLES: tuple[str, ...] = ("train", "test")
@@ -70,7 +70,7 @@ def ehrsql_role(split: str) -> Role:
 def normalize_ehrsql_sql(query: Any) -> Any:
     """Map EHRSQL "no SQL" markers (None, blank, ``"null"``) to None; keep anything else as is.
 
-    Matches ``data/ehrsql.py``. A non-string value is returned unchanged so the
+    Matches ``common/datasets/ehrsql.py``. A non-string value is returned unchanged so the
     integrity check can report its type.
     """
     if query is None:
@@ -112,7 +112,7 @@ def adapt_ehrsql(records: list[Any], split: str) -> list[dict[str, Any]]:
 
     ``id`` is ``ehrsql_<split>_<record id>``. A record without an ``id`` gets no
     ``id`` field (integrity reports it). A missing ``query`` key means no SQL,
-    as in ``data/ehrsql.py``.
+    as in ``common/datasets/ehrsql.py``.
     """
     role = ehrsql_role(split)
     output: list[dict[str, Any]] = []

@@ -127,7 +127,7 @@ domain: hospital records.
   an **unnecessary abstention**. These are reported separately from EX.
 - **Gold problems found:** four gold queries per evaluation split fail on the
   supplied database (missing columns); they are excluded the same way in every
-  run (`configs/ehrsql.yaml`).
+  run (`finetuning/configs/ehrsql.yaml`).
 
 **Results so far** (1.5B model):
 
@@ -172,12 +172,12 @@ known broken gold queries and accepted all 362 impossible questions.
 
 ```text
 question + database
-   -> read the schema from the SQLite file      (harness/schema.py)
-   -> build the frozen prompt                    (harness/prompts.py, ehrsql_prompts.py)
-   -> model writes SQL (greedy, max 256 tokens)  (harness/generate.py)
+   -> read the schema from the SQLite file      (common/sql/schema.py)
+   -> build the frozen prompt                    (finetuning/harness/prompts.py, ...)
+   -> model writes SQL (greedy, max 256 tokens)  (finetuning/harness/generate.py)
    -> clean the output (strip fences, first statement, or ABSTAIN)
-   -> run predicted and gold SQL read-only, 10 s limit   (harness/executor.py)
-   -> compare the rows -> correct / wrong / error type   (harness/scorer.py, ehrsql_scorer.py)
+   -> run predicted and gold SQL read-only, 10 s limit   (common/sql/executor.py)
+   -> compare the rows -> correct / wrong / error type   (finetuning/harness/scorer.py, ...)
    -> result JSON in results/ + one line per example in results/predictions/
 ```
 
@@ -189,11 +189,11 @@ an unordered list. Floats are rounded to 6 decimals, and `1` equals `1.0`.
 ```text
 training split
    -> build {prompt, SQL} pairs with the frozen prompt; drop examples that are too long
-      (train/make_sft_data.py, make_ehrsql_sft_data.py)
+      (finetuning/train/make_sft_data.py, ...)
    -> QLoRA training on Kaggle: 4-bit base model, LoRA rank 16, loss on SQL tokens only
-      (train/train_qlora.py, train_ehrsql_qlora.py)
+      (finetuning/train/train_qlora.py, ...)
    -> adapter + adapter_info.json saved as a private Kaggle dataset
-   -> evaluate the adapter with the same pipeline as 5.1   (train/eval_adapter.py)
+   -> evaluate the adapter with the same pipeline as 5.1   (finetuning/train/eval_adapter.py)
 ```
 
 ### 5.3 Validation Agent pipeline
@@ -219,10 +219,9 @@ An interactive diagram is in `walkthrough-validation-architecture.html`.
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | Rules for coding assistants working on the project. |
 | `docs/` | Protocols (frozen settings), task lists, Kaggle guide, decision log, this overview. |
-| `configs/` | YAML settings for every script (Stage A/B). |
-| `data/` | Dataset preparation and loading; `data/splits/` holds the fixed Spider samples. Raw data is not in Git. |
-| `harness/` | SQL runner, scorers, prompts, schema reader, baseline runners. |
-| `train/` | Training-data builders, QLoRA trainers, adapter evaluation. |
+| `common/` | Code shared by every part: read-only SQL runner and schema reader (`sql/`), dataset loaders (`datasets/`). |
+| `finetuning/` | Stage A/B: `harness/` (prompts, generation, scorers, baselines), `train/` (data builders, QLoRA trainers, adapter evaluation), `configs/`, `scripts/`, `data/` (prep scripts). |
+| `data/` | Data only: `splits/` holds the fixed Spider samples; `raw/` (datasets) is not in Git. |
 | `results/` | One JSON per run, and per-example predictions. |
 | `agentic_pipeline/` | The survey's agents, one folder each. Now: `agents/validation/`. |
 | `handoff/` | Notes for continuing work in a new session. |

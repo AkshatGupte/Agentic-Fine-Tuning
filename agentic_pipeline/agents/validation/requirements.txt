@@ -1,4 +1,4 @@
-# Validation Agent dependencies. Separate from requirements.txt (training stack).
+# Validation Agent dependencies. Separate from finetuning/requirements.txt (training stack).
 # Python 3.11 venv: uv venv -p 3.11 .venv-validation
 # Install:          uv pip install --python .venv-validation -r agentic_pipeline/agents/validation/requirements.txt
 # The analyzer pins its own dependencies (sqlglot, pydantic, SQLAlchemy, duckdb, nltk, ...).

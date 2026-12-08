@@ -23,7 +23,7 @@ the agents are run, not a separate step.
 |---|---|---|---|
 | Data generation | E1 | `agents/data_generation/` | planned |
 | **Validation** | **E2** | [`agents/validation/`](agents/validation/) | **in development (M1)** |
-| Fine-tuning | — | existing `train/` (repository root) | Stage A/B code; not an agent yet |
+| Fine-tuning | — | `finetuning/` (repository root) | Stage A/B code; not an agent yet |
 | Gatekeeper, rollback, retry | E3 | `agents/gatekeeper/` | planned |
 | Analyst feedback | E4 | `agents/feedback/` | planned |
 
@@ -44,13 +44,14 @@ Planned folders are created only when work on that agent starts.
      tests/             # its tests
    ```
 
-2. **Shared code** goes in `agentic_pipeline/common/`, created only when a
-   second agent needs the same code. No speculative shared code.
+2. **Shared code** goes in `common/` at the repository root (used by
+   fine-tuning and agents alike), only when a second user needs the same
+   code. No speculative shared code.
 3. **Shared docs** go in `agentic_pipeline/docs/` (currently
    `DEVELOPMENT_WORKFLOW.md`: Git, environments, tests, safety).
-4. **Existing project code is reused, never changed by agents:** `harness/`
-   (SQL executor, schema, scorers), `data/` (dataset loaders), `train/`
-   (fine-tuning), `configs/`, and `docs/` at the repository root belong to
-   Stage A (Spider) and Stage B (EHRSQL fine-tuning).
+4. **Existing project code is reused, never changed by agents:**
+   `common/` (SQL executor, schema reader, dataset loaders) is shared;
+   `finetuning/` (harness, train, configs) and `docs/` at the repository root
+   belong to Stage A (Spider) and Stage B (EHRSQL fine-tuning).
 5. **One branch per agent:** `feature/<component>-agent`, started from `main`.
    See `docs/DEVELOPMENT_WORKFLOW.md`.

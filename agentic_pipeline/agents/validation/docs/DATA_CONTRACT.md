@@ -33,7 +33,7 @@ validation logic is shared across datasets.
 | `original` | object | yes | The source record, unchanged, kept for auditing. |
 
 Dialect is SQLite for all current datasets. The schema is **not** copied into
-each record; it is read from the SQLite file (`harness/schema.py`).
+each record; it is read from the SQLite file (`common/sql/schema.py`).
 
 ## 2. Output record
 

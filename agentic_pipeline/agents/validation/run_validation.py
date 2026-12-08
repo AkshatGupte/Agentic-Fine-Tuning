@@ -46,7 +46,7 @@ import yaml
 
 from agentic_pipeline.agents.validation import adapters, integrity, verdict
 from agentic_pipeline.agents.validation.verdict import DbCheck
-from harness.schema import get_schema
+from common.sql.schema import get_schema
 
 LOGGER = logging.getLogger("validation")
 DEFAULT_CONFIG = Path(__file__).with_name("validation.yaml")
