@@ -205,7 +205,7 @@ Keep entries short. Newest entry at the bottom.
 - [x] Confirm the Spider license is OK for this use (CC BY-SA 4.0).
 - [x] Final dev model: `Qwen/Qwen2.5-Coder-1.5B-Instruct` (1.5B).
 - [x] Frozen prompt: B (chosen from the full Step 3 aggregate results).
-- [ ] Stage B3: train only on Validation-Agent-`accepted` EHRSQL `train` records? Current SFT data has 8,959 records, including 79 rejected (missing columns) and 149 needs_review; accepted only = 8,731. Changes Stage B SFT data; needs user approval (raised 2026-12-08, Phase 1).
+- [x] Stage B3: train only on Validation-Agent-`accepted` EHRSQL `train` records? Current SFT data has 8,959 records, including 79 rejected (missing columns) and 149 needs_review; accepted only = 8,731. **Decided (user, 2026-12-09): no filtering; Stage B3 keeps all 8,959 records** (options offered: keep all, drop the 79 rejected, accepted only). Stage B SFT data and settings unchanged.
 
 ---
 
