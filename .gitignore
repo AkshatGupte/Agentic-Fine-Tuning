@@ -48,4 +48,4 @@ Thumbs.db
 # data/splits/*.json      (small; keeps train/dev samples identical everywhere)
 # results/*.json          (run scores)
 # results/predictions/    (small per-example prediction files)
-# docs/, configs/, harness/, train/
+# docs/, common/, finetuning/, agentic_pipeline/

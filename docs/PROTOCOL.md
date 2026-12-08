@@ -90,7 +90,7 @@ You are an expert SQLite developer. Given the database schema and a question, wr
 Same as Prompt A, but with 3 short fixed examples placed before the real question. The examples must:
 - use a **small made-up schema**, not Spider data,
 - stay **the same** for every question,
-- be written once and saved in `harness/prompts.py`.
+- be written once and saved in `finetuning/harness/prompts.py`.
 
 ### Schema format
 
