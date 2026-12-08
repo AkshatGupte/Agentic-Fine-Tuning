@@ -8,7 +8,7 @@ current one (the **incumbent**). It compares both models' answers on a fixed
 It reads existing prediction files (`results/predictions/*.jsonl`); it does
 not run SQL or models.
 
-**Status:** spec approved (2026-12-09); build step 1 of 4 (setup) done.
+**Status:** spec approved (2026-12-09); build steps 1–2 of 4 done (setup; `gate.py` with 42 tests).
 
 ## Files
 
@@ -17,9 +17,9 @@ not run SQL or models.
 | `docs/SPEC.md` | Rules R1–R5, inputs, output, build steps (authoritative) | approved |
 | `requirements.txt` | Dependencies (PyYAML, pytest) | done |
 | `gatekeeper.yaml` | Thresholds and runner settings | done |
-| `gate.py` | Load, match IDs, rules, McNemar | step 2 |
+| `gate.py` | Load, match IDs, rules R1–R5, McNemar | done (step 2) |
 | `run_gate.py` | Command-line entry point, output JSON | step 3 |
-| `tests/` | Tests on tiny fixture files | steps 2–3 |
+| `tests/` | Tests on tiny fixture files (42 tests) | step 2 done; step 3 next |
 
 ## Setup (fish, from the repository root)
 
