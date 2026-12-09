@@ -81,6 +81,12 @@ numbers (warm-up exclusion, median, nearest-rank p95); CPU run gives
 `gpu: null`. Gatekeeper accepts a prediction file with `latency_ms`.
 Then a CPU smoke run of each script and one LOG entry.
 
+**Change (user, 2026-12-09):** no local torch/transformers/peft exists, so the
+runner and trainer get no local CPU smoke run. Their logic is covered by
+fake-model tests; the first Kaggle cell runs `--smoke` (6 questions) on the
+real GPU before any full run. The slice and filter scripts were smoke-run
+locally.
+
 ## 6. Open points for the user
 
 1. **4-bit type differs between training and evaluation.** Training loads the

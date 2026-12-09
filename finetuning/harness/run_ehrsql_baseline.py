@@ -3,6 +3,10 @@
 Example Kaggle command:
     python finetuning/harness/run_ehrsql_baseline.py --config finetuning/configs/ehrsql.yaml --prompt A \
       --data-root /kaggle/input/ehrsql-mimic-iii-stage-b --load-in-4bit
+
+Stage B3 adapter evaluation (same prompt, generation, scoring and output format):
+    python finetuning/harness/run_ehrsql_baseline.py --config finetuning/configs/ehrsql.yaml --prompt B \
+      --data-root /kaggle/input/ehrsql-mimic-iii-stage-b --load-in-4bit --adapter <adapter dir>
 """
 
 from __future__ import annotations
@@ -81,6 +85,54 @@ def git_commit() -> str | None:
         return None
 
 
+def load_adapter_info(adapter_dir: Path, model_name: str, prompt: str) -> dict[str, Any]:
+    """Read ``adapter_info.json`` and refuse an adapter trained for another model or prompt."""
+    info_path = adapter_dir / "adapter_info.json"
+    if not info_path.is_file():
+        raise FileNotFoundError(f"adapter_info.json not found in {adapter_dir}")
+    info = json.loads(info_path.read_text(encoding="utf-8"))
+    if info.get("model") != model_name:
+        raise ValueError(f"Adapter was trained for model {info.get('model')!r}, run uses {model_name!r}.")
+    if info.get("prompt") != prompt:
+        raise ValueError(f"Adapter was trained with Prompt {info.get('prompt')!r}, run uses Prompt {prompt!r}.")
+    return info
+
+
+def attach_adapter(model: Any, adapter_dir: Path) -> Any:
+    """Attach a LoRA adapter to the loaded base model, as Stage A's eval_adapter.py does."""
+    from peft import PeftModel
+
+    model = PeftModel.from_pretrained(model, str(adapter_dir))
+    model.eval()
+    return model
+
+
+def run_identity(
+    prompt: str, model_name: str, split: str, smoke: bool, adapter_dir: Path | None, adapter_info: dict[str, Any] | None
+) -> tuple[str, str, dict[str, Any] | None]:
+    """Return run name, Stage B step, and the result's ``adapter`` field.
+
+    Without an adapter these are exactly the Stage B2 baseline values.
+    """
+    short_model = model_name.rsplit("/", maxsplit=1)[-1].lower().replace("-instruct", "")
+    if adapter_dir is None:
+        run_name = f"stageb2_ehrsql_mimic_iii_prompt{prompt}_{short_model}_{split}"
+        step, adapter_field = "B2", None
+    else:
+        info = adapter_info or {}
+        run_name = f"stageb3_ehrsql_mimic_iii_prompt{prompt}_{short_model}_adapter_{split}"
+        step = "B3"
+        adapter_field = {
+            "path": str(adapter_dir),
+            "n_training_examples": info.get("n_training_examples"),
+            "data_file": info.get("data_file"),
+            "git_commit": info.get("git_commit"),
+        }
+    if smoke:
+        run_name += "_smoke"
+    return run_name, step, adapter_field
+
+
 def _select_smoke_examples(examples: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Choose five answerable records plus one impossible record when available."""
     selected = [example for example in examples if not example["is_impossible"]][:5]
@@ -103,6 +155,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--load-in-4bit", action="store_true")
     parser.add_argument("--smoke", action="store_true", help="Generate six tiny CPU-test examples.")
+    parser.add_argument(
+        "--adapter",
+        type=Path,
+        default=None,
+        help="LoRA adapter directory with adapter_info.json; attached to the base model (Stage B3).",
+    )
     return parser
 
 
@@ -119,6 +177,7 @@ def main() -> None:
     timeout_s = float(config["sql"]["timeout_seconds"])
     generation = config["generation"]
     gold_failure_ids = gold_failure_ids_for_split(config, args.split)
+    adapter_info = load_adapter_info(args.adapter, model_name, args.prompt) if args.adapter else None
     set_seed(int(config["seed"]))
 
     examples = load_ehrsql_split(data_root, args.split)
@@ -136,6 +195,8 @@ def main() -> None:
     schema = get_schema(database_path(data_root))
     prompts = [prompt_builders[args.prompt](schema, example["question"]) for example in examples]
     model, tokenizer = load_model_and_tokenizer(model_name, args.load_in_4bit)
+    if args.adapter:
+        model = attach_adapter(model, args.adapter)
     raw_predictions = generate_sql(
         prompts,
         model,
@@ -152,19 +213,18 @@ def main() -> None:
         known_gold_failure_ids=gold_failure_ids,
     )
 
-    short_model = model_name.rsplit("/", maxsplit=1)[-1].lower().replace("-instruct", "")
-    run_name = f"stageb2_ehrsql_mimic_iii_prompt{args.prompt}_{short_model}_{args.split}"
-    if args.smoke:
-        run_name += "_smoke"
+    run_name, step, adapter_field = run_identity(
+        args.prompt, model_name, args.split, args.smoke, args.adapter, adapter_info
+    )
     today = date.today().isoformat()
     result = {
         "run_name": run_name,
         "date": today,
         "stage": "B",
-        "step": "B2",
+        "step": step,
         "dataset": "EHRSQL v1.5.0 MIMIC-III",
         "model": model_name,
-        "adapter": None,
+        "adapter": adapter_field,
         "prompt": args.prompt,
         "split": args.split,
         "gold_failure_ids": sorted(gold_failure_ids),
