@@ -494,6 +494,62 @@ window.PROJECT_MAP = {
     },
   },
 
+  // Flow tab: guided walk-through of BUILT functionality only, on the Map diagram.
+  // `focus` = built features to highlight; `edges` = layout edge keys ("from>to").
+  // Built/proposed for each edge is read from the features' connections.
+  walkthrough: {
+    intro: "Follows one real dataset — the EHRSQL valid split (1,122 questions) — through the parts that exist. The order shows how data flows, not the order things were built.",
+    steps: [
+      {
+        title: "Check every question",
+        focus: ["validation"],
+        edges: ["common>validation"],
+        input: "valid.json: 1,122 questions with gold SQL (362 impossible), plus mimic_iii.sqlite.",
+        what: "The Validation Agent checks each question + SQL pair: fields present, SQL parses, question and SQL agree, no risky SQL patterns, SQL runs. It uses the shared schema reader from common/.",
+        output: "A label per question: 1,103 accepted · 15 needs_review · 4 rejected (the 4 rejected are Stage B's known broken gold queries).",
+        source: "results/2026-12-08_validation_ehrsql_valid_full_phase1.json",
+      },
+      {
+        title: "Freeze the gate set",
+        focus: ["gate-sets"],
+        edges: ["validation>gate-sets"],
+        input: "The 1,103 accepted question IDs from step 1.",
+        what: "Keep only accepted questions, split them into answerable and impossible, and save the list. It never changes after this.",
+        output: "The fixed “exam”: 741 answerable + 362 impossible question IDs.",
+        source: "results/2026-12-08_gate_set_ehrsql_valid.json",
+      },
+      {
+        title: "Models answer the questions",
+        focus: ["stage-b"],
+        edges: ["common>stage-b", "validation>stage-b"],
+        input: "The same valid split, read directly from the dataset, plus a prompt (A or B). Run on Kaggle.",
+        what: "The 1.5B model writes SQL or ABSTAIN for every question. The Stage B scorer runs it and marks each answer correct or wrong, and unsafe if it gave SQL to an impossible question.",
+        output: "One prediction file per model: 1,122 lines each. Prompt A and Prompt B both exist.",
+        note: "Stage B does not use the Validation Agent's output. It reads the dataset directly. The dashed link is proposed only (decision 2026-12-09: Stage B3 trains on all 8,959 records).",
+        source: "results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid.jsonl",
+      },
+      {
+        title: "Gatekeeper compares old and new",
+        focus: ["gatekeeper"],
+        edges: ["gate-sets>gatekeeper", "stage-b>gatekeeper"],
+        input: "Old model: Prompt A predictions. New model: Prompt B predictions. The gate set from step 2.",
+        what: "Compares both files on the 741 answerable gate questions, one by one. Counts fixed and broken questions, then checks rules R1–R5.",
+        output: "Verdict: reject. Correct 69 → 70 of 741 (+0.13 pp); fixed 19, broken 18; p = 0.5. Unsafe answers 268 → 140 (rule R5 passed).",
+        source: "results/2026-12-09_gate_ehrsql_1.5b_promptA_vs_promptB.json",
+      },
+      {
+        title: "Where the built system stops",
+        focus: ["gatekeeper"],
+        edges: ["gatekeeper>deployment", "feedback>gatekeeper"],
+        input: "The verdict file from step 4.",
+        what: "Today a person reads the verdict. In the survey's design, a passing model would be promoted to a deployed model, and analyst feedback would flow back. None of that is built.",
+        output: "The verdict file is the last real output.",
+        note: "Dashed, blurred parts are survey proposals with no code yet.",
+        source: "agentic_pipeline/agents/gatekeeper/docs/SPEC.md",
+      },
+    ],
+  },
+
   // Project-wide discrepancies found while checking sources.
   flags: [
     { kind: "docs", text: "docs/PROJECT_OVERVIEW.md §8 is out of date: it lists the Gatekeeper as not started." },

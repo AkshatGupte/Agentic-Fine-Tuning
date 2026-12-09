@@ -103,6 +103,18 @@ def check(data: dict) -> list[str]:
         problems.append(f"layout: connection {key} has no edge")
     for key in sorted(drawn - wanted):
         problems.append(f"layout: edge {key} is not a connection in features")
+    walk = data.get("walkthrough", {})
+    for k, st in enumerate(walk.get("steps", []), start=1):
+        for fid in st.get("focus", []):
+            if fid not in by_id:
+                problems.append(f"walkthrough step {k}: unknown focus {fid!r}")
+            elif by_id[fid]["layer"] != "built":
+                problems.append(f"walkthrough step {k}: focus {fid!r} is not built")
+        for key in st.get("edges", []):
+            if key not in drawn:
+                problems.append(f"walkthrough step {k}: edge {key} not in layout")
+        if not (ROOT / st.get("source", "")).is_file():
+            problems.append(f"walkthrough step {k}: source not found: {st.get('source')}")
     for h in data.get("history", []):
         for fid in h.get("features", []):
             if fid not in by_id:
@@ -118,7 +130,8 @@ def main() -> int:
     problems = check(data)
     for p in problems:
         print("PROBLEM:", p)
-    print(f"{len(data['features'])} features, {len(data.get('history', []))} history entries, "
+    print(f"{len(data['features'])} features, {len(data.get('walkthrough', {}).get('steps', []))} walk-through steps, "
+          f"{len(data.get('history', []))} history entries, "
           f"{len(problems)} problems")
     return 1 if problems else 0
 

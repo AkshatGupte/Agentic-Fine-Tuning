@@ -83,7 +83,16 @@
       title="Planned — survey proposal, not built. ${esc(f.summary)}"><div class="blur">${head}</div></div>`;
   }
 
-  function renderMap() {
+  function legendHtml() {
+    return `<div class="legend">
+        <span><span class="lg-node built"></span>Built — click to open</span>
+        <span><span class="lg-node planned"></span>Survey proposal, not built</span>
+        <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" class="edge built"/></svg>Built connection</span>
+        <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" class="edge proposed"/></svg>Proposed, not built</span>
+      </div>`;
+  }
+
+  function diagramHtml() {
     const es = edges();
     const path = (pts) => "M" + pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join(" L");
     const svgEdges = es.map((e) => `<path class="edge ${e.built ? "built" : "proposed"}" data-edge="${e.key}"
@@ -92,15 +101,7 @@
         style="left:${e.at[0]}px;top:${e.at[1]}px">${esc(e.label)}</div>`).join("");
     const regions = (L.regions || []).map((r) => `<div class="region" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px">
         <span>${esc(r.label)}</span></div>`).join("");
-    const flags = (DATA.flags || []).map((x) => `<li>${esc(x.text)}</li>`).join("");
-    return `
-      <div class="legend">
-        <span><span class="lg-node built"></span>Built — click to open</span>
-        <span><span class="lg-node planned"></span>Survey proposal, not built</span>
-        <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" class="edge built"/></svg>Built connection</span>
-        <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" class="edge proposed"/></svg>Proposed connection</span>
-      </div>
-      <div class="arch-wrap" id="arch-wrap">
+    return `<div class="arch-wrap" id="arch-wrap">
         <div class="arch" id="arch" style="width:${L.width}px;height:${L.height}px">
           ${regions}
           <svg class="edges" width="${L.width}" height="${L.height}" viewBox="0 0 ${L.width} ${L.height}" aria-hidden="true">
@@ -115,8 +116,75 @@
           ${labels}
           ${DATA.features.map(nodeHtml).join("")}
         </div>
-      </div>
+      </div>`;
+  }
+
+  function renderMap() {
+    const flags = (DATA.flags || []).map((x) => `<li>${esc(x.text)}</li>`).join("");
+    return `${legendHtml()}${diagramHtml()}
       ${flags ? `<div class="notes"><b>⚑ Docs out of date</b><ul>${flags}</ul></div>` : ""}`;
+  }
+
+  // ---------------------------------------------------------- flow tab (guided walk-through)
+  const WALK = DATA.walkthrough;
+  let stepIndex = 0;
+
+  function edgeBuilt(key) {
+    const [a, b] = key.split(">");
+    const c = byId[a].connections.to.find((x) => x.id === b);
+    return Boolean(c && c.built);
+  }
+
+  function stepCard(i) {
+    const st = WALK.steps[i];
+    const n = WALK.steps.length;
+    const conns = st.edges.map((key) => {
+      const [a, b] = key.split(">");
+      const built = edgeBuilt(key);
+      return `<li class="${built ? "built" : "proposed"}">
+        <svg width="28" height="10" aria-hidden="true"><line x1="0" y1="5" x2="28" y2="5" class="edge ${built ? "built" : "proposed"}"/></svg>
+        <span><b>${built ? "Built" : "Not built"}:</b> ${esc(byId[a].name)} → ${esc(byId[b].name)}
+        <span class="muted">· ${esc(L.edges[key].label)}</span></span></li>`;
+    }).join("");
+    const dots = WALK.steps.map((s, k) => `<button class="dot ${k === i ? "on" : ""}" data-step="${k}"
+        aria-label="Step ${k + 1}: ${esc(s.title)}"${k === i ? ' aria-current="step"' : ""}></button>`).join("");
+    return `<section class="step-card" aria-live="polite">
+      <div class="step-top">
+        <span class="step-count">Step ${i + 1} of ${n}</span>
+        <h2>${esc(st.title)}</h2>
+        <div class="dots">${dots}</div>
+      </div>
+      <div class="step-io">
+        <div class="io"><span class="io-label">Input</span><p>${esc(st.input)}</p></div>
+        <div class="io-arrow" aria-hidden="true">➜</div>
+        <div class="io what"><span class="io-label">What happens</span><p>${esc(st.what)}</p></div>
+        <div class="io-arrow" aria-hidden="true">➜</div>
+        <div class="io"><span class="io-label">Output</span><p>${esc(st.output)}</p></div>
+      </div>
+      <ul class="step-conn">${conns}</ul>
+      ${st.note ? `<p class="step-note">⚑ ${esc(st.note)}</p>` : ""}
+      <div class="step-foot">
+        <a class="mono src" href="${fileUrl(st.source)}" target="_blank" rel="noopener">Source: ${esc(st.source)}</a>
+        <div class="step-nav">
+          <button class="navbtn" data-step="${i - 1}" ${i === 0 ? "disabled" : ""}>◀ Previous</button>
+          <button class="navbtn primary" data-step="${i + 1}" ${i === n - 1 ? "disabled" : ""}>Next ▶</button>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function renderFlow() {
+    return `<p class="intro">${esc(WALK.intro)} Use ◀ ▶ or the arrow keys.</p>
+      <div id="step-slot">${stepCard(stepIndex)}</div>
+      ${legendHtml()}${diagramHtml()}`;
+  }
+
+  function showStep(i) {
+    stepIndex = Math.max(0, Math.min(WALK.steps.length - 1, i));
+    const slot = document.getElementById("step-slot");
+    if (slot) slot.innerHTML = stepCard(stepIndex);
+    const st = WALK.steps[stepIndex];
+    highlightSet(st.focus, st.edges);
   }
 
   // Scale the fixed-size diagram to the available width.
@@ -129,19 +197,28 @@
     wrap.style.height = `${L.height * scale}px`;
   }
 
-  // Hovering a built node highlights its connections and fades the rest.
-  function highlight(id) {
+  // Highlight some nodes and edges; fade the rest. `active` nodes get a ring.
+  function highlightSet(active, edgeKeys) {
     const arch = document.getElementById("arch");
     if (!arch) return;
-    arch.classList.toggle("focus", Boolean(id));
-    const related = new Set([id]);
-    arch.querySelectorAll("[data-edge]").forEach((el) => {
-      const [a, b] = el.dataset.edge.split(">");
-      const on = Boolean(id) && (a === id || b === id);
-      el.classList.toggle("hl", on);
-      if (on) { related.add(a); related.add(b); }
+    const on = Boolean(active && active.length);
+    arch.classList.toggle("focus", on);
+    const keys = new Set(edgeKeys || []);
+    const related = new Set(active || []);
+    // only BUILT links light up the part at their other end
+    keys.forEach((k) => { if (edgeBuilt(k)) k.split(">").forEach((id) => related.add(id)); });
+    arch.querySelectorAll("[data-edge]").forEach((el) => el.classList.toggle("hl", keys.has(el.dataset.edge)));
+    arch.querySelectorAll("[data-node]").forEach((el) => {
+      el.classList.toggle("hl", related.has(el.dataset.node));
+      el.classList.toggle("active", on && active.includes(el.dataset.node));
     });
-    arch.querySelectorAll("[data-node]").forEach((el) => el.classList.toggle("hl", related.has(el.dataset.node)));
+  }
+
+  // Map tab: hovering a built node highlights all its connections.
+  function highlight(id) {
+    if (!id) return highlightSet([], []);
+    const keys = Object.keys(L.edges).filter((k) => k.split(">").includes(id));
+    highlightSet([id], keys);
   }
 
   // ---------------------------------------------------------- detail panel
@@ -249,7 +326,8 @@
       b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
     const view = document.getElementById("view");
     if (tab === "map") { view.innerHTML = renderMap(); fitMap(); }
-    else view.innerHTML = `<p class="placeholder">The ${tab === "flow" ? "Flow" : "History"} view comes in a later step.</p>`;
+    else if (tab === "flow") { view.innerHTML = renderFlow(); fitMap(); showStep(stepIndex); }
+    else view.innerHTML = `<p class="placeholder">The History view comes in a later step.</p>`;
   }
 
   function route() {
@@ -261,6 +339,8 @@
   document.addEventListener("click", (e) => {
     const open = e.target.closest("[data-open]");
     if (open) { location.hash = `${currentTab()}/${open.dataset.open}`; return; }
+    const step = e.target.closest("[data-step]");
+    if (step && !step.disabled) { showStep(Number(step.dataset.step)); return; }
     const tab = e.target.closest("[data-tab]");
     if (tab) location.hash = tab.dataset.tab;
   });
@@ -268,14 +348,22 @@
   const dismiss = () => { location.hash = currentTab(); };
   document.getElementById("panel-close").addEventListener("click", dismiss);
   scrim.addEventListener("click", dismiss);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panel.classList.contains("open")) dismiss(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && panel.classList.contains("open")) { dismiss(); return; }
+    if (currentTab() === "flow" && !panel.classList.contains("open")) {
+      if (e.key === "ArrowRight") showStep(stepIndex + 1);
+      if (e.key === "ArrowLeft") showStep(stepIndex - 1);
+    }
+  });
   window.addEventListener("hashchange", route);
   window.addEventListener("resize", fitMap);
   document.addEventListener("mouseover", (e) => {
+    if (currentTab() !== "map") return;
     const n = e.target.closest("button.node[data-node]");
     highlight(n ? n.dataset.node : null);
   });
   document.addEventListener("focusin", (e) => {
+    if (currentTab() !== "map") return;
     const n = e.target.closest("button.node[data-node]");
     highlight(n ? n.dataset.node : null);
   });
