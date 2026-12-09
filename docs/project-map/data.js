@@ -556,5 +556,71 @@ window.PROJECT_MAP = {
     { kind: "docs", text: "CLAUDE.md still names the deleted branch feature/validation-agent." },
   ],
 
-  history: [], // filled in step 3
+  // History tab. Entries are GENERATED from docs/LOG.md into history.js
+  // (run build_history.py). Here: only the grouping into milestones and a
+  // short project-map note per entry, keyed by the exact LOG heading.
+  // `arch` = one-line architecture impact (a summary, labelled as such).
+  // Milestone `status`: completed only when everything in it is done.
+  milestones: [
+    { id: "stage-a", title: "Stage A: Spider pipeline proven", status: "completed" },
+    { id: "stage-b01", title: "Stage B0–B1: EHRSQL chosen; loader and abstention scorer", status: "completed" },
+    { id: "stage-b2", title: "Stage B2: baselines; Prompt B frozen", status: "completed" },
+    { id: "stage-b3", title: "Stage B3: training data and trainer ready (training not run)", status: "in_progress" },
+    { id: "validation-start", title: "Validation Agent (E2): approach chosen", status: "completed" },
+    { id: "docs", title: "Project docs reorganised", status: "completed" },
+    { id: "validation-m1", title: "Validation Agent M1: real-data runs and rule decisions", status: "completed" },
+    { id: "layout", title: "Repository layout split", status: "completed" },
+    { id: "phase1", title: "Phase 1: EHRSQL validated; gate set frozen", status: "completed" },
+    { id: "phase2", title: "Phase 2: Gatekeeper (E3) built", status: "completed" },
+  ],
+  historyNotes: {
+    "2026-10-22 | Step 1 | Project setup and local Spider smoke test":
+      { milestone: "stage-a", features: ["stage-a", "common"], arch: "Created the fixed Spider samples and the schema reader that later stages reuse." },
+    "2026-10-22 | Step 1 | Dev model and Spider license confirmed":
+      { milestone: "stage-a", features: ["stage-a"], arch: "No code change. Fixed the development model (Qwen2.5-Coder-1.5B-Instruct)." },
+    "2026-10-22 | Step 1 | Kaggle setup check passed":
+      { milestone: "stage-a", features: ["stage-a"], arch: "No code change. Confirmed Kaggle as the place where real runs happen." },
+    "2026-10-22 | Step 2 | Local gold-query validation passed":
+      { milestone: "stage-a", features: ["stage-a", "common"], arch: "SQL runner and EX scorer verified (300/300) before any model run." },
+    "2026-10-22 | Step 3 | Prompt B frozen after Kaggle baseline comparison":
+      { milestone: "stage-a", features: ["stage-a"], arch: "Fixed the Spider prompt used by all later training and evaluation." },
+    "2026-10-23 | Step 4 | First Prompt-B QLoRA adapter run":
+      { milestone: "stage-a", features: ["stage-a"], arch: "First full training loop: training data → QLoRA on Kaggle → same scorer. These predictions later fed the Gatekeeper." },
+    "2026-10-24 | Step 5 | 7B Prompt-B QLoRA run completed":
+      { milestone: "stage-a", features: ["stage-a"], arch: "Showed the 7B model fits on a Kaggle GPU with memory-saving settings." },
+    "2026-10-28 | Stage B | EHRSQL MIMIC-III selected and verified":
+      { milestone: "stage-b01", features: ["stage-b"], arch: "Added a second, realistic domain and the ABSTAIN rule for impossible questions." },
+    "2026-10-28 | Stage B1 | EHRSQL loader, abstention scorer, and smoke test":
+      { milestone: "stage-b01", features: ["stage-b", "common"], arch: "EHRSQL loader and a separate abstention scorer added beside Stage A code; Stage A unchanged." },
+    "2026-10-28 | Stage B2 | Two unfrozen EHRSQL baseline prompts prepared":
+      { milestone: "stage-b2", features: ["stage-b"], arch: "Two EHRSQL prompt candidates and a baseline runner added." },
+    "2026-10-28 | Stage B1 | Support flat Kaggle EHRSQL upload layout":
+      { milestone: "stage-b01", features: ["stage-b", "common"], arch: "Loader accepts both the nested and the flat (Kaggle) dataset layout." },
+    "2026-10-31 | Stage B2 | Fixed EHRSQL gold-query accounting":
+      { milestone: "stage-b2", features: ["stage-b"], arch: "Gold SQL now runs first; the 4 broken gold queries per split are excluded the same way in every run." },
+    "2026-11-05 | Stage B2 | Prompt B frozen after corrected EHRSQL validation comparison":
+      { milestone: "stage-b2", features: ["stage-b"], arch: "Fixed the EHRSQL prompt for the test baseline, training data and adapters." },
+    "2026-11-09 | Stage B2 | Frozen Prompt-B test baseline completed":
+      { milestone: "stage-b2", features: ["stage-b"], arch: "Reference test score that a future EHRSQL adapter will be compared with." },
+    "2026-11-09 | Stage B3 | EHRSQL SFT preparation utility added":
+      { milestone: "stage-b3", features: ["stage-b"], arch: "Training-data builder for EHRSQL added (code only)." },
+    "2026-11-10 | Stage B3 | EHRSQL Prompt-B SFT data prepared":
+      { milestone: "stage-b3", features: ["stage-b"], arch: "8,959 training records prepared on Kaggle." },
+    "2026-11-10 | Stage B3 | EHRSQL QLoRA training runner added":
+      { milestone: "stage-b3", features: ["stage-b"], arch: "EHRSQL QLoRA trainer written and unit-tested; it has not been run." },
+    "2026-12-06 | Validation Agent | Approach selected for the survey's Validation component (E2)":
+      { milestone: "validation-start", features: ["validation"], arch: "First survey agent started: analyzer library + thin project layer, in its own folder and Python environment." },
+    "2026-12-07 | Project docs | Overview and task list added; redundant files removed":
+      { milestone: "docs", features: [], arch: "Docs only; no architecture change." },
+    "2026-12-08 | Validation Agent | M1 step 4 smoke runs":
+      { milestone: "validation-m1", features: ["validation"], arch: "Validation Agent ran end to end on real Spider and EHRSQL data; its rejections matched Stage B's known gold failures." },
+    "2026-12-08 | Validation Agent | Rule decisions: CONSISTENCY_UNRESOLVED and scalar_subquery_cardinality":
+      { milestone: "validation-m1", features: ["validation"], arch: "Two noisy checks became warnings (set in validation.yaml); EHRSQL valid moved to 1,103 accepted." },
+    "2026-12-08 | Repository layout | Fine-tuning code and shared code separated":
+      { milestone: "layout", features: ["common", "stage-a", "stage-b"], arch: "Code split into common/, finetuning/ and agentic_pipeline/; shared SQL and dataset code moved to common/." },
+    "2026-12-08 | Validation Agent | Phase 1: EHRSQL train and test validated; gate set frozen":
+      { milestone: "phase1", features: ["validation", "gate-sets"], arch: "First link between parts: Validation output became the frozen EHRSQL gate set." },
+    "2026-12-09 | Gatekeeper | E3 built (spec, gate.py, run_gate.py) and run on existing predictions":
+      { milestone: "phase2", features: ["gatekeeper", "gate-sets"], arch: "Second survey agent built: it reads Stage A/B predictions and the gate sets and gives the first real verdicts." },
+  },
 };

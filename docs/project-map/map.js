@@ -221,6 +221,75 @@
     highlightSet([id], keys);
   }
 
+  // ---------------------------------------------------------- history tab
+  const HIST = window.PROJECT_HISTORY || [];
+  const NOTES = DATA.historyNotes || {};
+  const fmtDate = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  // inline `code` from the LOG text, after escaping
+  const rich = (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>");
+
+  function renderHistory() {
+    const groups = [];
+    HIST.forEach((e, i) => {
+      const ms = (NOTES[e.heading] || {}).milestone;
+      let g = groups.find((x) => x.id === ms);
+      if (!g) { g = { id: ms, items: [] }; groups.push(g); }
+      g.items.push(i);
+    });
+    const titles = Object.fromEntries((DATA.milestones || []).map((m) => [m.id, m.title]));
+    const body = groups.map((g) => {
+      const first = HIST[g.items[0]].date, last = HIST[g.items[g.items.length - 1]].date;
+      const span = first === last ? fmtDate(first) : `${fmtDate(first)} – ${fmtDate(last)}`;
+      const rows = g.items.map((i) => {
+        const e = HIST[i];
+        const feats = ((NOTES[e.heading] || {}).features || []).map((id) =>
+          `<span class="h-feat">${mark(byId[id].status)}${esc(byId[id].name.split(" — ")[0])}</span>`).join("");
+        return `<li><button class="hentry" data-open="h:${i}">
+            <span class="h-date">${fmtDate(e.date)}</span>
+            <span class="h-main"><span class="h-title">${rich(e.title)}</span>
+              <span class="h-arch">${esc((NOTES[e.heading] || {}).arch || "")}</span></span>
+            <span class="h-feats">${feats}</span></button></li>`;
+      }).join("");
+      const msStatus = ((DATA.milestones || []).find((m) => m.id === g.id) || {}).status || "completed";
+      return `<section class="ms"><div class="ms-head"><span class="ms-dot ${msStatus}" title="${STATUS[msStatus]}"></span>
+          <h3>${esc(titles[g.id] || g.id)}</h3><span class="ms-span">${STATUS[msStatus]} · ${span} · ${g.items.length} entr${g.items.length > 1 ? "ies" : "y"}</span></div>
+          <ol class="ms-entries">${rows}</ol></section>`;
+    }).join("");
+    return `<p class="intro">Chronological, built from the ${HIST.length} entries in docs/LOG.md. Click an entry for details.</p>
+      <div class="timeline">${body}</div>`;
+  }
+
+  function renderHistoryPanel(i) {
+    const e = HIST[i];
+    const note = NOTES[e.heading] || {};
+    const sec = (title, text) => text ? `<div class="sec"><h3>${title}</h3><p>${rich(text)}</p></div>` : "";
+    const chipsHtml = (note.features || []).map((id) => {
+      const f = byId[id];
+      return `<button class="chip" data-open="${id}">${mark(f.status)} ${esc(f.name)}</button>`;
+    }).join("");
+    const extra = (e.extra || []).map((x) => `<li>${x.label ? `<b>${rich(x.label)}:</b> ` : ""}${rich(x.text)}
+        ${x.sub.length ? `<ul>${x.sub.map((t) => `<li>${rich(t)}</li>`).join("")}</ul>` : ""}</li>`).join("");
+    const files = (e.files || []).map((f) => f.exists
+      ? `<li><a class="mono" href="${fileUrl(f.path)}" target="_blank" rel="noopener">${esc(f.path)}</a></li>`
+      : `<li><span class="mono">${esc(f.path)}</span> <span class="role">path at the time; since moved, removed or not in Git</span></li>`).join("");
+    return `
+      <h2 id="panel-title">${rich(e.title)}</h2>
+      <div class="badges"><span class="pill">${fmtDate(e.date)} ${e.date.slice(0, 4)}</span><span class="pill">${esc(e.area)}</span></div>
+      <div class="sec"><h3>Architecture impact <span class="sum-tag">project-map summary</span></h3>
+        <p>${esc(note.arch || "")}</p>
+        ${chipsHtml ? `<div class="h-chips">${chipsHtml}</div>` : ""}</div>
+      <p class="from-log">Below: copied from the LOG entry, word for word.</p>
+      ${sec("What was done", e.what)}
+      ${sec(esc(e.decision_label || "Decision / change"), e.decision)}
+      ${e.why ? sec("Why it was needed", e.why) : '<div class="sec"><h3>Why it was needed</h3><p class="empty">Not recorded as a separate field in this LOG entry.</p></div>'}
+      ${sec("Effect on results", e.effect)}
+      ${extra ? `<div class="sec"><h3>Details</h3><ul class="h-extra">${extra}</ul></div>` : ""}
+      <div class="sec"><h3>Files changed</h3>
+        ${files ? `<ul class="files">${files}</ul>` : '<p class="empty">No files listed.</p>'}
+        ${e.files_text ? `<details><summary>Full LOG text</summary><p class="h-full">${rich(e.files_text)}</p></details>` : ""}</div>
+      <div class="sec"><a class="mono src" href="${fileUrl("docs/LOG.md")}" target="_blank" rel="noopener">Source: docs/LOG.md — ${esc(e.heading)}</a></div>`;
+  }
+
   // ---------------------------------------------------------- detail panel
   function list(items) {
     return `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -301,10 +370,18 @@
   let lastFocus = null;
 
   function openPanel(id) {
-    const f = byId[id];
-    if (!f || !isOpenable(f)) return;
+    let html;
+    if (id.startsWith("h:")) {
+      const i = Number(id.slice(2));
+      if (!HIST[i]) return;
+      html = renderHistoryPanel(i);
+    } else {
+      const f = byId[id];
+      if (!f || !isOpenable(f)) return;
+      html = renderPanel(f);
+    }
     if (!panel.classList.contains("open")) lastFocus = document.activeElement;
-    document.getElementById("panel-body").innerHTML = renderPanel(f);
+    document.getElementById("panel-body").innerHTML = html;
     panel.scrollTop = 0;
     panel.classList.add("open");
     panel.setAttribute("aria-hidden", "false");
@@ -327,7 +404,7 @@
     const view = document.getElementById("view");
     if (tab === "map") { view.innerHTML = renderMap(); fitMap(); }
     else if (tab === "flow") { view.innerHTML = renderFlow(); fitMap(); showStep(stepIndex); }
-    else view.innerHTML = `<p class="placeholder">The History view comes in a later step.</p>`;
+    else view.innerHTML = renderHistory();
   }
 
   function route() {

@@ -9,6 +9,8 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).with_name("data.js")
 STATUSES = {"completed", "in_progress", "planned", "blocked"}
@@ -115,13 +117,28 @@ def check(data: dict) -> list[str]:
                 problems.append(f"walkthrough step {k}: edge {key} not in layout")
         if not (ROOT / st.get("source", "")).is_file():
             problems.append(f"walkthrough step {k}: source not found: {st.get('source')}")
-    for h in data.get("history", []):
-        for fid in h.get("features", []):
+    # History: history.js must equal a fresh build from docs/LOG.md; every entry needs a note.
+    import build_history
+    entries = build_history.parse(build_history.LOG.read_text(encoding="utf-8"))
+    hist_file = Path(__file__).with_name("history.js")
+    if not hist_file.exists() or hist_file.read_text(encoding="utf-8") != build_history.render(entries):
+        problems.append("history.js is out of date: run python3 docs/project-map/build_history.py")
+    for m in data.get("milestones", []):
+        if m.get("status") not in STATUSES:
+            problems.append(f"milestone {m.get('id')!r}: bad status {m.get('status')!r}")
+    notes = data.get("historyNotes", {})
+    milestones = {m["id"] for m in data.get("milestones", [])}
+    headings = {e["heading"] for e in entries}
+    for h in sorted(headings - set(notes)):
+        problems.append(f"historyNotes: no note for LOG entry {h!r}")
+    for h, note in notes.items():
+        if h not in headings:
+            problems.append(f"historyNotes: no LOG entry for {h!r}")
+        if note.get("milestone") not in milestones:
+            problems.append(f"historyNotes {h!r}: unknown milestone {note.get('milestone')!r}")
+        for fid in note.get("features", []):
             if fid not in by_id:
-                problems.append(f"history {h.get('date')}: unknown feature {fid!r}")
-        for path in h.get("files", []):
-            if not (ROOT / path).exists() and not h.get("files_may_be_gone"):
-                problems.append(f"history {h.get('date')}: file not found: {path}")
+                problems.append(f"historyNotes {h!r}: unknown feature {fid!r}")
     return problems
 
 
@@ -131,7 +148,7 @@ def main() -> int:
     for p in problems:
         print("PROBLEM:", p)
     print(f"{len(data['features'])} features, {len(data.get('walkthrough', {}).get('steps', []))} walk-through steps, "
-          f"{len(data.get('history', []))} history entries, "
+          f"{len(data.get('historyNotes', {}))} history notes, "
           f"{len(problems)} problems")
     return 1 if problems else 0
 
