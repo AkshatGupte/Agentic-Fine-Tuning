@@ -15,7 +15,14 @@ import math
 from pathlib import Path
 import random
 import subprocess
+import sys
 from typing import Any, Protocol
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from finetuning.harness import measurement
 
 
 LOGGER = logging.getLogger(__name__)
@@ -110,6 +117,18 @@ def git_commit() -> str | None:
         return None
 
 
+def training_measurement(metrics: dict[str, Any], resumed_from: str | None) -> dict[str, Any]:
+    """Cost record for adapter_info.json: hardware, versions, run time, peak GPU memory."""
+    return {
+        "gpu": measurement.gpu_info(),
+        "versions": measurement.library_versions(),
+        "train_runtime_s": metrics.get("train_runtime"),
+        "peak_gpu_memory_mb": measurement.peak_gpu_memory_mb(),
+        "resumed_from": resumed_from,
+        "note": "train_runtime_s covers this session only; after a resume, sum the sessions in docs/LOG.md.",
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the Stage B EHRSQL QLoRA command-line parser."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -185,6 +204,7 @@ def main() -> None:
                 ),
             }
         )
+    measurement.reset_peak_gpu_memory()
     model = AutoModelForCausalLM.from_pretrained(config["model_name"], **model_kwargs)
     if config.get("gradient_checkpointing", False):
         model.config.use_cache = False
@@ -244,7 +264,7 @@ def main() -> None:
     if args.resume == "latest":
         checkpoints = sorted(output_dir.glob("checkpoint-*"), key=lambda path: int(path.name.split("-")[-1]))
         resume = str(checkpoints[-1]) if checkpoints else None
-    trainer.train(resume_from_checkpoint=resume)
+    train_output = trainer.train(resume_from_checkpoint=resume)
     trainer.save_model(str(output_dir))
     tokenizer.save_pretrained(str(output_dir))
 
@@ -259,6 +279,7 @@ def main() -> None:
         "settings": config,
         "seed": config["seed"],
         "git_commit": git_commit(),
+        "measurement": training_measurement(train_output.metrics, resume),
     }
     (output_dir / "adapter_info.json").write_text(
         json.dumps(adapter_info, indent=2) + "\n", encoding="utf-8"

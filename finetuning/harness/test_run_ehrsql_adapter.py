@@ -104,7 +104,11 @@ def _fake_data_root(root: Path) -> Path:
 def _run_main(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, extra: list[str]) -> tuple[dict, list[dict], list]:
     attached: list[Path] = []
     monkeypatch.setattr(runner, "load_model_and_tokenizer", lambda name, four_bit: ("model", "tokenizer"))
-    monkeypatch.setattr(runner, "generate_sql", lambda prompts, model, tokenizer, **kw: ["SELECT id FROM records", "ABSTAIN"])
+    monkeypatch.setattr(
+        runner,
+        "generate_sql",
+        lambda prompts, model, tokenizer, **kw: ["SELECT id FROM records" if "List ids" in p else "ABSTAIN" for p in prompts],
+    )
     monkeypatch.setattr(runner, "attach_adapter", lambda model, path: attached.append(path) or "adapted")
     results = tmp_path / "results"
     argv = ["run", "--config", str(CONFIG), "--prompt", "B", "--split", "valid",
@@ -124,6 +128,12 @@ def test_main_without_adapter_writes_stage_b2_result(monkeypatch: pytest.MonkeyP
     assert result["step"] == "B2" and result["adapter"] is None
     assert result["n_correct"] == 1 and result["n_correct_abstentions"] == 1
     assert [line["id"] for line in lines] == ["q1", "q2"]
+    assert all(isinstance(line["latency_ms"], float) for line in lines)
+    cost = result["measurement"]
+    assert cost["latency_ms"] == {"n": 0, "warmup_excluded": 2, "median": None, "p95": None}
+    assert cost["versions"]["python"] and cost["wall_time_s"] >= 0
+    if cost["gpu"] is None:
+        assert cost["peak_gpu_memory_mb"] is None
 
 
 def test_main_with_adapter_attaches_it_and_records_it(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

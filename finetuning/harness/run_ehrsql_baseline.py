@@ -20,6 +20,7 @@ from pathlib import Path
 import random
 import subprocess
 import sys
+import time
 from typing import Any, Callable
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +31,7 @@ from common.datasets.ehrsql import database_path, load_ehrsql_split
 from finetuning.harness.ehrsql_output import clean_ehrsql_output
 from finetuning.harness.ehrsql_prompts import build_ehrsql_prompt_a, build_ehrsql_prompt_b
 from finetuning.harness.ehrsql_scorer import score_ehrsql_dataset
+from finetuning.harness import measurement
 from finetuning.harness.generate import generate_sql, load_model_and_tokenizer
 from common.sql.schema import get_schema
 
@@ -167,6 +169,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Generate, score, and save one EHRSQL baseline run."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    run_started = time.perf_counter()
     args = build_parser().parse_args()
     config = load_config(args.config)
     model_name = args.model or config["model_name"]
@@ -194,16 +197,22 @@ def main() -> None:
     }
     schema = get_schema(database_path(data_root))
     prompts = [prompt_builders[args.prompt](schema, example["question"]) for example in examples]
+    measurement.reset_peak_gpu_memory()
     model, tokenizer = load_model_and_tokenizer(model_name, args.load_in_4bit)
     if args.adapter:
         model = attach_adapter(model, args.adapter)
-    raw_predictions = generate_sql(
+    raw_predictions, latencies_ms = measurement.timed_batches(
         prompts,
-        model,
-        tokenizer,
-        batch_size=args.batch_size,
-        max_new_tokens=int(generation["max_new_tokens"]),
+        args.batch_size,
+        lambda batch: generate_sql(
+            batch,
+            model,
+            tokenizer,
+            batch_size=args.batch_size,
+            max_new_tokens=int(generation["max_new_tokens"]),
+        ),
     )
+    peak_memory = measurement.peak_gpu_memory_mb()
     predictions = [clean_ehrsql_output(text) for text in raw_predictions]
     summary = score_ehrsql_dataset(
         examples,
@@ -238,6 +247,14 @@ def main() -> None:
             "timeout_s": timeout_s,
             "fixed_gold_failure_count": len(gold_failure_ids),
         },
+        "measurement": {
+            "gpu": measurement.gpu_info(),
+            "versions": measurement.library_versions(),
+            "latency_ms": measurement.latency_stats(latencies_ms),
+            "latency_scope": "tokenize + generate + decode per query; SQL execution excluded",
+            "peak_gpu_memory_mb": peak_memory,
+            "wall_time_s": round(time.perf_counter() - run_started, 1),
+        },
         "git_commit": git_commit(),
         "notes": (
             "Smoke run; fixed gold failures excluded."
@@ -254,7 +271,9 @@ def main() -> None:
     predictions_path = results_dir / "predictions" / f"{run_name}.jsonl"
     predictions_path.parent.mkdir(parents=True, exist_ok=True)
     with predictions_path.open("w", encoding="utf-8") as file:
-        for example, prediction, outcome in zip(examples, predictions, summary["outcomes"], strict=True):
+        for example, prediction, outcome, latency in zip(
+            examples, predictions, summary["outcomes"], latencies_ms, strict=True
+        ):
             file.write(
                 json.dumps(
                     {
@@ -269,6 +288,7 @@ def main() -> None:
                         "gold_failed": outcome["gold_failed"],
                         "unsafe_answer": outcome["unsafe_answer"],
                         "unnecessary_abstention": outcome["unnecessary_abstention"],
+                        "latency_ms": round(latency, 1),
                     },
                     ensure_ascii=False,
                 )
