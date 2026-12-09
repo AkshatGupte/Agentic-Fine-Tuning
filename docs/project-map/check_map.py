@@ -1,0 +1,127 @@
+"""Check docs/project-map/data.js against the repository (standard library only).
+
+Run from the repository root:  python3 docs/project-map/check_map.py
+Exit code 0 = no problems; 1 = problems listed.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = Path(__file__).with_name("data.js")
+STATUSES = {"completed", "in_progress", "planned", "blocked"}
+PART_STATUSES = STATUSES | {"dropped"}
+
+
+def js_to_json(text: str) -> str:
+    """Turn the object literal in data.js into JSON: drop comments, quote keys, drop trailing commas."""
+    body = text[text.index("{"): text.rindex("}") + 1]
+    out, i, n = [], 0, len(body)
+    while i < n:
+        c = body[i]
+        if c == '"':                                   # copy a string unchanged
+            j = i + 1
+            while body[j] != '"':
+                j += 2 if body[j] == "\\" else 1
+            out.append(body[i:j + 1]); i = j + 1
+        elif body.startswith("//", i):
+            i = body.index("\n", i)
+        elif body.startswith("/*", i):
+            i = body.index("*/", i) + 2
+        elif c == ",":
+            j = i + 1
+            while j < n and (body[j].isspace() or body.startswith("//", j)):
+                j = body.index("\n", j) if body.startswith("//", j) else j + 1
+            if body[j] not in "}]":
+                out.append(c)
+            i += 1
+        else:
+            m = re.match(r"([A-Za-z_]\w*)(\s*):", body[i:])
+            if m and (not out or not re.match(r"\w", out[-1][-1:])):
+                out.append(f'"{m.group(1)}"{m.group(2)}:'); i += m.end()
+            else:
+                out.append(c); i += 1
+    return "".join(out)
+
+
+def check(data: dict) -> list[str]:
+    problems = []
+    features = data["features"]
+    ids = [f["id"] for f in features]
+    by_id = {f["id"]: f for f in features}
+    if len(set(ids)) != len(ids):
+        problems.append("duplicate feature ids")
+    for f in features:
+        fid = f["id"]
+        if f["status"] not in STATUSES:
+            problems.append(f"{fid}: unknown status {f['status']!r}")
+        if f["layer"] not in ("built", "proposed"):
+            problems.append(f"{fid}: unknown layer {f['layer']!r}")
+        if f["layer"] == "proposed":
+            if f["status"] != "planned":
+                problems.append(f"{fid}: proposed (not built) but status is {f['status']}")
+            if f.get("files"):
+                problems.append(f"{fid}: proposed but lists source files")
+        for p in f.get("parts", []):
+            if p["status"] not in PART_STATUSES:
+                problems.append(f"{fid}: part {p['name']!r} has unknown status")
+        for path, _role in f.get("files", []):
+            if not (ROOT / path).exists():
+                problems.append(f"{fid}: file not found: {path}")
+        ex = f.get("example")
+        if ex:
+            src = re.split(r"[ ,]", ex["source"])[0]
+            if not (ROOT / src).exists():
+                problems.append(f"{fid}: example source not found: {src}")
+        elif not f.get("exampleNote"):
+            problems.append(f"{fid}: no example and no exampleNote")
+        for side, other_side in (("from", "to"), ("to", "from")):
+            for c in f["connections"][side]:
+                target = by_id.get(c["id"])
+                if target is None:
+                    problems.append(f"{fid}: connection to unknown id {c['id']!r}")
+                    continue
+                back = [x for x in target["connections"][other_side] if x["id"] == fid]
+                if not back:
+                    problems.append(f"{fid} -> {c['id']}: missing on the other side ({c['id']}.{other_side})")
+                elif back[0]["built"] != c["built"]:
+                    problems.append(f"{fid} <-> {c['id']}: built flag differs between the two sides")
+                if c["built"] and "proposed" in (f["layer"], target["layer"]):
+                    problems.append(f"{fid} <-> {c['id']}: marked built but one side is not built")
+    layout = data.get("layout", {})
+    for fid in ids:
+        if fid not in layout.get("nodes", {}):
+            problems.append(f"layout: no position for {fid}")
+    for fid in layout.get("nodes", {}):
+        if fid not in by_id:
+            problems.append(f"layout: position for unknown id {fid!r}")
+    wanted = {f"{f['id']}>{c['id']}" for f in features for c in f["connections"]["to"]}
+    drawn = set(layout.get("edges", {}))
+    for key in sorted(wanted - drawn):
+        problems.append(f"layout: connection {key} has no edge")
+    for key in sorted(drawn - wanted):
+        problems.append(f"layout: edge {key} is not a connection in features")
+    for h in data.get("history", []):
+        for fid in h.get("features", []):
+            if fid not in by_id:
+                problems.append(f"history {h.get('date')}: unknown feature {fid!r}")
+        for path in h.get("files", []):
+            if not (ROOT / path).exists() and not h.get("files_may_be_gone"):
+                problems.append(f"history {h.get('date')}: file not found: {path}")
+    return problems
+
+
+def main() -> int:
+    data = json.loads(js_to_json(DATA.read_text(encoding="utf-8")))
+    problems = check(data)
+    for p in problems:
+        print("PROBLEM:", p)
+    print(f"{len(data['features'])} features, {len(data.get('history', []))} history entries, "
+          f"{len(problems)} problems")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

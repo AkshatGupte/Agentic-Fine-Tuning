@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agentic Fine-Tuning — Project Map</title>
+  <link rel="stylesheet" href="map.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <h1 id="title">Project Map</h1>
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button role="tab" data-tab="map" aria-selected="true">Map</button>
+        <button role="tab" data-tab="flow" aria-selected="false">Flow</button>
+        <button role="tab" data-tab="history" aria-selected="false">History</button>
+      </nav>
+    </div>
+    <div class="top-row sub">
+      <ul class="counts" id="counts" aria-label="Status counts"></ul>
+      <p class="checked" id="checked"></p>
+    </div>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="panel" id="panel" aria-hidden="true" aria-labelledby="panel-title" role="dialog">
+    <button class="close" id="panel-close" aria-label="Close details">✕</button>
+    <div id="panel-body"></div>
+  </aside>
+
+  <script src="data.js"></script>
+  <script src="map.js"></script>
+</body>
+</html>
