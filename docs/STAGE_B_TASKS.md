@@ -67,6 +67,11 @@ it fairly with the frozen-prompt baseline.
 
 - [x] Build SFT data from answerable training examples using the frozen prompt.
 - [x] Report token lengths and dropped examples before training.
+> **Update 2026-12-09 (see `docs/LOG.md`):** training uses 8,459 records (a
+> 500-record held-out slice is removed); the adapter is evaluated and gated on
+> `valid` only. The test evaluation and comparison below are on hold until
+> Phase 7, when all configs answer `test` once together.
+
 - [ ] Run one QLoRA training job with configured, recorded settings.
 - [ ] Save the adapter and `adapter_info.json` privately on Kaggle.
 - [ ] Evaluate the adapter once on the untouched test split.
