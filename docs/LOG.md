@@ -231,6 +231,16 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none yet. No code, config, split or result changed. The SFT file must be rebuilt (or filtered) to 8,459 records; how is part of the step-2 spec.
 - Files changed / result files: `docs/LOG.md`, `handoff/HANDOFF.md`, `docs/STAGE_B_TASKS.md`; no result file.
 
+### 2026-12-09 | Stage B3 | Adapter evaluation, measurement and held-out slice built (step 3)
+- What happened: built the approved spec `docs/STAGE_B3_SPEC.md` on `stage-b/b3-adapter` in four pieces, each with tests: (1) `finetuning/train/make_ehrsql_train_slice.py` picks the held-out slice; (2) `finetuning/train/filter_ehrsql_sft_data.py` removes it from the SFT file; (3) `--adapter` for `finetuning/harness/run_ehrsql_baseline.py` (refuses a missing `adapter_info.json` or a model/prompt mismatch before loading the model); (4) `finetuning/harness/measurement.py` (GPU, library versions, per-query latency median and p95, peak GPU memory), used by the runner and the trainer (`adapter_info.json` gets Trainer runtime, peak memory, resume point). Commits `0f8805d`, `b8a7918`, `fa140d0`, `87d0ec0`.
+- Slice (real local run): 8,959 SFT records; 9,090 `accepted` in `train`; pool 8,731; slice 500 (seed 42); 8,459 left for training. A second run gave identical IDs. File `results/2026-12-09_stageb3_ehrsql_train_slice.json`; its `git_commit` reads `e9a7ae7` because the script was committed afterwards (`0f8805d`).
+- Filter (smoke run): a fake file with the real 8,959 IDs gave 8,459. The real filtered file and its checksums come from the Kaggle run (step 4).
+- Unchanged behaviour: without `--adapter`, the runner's prediction lines and result fields match the pre-Phase-3 runner (`cd13fdd`) on fake data, apart from the new `latency_ms` field and `measurement` block. Generation now runs one batch per call in the same slices (batch size 1), so answers are the same.
+- Decisions (user, 2026-12-09): (a) the adapter is evaluated with the same 4-bit loader as Prompt B (library default, FP4; training uses NF4); known limitation: the adapter may score slightly lower than with NF4. 5 warm-up queries are left out of latency statistics. `latency_ms` is stored per prediction line. The local CPU smoke run of runner and trainer is replaced by a `--smoke` cell on Kaggle (no local torch); slice and filter were smoke-run locally.
+- Tests: 177 (Stage A/B + validation, was 146) and 55 (Gatekeeper, was 54), all passing.
+- Effect on results: none yet; no model was run.
+- Files changed / result files: the four scripts and their tests, `finetuning/harness/run_ehrsql_baseline.py`, `finetuning/train/train_ehrsql_qlora.py`, `agentic_pipeline/agents/gatekeeper/tests/test_gate.py`, `docs/STAGE_B3_SPEC.md`; `results/2026-12-09_stageb3_ehrsql_train_slice.json`.
+
 ---
 
 ## Open questions
