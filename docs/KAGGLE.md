@@ -163,7 +163,24 @@ Never print the token or paste it into a cell, a file, or a chat message.
 | `nvidia-smi` fails | The GPU is off. Expected for Steps 1 and 2. Turn it on in Settings for Step 3 onward. |
 | `git pull` says local changes would be overwritten | You edited files on Kaggle. Re-clone into a fresh folder, or run `git checkout .` first. |
 
-## 10. Workflow loop (summary)
+## 10. Stage B3 notebooks (Phase 3, EHRSQL adapter)
+
+Two notebooks, both cloning branch `stage-b/b3-adapter`, GPU on, Internet on
+(the model downloads from Hugging Face), secret `GITHUB_TOKEN` attached. Both
+use one GPU (`CUDA_VISIBLE_DEVICES=0`), so the effective batch stays 1 × 16.
+Run each with **Save Version → Save & Run All** so it keeps running in the
+background and its outputs are kept.
+
+| Notebook | Input datasets | What it does | Output |
+|---|---|---|---|
+| `stageb3-train` | `ehrsql-mimic-iii-stage-b` (database + splits), `dataset-json` (8,959-record SFT file) | removes the 500-record slice (`results/2026-12-09_stageb3_ehrsql_train_slice.json`) → 8,459 records; `--smoke` exam on 6 questions; QLoRA training; copies the adapter files into a clean folder | `adapter_release/` (adapter + `adapter_info.json` with run time and memory) → saved as private dataset `stage-b3-ehrsql-adapter` |
+| `stageb3-eval-valid` | `ehrsql-mimic-iii-stage-b`, `stage-b3-ehrsql-adapter` | `--smoke` with the adapter, then all 1,122 `valid` questions with `--adapter` | `results/<date>_stageb3_..._adapter_valid.json` and `results/predictions/stageb3_..._adapter_valid.jsonl` → copied into the repo for the Gatekeeper |
+
+Record in `docs/LOG.md` after each notebook: the commit it cloned, the filter
+checksums, GPU type, training run time (from `adapter_info.json`), and the
+printed metrics. `test` is not run in Phase 3.
+
+## 11. Workflow loop (summary)
 
 1. Agent writes code in VS Code and runs the **smoke test** locally.
 2. Commit and push to GitHub.
