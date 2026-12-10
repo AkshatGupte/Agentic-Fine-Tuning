@@ -1,0 +1,362 @@
+{
+  "run_name": "stageb3_promptB_valid_failure_sort",
+  "date": "2026-12-10",
+  "stage": "B",
+  "step": "B3 (4b)",
+  "purpose": "Diagnostic only. Does not change Prompt B; no glossary entry may come from it (user, 2026-12-09).",
+  "source": "results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid.jsonl",
+  "pool": "answerable valid records, gold query OK, correct=false",
+  "n_pool": 686,
+  "method": "random.Random(42).sample(sorted(pool ids), 30); each record read (question, gold SQL, prediction, SQLite error on the read-only database) and tagged with every cause present; one annotator (Claude), judgement",
+  "categories": {
+    "D": "dialect/date functions",
+    "C": "current-time convention (incl. 21xx years)",
+    "F": "output format",
+    "S": "wrong table, column or join",
+    "T": "misunderstood term",
+    "O": "other (unnecessary ABSTAIN)"
+  },
+  "records_with_cause": {
+    "wrong table, column or join": 25,
+    "current-time convention (incl. 21xx years)": 19,
+    "misunderstood term": 17,
+    "dialect/date functions": 7,
+    "output format": 5,
+    "other (unnecessary ABSTAIN)": 4
+  },
+  "error_type_sample": {
+    "no_such_column": 16,
+    "syntax_error": 6,
+    "unnecessary_abstention": 4,
+    "no_such_table": 2,
+    "wrong_result": 2
+  },
+  "error_type_pool": {
+    "no_such_column": 380,
+    "syntax_error": 139,
+    "wrong_result": 89,
+    "unnecessary_abstention": 61,
+    "no_such_table": 15,
+    "other": 2
+  },
+  "git_commit": "ce50ed4",
+  "items": [
+    {
+      "n": 1,
+      "id": "f22118dc1fc4193f62d412bb",
+      "error_type": "no_such_column",
+      "causes": [
+        "output format",
+        "wrong table, column or join"
+      ],
+      "note": "DOD read from ADMISSIONS (it is in PATIENTS); lists codes for a yes/no question"
+    },
+    {
+      "n": 2,
+      "id": "2d5f53fca775e30ab8d812d6",
+      "error_type": "no_such_column",
+      "causes": [
+        "output format",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "INTIME/OUTTIME/EVENT_TYPE on wrong tables; count for yes/no; 'first hospital encounter' not modelled"
+    },
+    {
+      "n": 3,
+      "id": "0cce2cb5569991d85d71388a",
+      "error_type": "unnecessary_abstention",
+      "causes": [
+        "other (unnecessary ABSTAIN)"
+      ],
+      "note": "ABSTAIN on an answerable cost question"
+    },
+    {
+      "n": 4,
+      "id": "6bdc9baeec9d8e16bc078ba2",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "output format",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "DIC9_CODE and DOB invented on ADMISSIONS; DATE('now'); 'in their 40s' should use admissions.age; codes instead of names"
+    },
+    {
+      "n": 5,
+      "id": "5e7fd68528787fa18279c796",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "'leave the hospital' read as death (DOD) instead of dischtime; 2104 written as 2004"
+    },
+    {
+      "n": 6,
+      "id": "5693a37f9b34c72469ed2554",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "'celiac disease' hard-coded as 'C00' instead of a short_title lookup; 2105 as 2005; DOB on ADMISSIONS"
+    },
+    {
+      "n": 7,
+      "id": "3802e3f135ce205a1df27516",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "CHARTEVENTS instead of OUTPUTEVENTS; DOB on ADMISSIONS; 'this year' as 2023; count instead of sum"
+    },
+    {
+      "n": 8,
+      "id": "2afa95eea48fccec9e275e8a",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join"
+      ],
+      "note": "lab value searched in CHARTEVENTS (it is LABEVENTS); 'current encounter' (dischtime null) not modelled"
+    },
+    {
+      "n": 9,
+      "id": "c9a78208e77db02044e3616f",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "columns on wrong tables; DATE('now'); survival-rate definition not modelled"
+    },
+    {
+      "n": 10,
+      "id": "253fd5f3a0968b3c191e28ae",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "DOB on ADMISSIONS; 2104 as 2004; visit year taken from birth date"
+    },
+    {
+      "n": 11,
+      "id": "d9b23b4fcf054099080ecce4",
+      "error_type": "syntax_error",
+      "causes": [
+        "dialect/date functions",
+        "current-time convention (incl. 21xx years)",
+        "misunderstood term"
+      ],
+      "note": "MySQL DATE_SUB/INTERVAL; procedure hard-coded as '438'; CURRENT_DATE"
+    },
+    {
+      "n": 12,
+      "id": "a28ffd1fad68ea0b8a2ea45f",
+      "error_type": "unnecessary_abstention",
+      "causes": [
+        "other (unnecessary ABSTAIN)"
+      ],
+      "note": "ABSTAIN on an answerable input-event question"
+    },
+    {
+      "n": 13,
+      "id": "0e289ddc8f5f9ce7e4cd3d4f",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "CHARTEVENTS instead of INPUTEVENTS_CV; invented DIFF_DAYS; hard-coded itemids; CURRENT_DATE"
+    },
+    {
+      "n": 14,
+      "id": "0d92a1f6eab9515735f242f4",
+      "error_type": "no_such_table",
+      "causes": [
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "invented table ICD9_CODE; 'method of administration' = prescriptions.route"
+    },
+    {
+      "n": 15,
+      "id": "289f42707a3794347e0d1ab8",
+      "error_type": "syntax_error",
+      "causes": [
+        "dialect/date functions",
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join"
+      ],
+      "note": "MySQL DATE_SUB/INTERVAL; CHARTTIME on PRESCRIPTIONS (it has STARTDATE); DOB on ADMISSIONS"
+    },
+    {
+      "n": 16,
+      "id": "5463efb4e573166911b351d2",
+      "error_type": "unnecessary_abstention",
+      "causes": [
+        "other (unnecessary ABSTAIN)"
+      ],
+      "note": "ABSTAIN on an answerable output-event question"
+    },
+    {
+      "n": 17,
+      "id": "5a4e591dad61b6e8faf0a70d",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "columns on wrong tables; DATE('now'); mortality-rate definition not modelled"
+    },
+    {
+      "n": 18,
+      "id": "bafe1dd6d29d3cd678e1e7b5",
+      "error_type": "no_such_column",
+      "causes": [
+        "wrong table, column or join"
+      ],
+      "note": "insurance read from COST (it is in ADMISSIONS)"
+    },
+    {
+      "n": 19,
+      "id": "e0257d16478adb486f896673",
+      "error_type": "no_such_table",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join"
+      ],
+      "note": "invented table D_ITEMS_LINKS; 'since 12/31/2102' filter missing"
+    },
+    {
+      "n": 20,
+      "id": "0d02a86db807f197b487c2ae",
+      "error_type": "syntax_error",
+      "causes": [
+        "dialect/date functions",
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join"
+      ],
+      "note": "MySQL DATE_SUB/INTERVAL; spinal tap searched in CHARTEVENTS (it is a procedure)"
+    },
+    {
+      "n": 21,
+      "id": "cd4cea77de08d89f45740330",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "CHARTTIME on PRESCRIPTIONS; 'last year' as 2023; drug name changed to 'FENTHINE PATCH'"
+    },
+    {
+      "n": 22,
+      "id": "4ce744552d6272e0d69a183c",
+      "error_type": "wrong_result",
+      "causes": [
+        "dialect/date functions",
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join"
+      ],
+      "note": "LAST_WARDID instead of transfers.wardid; days computed by date subtraction; current time not modelled"
+    },
+    {
+      "n": 23,
+      "id": "f76c9c09d8c7997e1976dca1",
+      "error_type": "syntax_error",
+      "causes": [
+        "dialect/date functions",
+        "output format",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "MySQL INTERVAL; INTIME on CHARTEVENTS; two values for a yes/no comparison; hard-coded itemid"
+    },
+    {
+      "n": 24,
+      "id": "a16fe5e236023c3123d24dbd",
+      "error_type": "syntax_error",
+      "causes": [
+        "dialect/date functions",
+        "output format",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "MySQL DATE_SUB/INTERVAL; DISCHTIME from PATIENTS; admission_location filter missing; discharge instead of admit time"
+    },
+    {
+      "n": 25,
+      "id": "553ea63e3ae5daa161d98ab0",
+      "error_type": "unnecessary_abstention",
+      "causes": [
+        "other (unnecessary ABSTAIN)"
+      ],
+      "note": "ABSTAIN on an answerable cost question"
+    },
+    {
+      "n": 26,
+      "id": "ab5ffdebb15a9c264de65d1d",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join"
+      ],
+      "note": "ITEMID on DIAGNOSES_ICD (lab tests are LABEVENTS); CURRENT_DATE instead of the dataset's current time"
+    },
+    {
+      "n": 27,
+      "id": "d9961dbdc4230f144a5aecde",
+      "error_type": "wrong_result",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "CHARTEVENTS instead of OUTPUTEVENTS; itemid 3, 'ICU', 'mg' invented; current ICU stay not modelled"
+    },
+    {
+      "n": 28,
+      "id": "6d63ccb043fe26496727be53",
+      "error_type": "syntax_error",
+      "causes": [
+        "dialect/date functions",
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join"
+      ],
+      "note": "MySQL DATE_SUB/INTERVAL; CHARTTIME on ADMISSIONS; unrelated INPUTEVENTS_CV join"
+    },
+    {
+      "n": 29,
+      "id": "0291bf92bbb616c9f77cef9e",
+      "error_type": "no_such_column",
+      "causes": [
+        "current-time convention (incl. 21xx years)",
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "CHARTTIME on D_ITEMS; 2103 as 2003; 'in their 20s' should use admissions.age"
+    },
+    {
+      "n": 30,
+      "id": "40739534aac68f4da9e75c0a",
+      "error_type": "no_such_column",
+      "causes": [
+        "wrong table, column or join",
+        "misunderstood term"
+      ],
+      "note": "COST on ADMISSIONS; diagnosis code and patient 123456 invented"
+    }
+  ]
+}

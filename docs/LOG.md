@@ -241,6 +241,14 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none yet; no model was run.
 - Files changed / result files: the four scripts and their tests, `finetuning/harness/run_ehrsql_baseline.py`, `finetuning/train/train_ehrsql_qlora.py`, `agentic_pipeline/agents/gatekeeper/tests/test_gate.py`, `docs/STAGE_B3_SPEC.md`; `results/2026-12-09_stageb3_ehrsql_train_slice.json`.
 
+### 2026-12-10 | Stage B3 | Prompt B `valid` failures sorted by cause (step 4b)
+- What happened: sampled 30 of Prompt B's 686 answerable `valid` failures (gold query OK, `correct` false) with `random.Random(42).sample(sorted(ids), 30)` and tagged each with every cause present, from the question, gold SQL, prediction and the SQLite error on the read-only database (one annotator, Claude; judgement). Done while the adapter trains; the plan had it before training. It changes nothing in training.
+- Results (records with the cause, of 30; one record can have several): wrong table, column or join 25; current-time convention (dataset "now" and 21xx years; the model writes `CURRENT_DATE`, `DATE('now')`, 2004, 2023) 19; misunderstood term (hard-coded codes/itemids instead of label lookups, `age` vs birth date, "leave the hospital" read as death) 17; dialect/date functions (MySQL `DATE_SUB`/`INTERVAL`, all 6 syntax errors in the sample) 7; output format (list or count for a yes/no question) 5; other: unnecessary `ABSTAIN` 4. Most frequent single pattern: `DOB`/`DOD` read from `ADMISSIONS` (they are in `PATIENTS`), 10 of 30.
+- The sample's error types match the pool: `no_such_column` 16/30 vs 380/686, `syntax_error` 6/30 vs 139/686, unnecessary abstention 4/30 vs 61/686.
+- Decision / change: none. Diagnostic only; Prompt B unchanged; no glossary entry may come from it (user, 2026-12-09).
+- Effect on results: none.
+- Files changed / result files: `results/2026-12-10_stageb3_promptB_valid_failure_sort.json` (IDs, causes, one-line note each, counts).
+
 ---
 
 ## Open questions
