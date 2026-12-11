@@ -249,6 +249,13 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed / result files: `results/2026-12-10_stageb3_promptB_valid_failure_sort.json` (IDs, causes, one-line note each, counts).
 
+### 2026-12-10 | Plan | Fine-tuning agent placed after the Phase 3 gate (Phase 3b)
+- What happened: the user asked about an agent for the survey's fine-tuning component (§VI-B 3: "Accepted examples and the base model produce a candidate adapter or model"; with E3 retry from checkpoints, §VI-B 5; E5 resource measurement, §VI-B 7).
+- Decision / change (user, 2026-12-10): new **Phase 3b, fine-tuning agent**, after the Phase 3 gate result and before Phase 4. Its one-page spec is written after that result, then approval, build, tests. It is a thin controller in `agentic_pipeline/agents/finetuning/` around the Stage B3 scripts (SFT build, slice filter, trainer, `--adapter` evaluation, Gatekeeper). Open for its spec: `CLAUDE.md` scope line; training data rule (survey: accepted examples; Phase 3: all 8,459); retry/rollback; how it runs on a notebook GPU.
+- Why: one complete manual cycle (train → `valid` → gate) shows what to automate (start-up failure seen on Kaggle; run times unknown so far), and the gate result decides whether retry or promotion comes first.
+- Effect on results: none. Phases 4–9 keep their content and numbers.
+- Files changed / result files: `docs/LOG.md`.
+
 ---
 
 ## Open questions
