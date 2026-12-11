@@ -70,7 +70,10 @@ def main() -> None:
     timeout_s = float(config["sql"]["timeout_seconds"])
     examples = load_ehrsql_split(data_root, args.split)
     predictions = [ABSTAIN_TOKEN if example["is_impossible"] else example["query"] for example in examples]
-    summary = score_ehrsql_dataset(examples, predictions, database_path(data_root), timeout_s)
+    scorer_version = int(config["evaluation"].get("scorer_version", 1))
+    summary = score_ehrsql_dataset(
+        examples, predictions, database_path(data_root), timeout_s, scorer_version=scorer_version
+    )
     gold_failure_ids = [
         example["id"]
         for example, outcome in zip(examples, summary["outcomes"], strict=True)
@@ -97,7 +100,12 @@ def main() -> None:
         **{key: value for key, value in summary.items() if key != "outcomes"},
         "gold_failure_ids": gold_failure_ids,
         "gold_failure_error_counts": dict(gold_failure_error_counts),
-        "settings": {"seed": config["seed"], "timeout_s": timeout_s, "gold_as_prediction": True},
+        "settings": {
+            "seed": config["seed"],
+            "timeout_s": timeout_s,
+            "gold_as_prediction": True,
+            "scorer_version": scorer_version,
+        },
         "git_commit": _git_commit(),
         "notes": "Gold SQL was used for answerable examples; ABSTAIN was used for impossible examples.",
     }

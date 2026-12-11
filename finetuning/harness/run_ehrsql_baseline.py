@@ -66,12 +66,20 @@ def load_config(path: Path) -> dict[str, Any]:
         return yaml.safe_load(file)
 
 
-def gold_failure_ids_for_split(config: dict[str, Any], split: str) -> set[str]:
-    """Return the fixed gold-query exclusions for one official split."""
+def scorer_version_from_config(config: dict[str, Any]) -> int:
+    """Return the configured EHRSQL scorer version (a config without the key is v1)."""
+    return int(config["evaluation"].get("scorer_version", 1))
+
+
+def gold_failure_ids_for_split(config: dict[str, Any], split: str, scorer_version: int | None = None) -> set[str]:
+    """Return the fixed gold-query exclusions for one official split and scorer version."""
+    configured = scorer_version_from_config(config)
+    version = configured if scorer_version is None else scorer_version
+    key = "gold_failure_ids_by_split" if version == configured else f"gold_failure_ids_by_split_v{version}"
     try:
-        return set(config["evaluation"]["gold_failure_ids_by_split"][split])
+        return set(config["evaluation"][key][split])
     except KeyError as error:
-        raise ValueError(f"No fixed gold-failure IDs configured for split: {split}") from error
+        raise ValueError(f"No fixed gold-failure IDs configured for split {split!r}, scorer v{version}") from error
 
 
 def git_commit() -> str | None:
@@ -179,6 +187,7 @@ def main() -> None:
     results_dir = args.results_dir or Path(config["paths"]["results_dir"])
     timeout_s = float(config["sql"]["timeout_seconds"])
     generation = config["generation"]
+    scorer_version = scorer_version_from_config(config)
     gold_failure_ids = gold_failure_ids_for_split(config, args.split)
     adapter_info = load_adapter_info(args.adapter, model_name, args.prompt) if args.adapter else None
     set_seed(int(config["seed"]))
@@ -220,6 +229,7 @@ def main() -> None:
         database_path(data_root),
         timeout_s,
         known_gold_failure_ids=gold_failure_ids,
+        scorer_version=scorer_version,
     )
 
     run_name, step, adapter_field = run_identity(
@@ -246,6 +256,7 @@ def main() -> None:
             "load_in_4bit": args.load_in_4bit,
             "timeout_s": timeout_s,
             "fixed_gold_failure_count": len(gold_failure_ids),
+            "scorer_version": scorer_version,
         },
         "measurement": {
             "gpu": measurement.gpu_info(),
