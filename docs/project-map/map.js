@@ -13,7 +13,7 @@
   const COUNTED = ["completed", "in_progress", "planned", "blocked"];
 
   // ---------------------------------------------------------- helpers
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  const esc = (s) => String(s).replace(/[—–]/g, "-").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const mark = (st) => `<span class="mark ${st}" aria-hidden="true"></span>`;
   const pill = (st) => `<span class="pill ${st}">${mark(st)}${STATUS[st]}</span>`;
@@ -28,9 +28,8 @@
     const unverified = DATA.features.filter(hasUnverified).length;
     document.getElementById("counts").innerHTML =
       COUNTED.map((s) => `<li>${mark(s)} <b>${counts[s]}</b> ${STATUS[s].toLowerCase()}</li>`).join("") +
-      `<li><span class="flag">⚑ ${unverified} unverified</span></li>`;
-    document.getElementById("checked").textContent =
-      `Checked against commit ${DATA.meta.checkedCommit} · ${DATA.meta.checkedDate}`;
+      `<li><span class="flag">⚑ ${unverified} to review</span></li>`;
+    document.getElementById("checked").textContent = `Last checked ${DATA.meta.checkedDate}`;
   }
 
   // ---------------------------------------------------------- map tab (architecture diagram)
@@ -79,16 +78,16 @@
         aria-label="${esc(f.name)}: ${STATUS[f.status]}. Open details">${head}</button>`;
     }
     return `<div class="node planned-node" style="${style}" data-node="${f.id}" role="img"
-      aria-label="${esc(f.name)}: planned, survey proposal, not built"
-      title="Planned — survey proposal, not built. ${esc(f.summary)}"><div class="blur">${head}</div></div>`;
+      aria-label="${esc(f.name)}: planned, not built"
+      title="Planned for later. Not built yet. ${esc(f.summary)}"><div class="blur">${head}</div></div>`;
   }
 
   function legendHtml() {
     return `<div class="legend">
-        <span><span class="lg-node built"></span>Built — click to open</span>
-        <span><span class="lg-node planned"></span>Survey proposal, not built</span>
-        <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" class="edge built"/></svg>Built connection</span>
-        <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" class="edge proposed"/></svg>Proposed, not built</span>
+        <span><span class="lg-node built"></span>Built, select for details</span>
+        <span><span class="lg-node planned"></span>Planned, not built</span>
+        <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" class="edge built"/></svg>In place</span>
+        <span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" class="edge proposed"/></svg>Planned link</span>
       </div>`;
   }
 
@@ -143,17 +142,18 @@
       const built = edgeBuilt(key);
       return `<li class="${built ? "built" : "proposed"}">
         <svg width="28" height="10" aria-hidden="true"><line x1="0" y1="5" x2="28" y2="5" class="edge ${built ? "built" : "proposed"}"/></svg>
-        <span><b>${built ? "Built" : "Not built"}:</b> ${esc(byId[a].name)} → ${esc(byId[b].name)}
-        <span class="muted">· ${esc(L.edges[key].label)}</span></span></li>`;
+        <span><b>${built ? "In place" : "Planned"}:</b> ${esc(byId[a].name)} to ${esc(byId[b].name)}</span></li>`;
     }).join("");
-    const dots = WALK.steps.map((s, k) => `<button class="dot ${k === i ? "on" : ""}" data-step="${k}"
-        aria-label="Step ${k + 1}: ${esc(s.title)}"${k === i ? ' aria-current="step"' : ""}></button>`).join("");
+    const steps = WALK.steps.map((s, k) => `<button class="flow-step ${k === i ? "on" : ""}" data-step="${k}"
+        ${k === i ? 'aria-current="step"' : ""}>
+        <span class="flow-step-num">${String(k + 1).padStart(2, "0")}</span>
+        <span class="flow-step-label">${esc(s.title)}</span></button>`).join("");
     return `<section class="step-card" aria-live="polite">
       <div class="step-top">
         <span class="step-count">Step ${i + 1} of ${n}</span>
         <h2>${esc(st.title)}</h2>
-        <div class="dots">${dots}</div>
       </div>
+      <div class="flow-progress" role="group" aria-label="Choose a flow step">${steps}</div>
       <div class="step-io">
         <div class="io"><span class="io-label">Input</span><p>${esc(st.input)}</p></div>
         <div class="io-arrow" aria-hidden="true">➜</div>
@@ -164,7 +164,7 @@
       <ul class="step-conn">${conns}</ul>
       ${st.note ? `<p class="step-note">⚑ ${esc(st.note)}</p>` : ""}
       <div class="step-foot">
-        <a class="mono src" href="${fileUrl(st.source)}" target="_blank" rel="noopener">Source: ${esc(st.source)}</a>
+        <a class="src" href="${fileUrl(st.source)}" target="_blank" rel="noopener" aria-label="Open source file ${esc(st.source)}">View source</a>
         <div class="step-nav">
           <button class="navbtn" data-step="${i - 1}" ${i === 0 ? "disabled" : ""}>◀ Previous</button>
           <button class="navbtn primary" data-step="${i + 1}" ${i === n - 1 ? "disabled" : ""}>Next ▶</button>
@@ -174,9 +174,18 @@
   }
 
   function renderFlow() {
-    return `<p class="intro">${esc(WALK.intro)} Use ◀ ▶ or the arrow keys.</p>
+    return `<div class="flow-intro">
+        <div><span class="eyebrow">Walkthrough</span>
+          <p class="intro">${esc(WALK.intro)}</p></div>
+        <span class="key-hint">Use <kbd>←</kbd> <kbd>→</kbd> to move between steps</span>
+      </div>
       <div id="step-slot">${stepCard(stepIndex)}</div>
-      ${legendHtml()}${diagramHtml()}`;
+      <section class="flow-architecture" aria-labelledby="flow-architecture-title">
+        <div class="section-head"><div><span class="eyebrow">Connections</span>
+          <h2 id="flow-architecture-title">How the parts fit</h2></div>
+          <p>Solid lines are in place. Dashed lines are planned.</p></div>
+        ${legendHtml()}${diagramHtml()}
+      </section>`;
   }
 
   function showStep(i) {
@@ -239,23 +248,23 @@
     const titles = Object.fromEntries((DATA.milestones || []).map((m) => [m.id, m.title]));
     const body = groups.map((g) => {
       const first = HIST[g.items[0]].date, last = HIST[g.items[g.items.length - 1]].date;
-      const span = first === last ? fmtDate(first) : `${fmtDate(first)} – ${fmtDate(last)}`;
+      const span = first === last ? fmtDate(first) : `${fmtDate(first)} to ${fmtDate(last)}`;
       const rows = g.items.map((i) => {
         const e = HIST[i];
-        const feats = ((NOTES[e.heading] || {}).features || []).map((id) =>
-          `<span class="h-feat">${mark(byId[id].status)}${esc(byId[id].name.split(" — ")[0])}</span>`).join("");
         return `<li><button class="hentry" data-open="h:${i}">
             <span class="h-date">${fmtDate(e.date)}</span>
-            <span class="h-main"><span class="h-title">${rich(e.title)}</span>
-              <span class="h-arch">${esc((NOTES[e.heading] || {}).arch || "")}</span></span>
-            <span class="h-feats">${feats}</span></button></li>`;
+            <span class="h-main"><span class="h-title">${rich(e.title)}</span></span></button></li>`;
       }).join("");
       const msStatus = ((DATA.milestones || []).find((m) => m.id === g.id) || {}).status || "completed";
       return `<section class="ms"><div class="ms-head"><span class="ms-dot ${msStatus}" title="${STATUS[msStatus]}"></span>
-          <h3>${esc(titles[g.id] || g.id)}</h3><span class="ms-span">${STATUS[msStatus]} · ${span} · ${g.items.length} entr${g.items.length > 1 ? "ies" : "y"}</span></div>
+          <h3>${esc(titles[g.id] || g.id)}</h3><span class="ms-span">${STATUS[msStatus]} · ${span} · ${g.items.length} update${g.items.length === 1 ? "" : "s"}</span></div>
           <ol class="ms-entries">${rows}</ol></section>`;
     }).join("");
-    return `<p class="intro">Chronological, built from the ${HIST.length} entries in docs/LOG.md. Click an entry for details.</p>
+    return `<div class="history-intro">
+        <div><span class="eyebrow">History</span>
+          <p class="intro">A record of project decisions and progress. Select a note to see details.</p></div>
+        <div class="history-total"><strong>${HIST.length}</strong><span>updates</span></div>
+      </div>
       <div class="timeline">${body}</div>`;
   }
 
@@ -275,19 +284,19 @@
     return `
       <h2 id="panel-title">${rich(e.title)}</h2>
       <div class="badges"><span class="pill">${fmtDate(e.date)} ${e.date.slice(0, 4)}</span><span class="pill">${esc(e.area)}</span></div>
-      <div class="sec"><h3>Architecture impact <span class="sum-tag">project-map summary</span></h3>
+      <div class="sec"><h3>In brief</h3>
         <p>${esc(note.arch || "")}</p>
         ${chipsHtml ? `<div class="h-chips">${chipsHtml}</div>` : ""}</div>
-      <p class="from-log">Below: copied from the LOG entry, word for word.</p>
+      <p class="from-log">The notes below are from the project record.</p>
       ${sec("What was done", e.what)}
-      ${sec(esc(e.decision_label || "Decision / change"), e.decision)}
-      ${e.why ? sec("Why it was needed", e.why) : '<div class="sec"><h3>Why it was needed</h3><p class="empty">Not recorded as a separate field in this LOG entry.</p></div>'}
-      ${sec("Effect on results", e.effect)}
+      ${sec("Decision", e.decision)}
+      ${e.why ? sec("Reason", e.why) : '<div class="sec"><h3>Reason</h3><p class="empty">Not listed separately.</p></div>'}
+      ${sec("Results", e.effect)}
       ${extra ? `<div class="sec"><h3>Details</h3><ul class="h-extra">${extra}</ul></div>` : ""}
-      <div class="sec"><h3>Files changed</h3>
+      <div class="sec"><h3>Files</h3>
         ${files ? `<ul class="files">${files}</ul>` : '<p class="empty">No files listed.</p>'}
-        ${e.files_text ? `<details><summary>Full LOG text</summary><p class="h-full">${rich(e.files_text)}</p></details>` : ""}</div>
-      <div class="sec"><a class="mono src" href="${fileUrl("docs/LOG.md")}" target="_blank" rel="noopener">Source: docs/LOG.md — ${esc(e.heading)}</a></div>`;
+        ${e.files_text ? `<details><summary>Full project note</summary><p class="h-full">${rich(e.files_text)}</p></details>` : ""}</div>
+      <div class="sec"><a class="mono src" href="${fileUrl("docs/LOG.md")}" target="_blank" rel="noopener">Open the full project notes</a></div>`;
   }
 
   // ---------------------------------------------------------- detail panel
