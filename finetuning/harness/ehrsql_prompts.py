@@ -1,4 +1,4 @@
-"""Stage B EHRSQL prompt candidates before one is frozen on validation results."""
+"""Stage B EHRSQL prompts: candidates A and B (B frozen) and the Phase 4 context prompt C."""
 
 from __future__ import annotations
 
@@ -36,3 +36,27 @@ def build_ehrsql_prompt_a(schema: str, question: str) -> str:
 def build_ehrsql_prompt_b(schema: str, question: str) -> str:
     """Build the schema-grounded Stage B EHRSQL prompt candidate B."""
     return _build_prompt(PROMPT_B_INSTRUCTION, schema, question)
+
+
+def build_ehrsql_prompt_c(schema: str, question: str, examples: list[dict]) -> str:
+    """Build the Phase 4 context prompt: Prompt B's instruction and schema, unchanged,
+    then retrieved solved train examples (best match first), then the question.
+
+    Each example needs ``question`` and ``query``. Spec: docs/PHASE4_CONTEXT_SPEC.md.
+    """
+    if not examples:
+        raise ValueError("Prompt C needs at least one retrieved example.")
+    shots = "\n\n".join(f"Question: {example['question']}\nSQL: {example['query']}" for example in examples)
+    return f"""{PROMPT_B_INSTRUCTION}
+
+### Schema
+{schema}
+
+### Examples
+{shots}
+
+### Question
+{question}
+
+### SQL or ABSTAIN
+"""

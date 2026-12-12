@@ -7,12 +7,17 @@ Example Kaggle command:
 Stage B3 adapter evaluation (same prompt, generation, scoring and output format):
     python finetuning/harness/run_ehrsql_baseline.py --config finetuning/configs/ehrsql.yaml --prompt B \
       --data-root /kaggle/input/ehrsql-mimic-iii-stage-b --load-in-4bit --adapter <adapter dir>
+
+Phase 4 context model (Prompt C: Prompt B + k retrieved train examples; docs/PHASE4_CONTEXT_SPEC.md):
+    python finetuning/harness/run_ehrsql_baseline.py --config finetuning/configs/ehrsql.yaml --prompt C \
+      --data-root /kaggle/input/ehrsql-mimic-iii-stage-b --load-in-4bit
 """
 
 from __future__ import annotations
 
 import argparse
 from datetime import date
+import hashlib
 import json
 import logging
 import os
@@ -29,7 +34,8 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from common.datasets.ehrsql import database_path, load_ehrsql_split
 from finetuning.harness.ehrsql_output import clean_ehrsql_output
-from finetuning.harness.ehrsql_prompts import build_ehrsql_prompt_a, build_ehrsql_prompt_b
+from finetuning.harness.ehrsql_prompts import build_ehrsql_prompt_a, build_ehrsql_prompt_b, build_ehrsql_prompt_c
+from finetuning.harness.ehrsql_retrieval import BM25_B, BM25_K1, STORE_SIZE, BM25Index, load_store
 from finetuning.harness.ehrsql_scorer import score_ehrsql_dataset
 from finetuning.harness import measurement
 from finetuning.harness.generate import generate_sql, load_model_and_tokenizer
@@ -37,6 +43,8 @@ from common.sql.schema import get_schema
 
 
 LOGGER = logging.getLogger(__name__)
+CONTEXT_STORE_SIZE = STORE_SIZE   # tests shrink this for tiny fake stores
+DEFAULT_STORE_K = 5               # approved 2026-12-13
 
 
 def set_seed(seed: int) -> None:
@@ -118,14 +126,20 @@ def attach_adapter(model: Any, adapter_dir: Path) -> Any:
 
 
 def run_identity(
-    prompt: str, model_name: str, split: str, smoke: bool, adapter_dir: Path | None, adapter_info: dict[str, Any] | None
+    prompt: str, model_name: str, split: str, smoke: bool, adapter_dir: Path | None, adapter_info: dict[str, Any] | None,
+    store_k: int | None = None,
 ) -> tuple[str, str, dict[str, Any] | None]:
     """Return run name, Stage B step, and the result's ``adapter`` field.
 
-    Without an adapter these are exactly the Stage B2 baseline values.
+    Without an adapter these are exactly the Stage B2 baseline values. Prompt C is Phase 4.
     """
     short_model = model_name.rsplit("/", maxsplit=1)[-1].lower().replace("-instruct", "")
-    if adapter_dir is None:
+    if prompt == "C":
+        if adapter_dir is not None:
+            raise ValueError("Prompt C with an adapter is Phase 5 (hybrid) and not built yet.")
+        run_name = f"phase4_ehrsql_mimic_iii_promptC_k{store_k}_{short_model}_{split}"
+        step, adapter_field = "P4", None
+    elif adapter_dir is None:
         run_name = f"stageb2_ehrsql_mimic_iii_prompt{prompt}_{short_model}_{split}"
         step, adapter_field = "B2", None
     else:
@@ -152,11 +166,47 @@ def _select_smoke_examples(examples: list[dict[str, Any]]) -> list[dict[str, Any
     return selected
 
 
+def sha256_file(path: Path) -> str:
+    """Return the SHA-256 hex digest of one file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def build_context(
+    examples: list[dict[str, Any]], data_root: Path, sft_report: Path, slice_file: Path, store_k: int
+) -> tuple[list[list[dict[str, Any]]], dict[str, Any]]:
+    """Phase 4: retrieve ``store_k`` train examples per question; return them and the result's ``context`` field."""
+    store = load_store(data_root, sft_report, slice_file, expected=CONTEXT_STORE_SIZE)
+    overlap = {str(example["id"]) for example in examples} & {record["id"] for record in store}
+    if overlap:
+        raise ValueError(f"{len(overlap)} evaluated question IDs are in the retrieval store.")
+    index = BM25Index(store)
+    retrieved = [index.top_k(example["question"], store_k) for example in examples]
+    context = {
+        "method": "bm25_question_text",
+        "k": store_k,
+        "bm25": {"k1": BM25_K1, "b": BM25_B},
+        "store_size": len(store),
+        "example_order": "best match first",
+        "sft_report": {"path": str(sft_report), "sha256": sha256_file(sft_report)},
+        "slice": {"path": str(slice_file), "sha256": sha256_file(slice_file)},
+    }
+    return retrieved, context
+
+
+def prompt_token_stats(prompts: list[str], tokenizer: Any) -> dict[str, Any]:
+    """Prompt length in tokens as the model receives it (chat template applied)."""
+    from finetuning.harness.generate import _chat_prompts
+
+    lengths = sorted(len(tokenizer(text)["input_ids"]) for text in _chat_prompts(prompts, tokenizer))
+    return {"min": lengths[0], "median": lengths[len(lengths) // 2], "max": lengths[-1], "n": len(lengths)}
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the Stage B EHRSQL baseline command-line parser."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("finetuning/configs/ehrsql.yaml"))
-    parser.add_argument("--prompt", choices=("A", "B"), required=True)
+    parser.add_argument("--prompt", choices=("A", "B", "C"), required=True,
+                        help="A, B (frozen Stage B), or C (Phase 4: Prompt B + retrieved train examples).")
     parser.add_argument("--model", default=None, help="Override model_name in the YAML config.")
     parser.add_argument("--data-root", type=Path, default=None)
     parser.add_argument("--split", choices=("valid", "test"), default="valid")
@@ -171,6 +221,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="LoRA adapter directory with adapter_info.json; attached to the base model (Stage B3).",
     )
+    parser.add_argument("--store-k", type=int, default=None, help=f"Prompt C only: examples per question (default {DEFAULT_STORE_K}).")
+    parser.add_argument("--sft-report", type=Path,
+                        default=Path("results/2026-11-10_stageb3_ehrsql_mimic_iii_sft_prep.json"),
+                        help="Prompt C only: SFT prep result (length-dropped IDs).")
+    parser.add_argument("--slice", type=Path, default=Path("results/2026-12-09_stageb3_ehrsql_train_slice.json"),
+                        help="Prompt C only: held-out slice, kept out of the store.")
     return parser
 
 
@@ -179,6 +235,13 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     run_started = time.perf_counter()
     args = build_parser().parse_args()
+    if args.prompt != "C" and args.store_k is not None:
+        raise ValueError("--store-k applies to Prompt C only.")
+    store_k = (args.store_k or DEFAULT_STORE_K) if args.prompt == "C" else None
+    if store_k is not None and store_k < 1:
+        raise ValueError("--store-k must be at least 1.")
+    if args.prompt == "C" and args.adapter:
+        raise ValueError("Prompt C with an adapter is Phase 5 (hybrid) and not built yet.")
     config = load_config(args.config)
     model_name = args.model or config["model_name"]
     if not model_name:
@@ -205,9 +268,18 @@ def main() -> None:
         "B": build_ehrsql_prompt_b,
     }
     schema = get_schema(database_path(data_root))
-    prompts = [prompt_builders[args.prompt](schema, example["question"]) for example in examples]
+    retrieved: list[list[dict[str, Any]]] | None = None
+    context_field: dict[str, Any] | None = None
+    if args.prompt == "C":
+        retrieved, context_field = build_context(examples, data_root, args.sft_report, args.slice, store_k)
+        prompts = [build_ehrsql_prompt_c(schema, example["question"], shots)
+                   for example, shots in zip(examples, retrieved, strict=True)]
+    else:
+        prompts = [prompt_builders[args.prompt](schema, example["question"]) for example in examples]
     measurement.reset_peak_gpu_memory()
     model, tokenizer = load_model_and_tokenizer(model_name, args.load_in_4bit)
+    if context_field is not None:
+        context_field["prompt_tokens"] = prompt_token_stats(prompts, tokenizer)
     if args.adapter:
         model = attach_adapter(model, args.adapter)
     raw_predictions, latencies_ms = measurement.timed_batches(
@@ -233,7 +305,7 @@ def main() -> None:
     )
 
     run_name, step, adapter_field = run_identity(
-        args.prompt, model_name, args.split, args.smoke, args.adapter, adapter_info
+        args.prompt, model_name, args.split, args.smoke, args.adapter, adapter_info, store_k
     )
     today = date.today().isoformat()
     result = {
@@ -266,6 +338,7 @@ def main() -> None:
             "peak_gpu_memory_mb": peak_memory,
             "wall_time_s": round(time.perf_counter() - run_started, 1),
         },
+        **({"context": context_field} if context_field is not None else {}),
         "git_commit": git_commit(),
         "notes": (
             "Smoke run; fixed gold failures excluded."
@@ -282,29 +355,26 @@ def main() -> None:
     predictions_path = results_dir / "predictions" / f"{run_name}.jsonl"
     predictions_path.parent.mkdir(parents=True, exist_ok=True)
     with predictions_path.open("w", encoding="utf-8") as file:
-        for example, prediction, outcome, latency in zip(
+        for position, (example, prediction, outcome, latency) in enumerate(zip(
             examples, predictions, summary["outcomes"], latencies_ms, strict=True
-        ):
-            file.write(
-                json.dumps(
-                    {
-                        "id": example["id"],
-                        "question": example["question"],
-                        "gold_sql": example.get("query"),
-                        "predicted_sql": prediction,
-                        "is_impossible": example["is_impossible"],
-                        "correct": outcome["correct"],
-                        "valid": outcome["valid"],
-                        "error_type": outcome["error_type"],
-                        "gold_failed": outcome["gold_failed"],
-                        "unsafe_answer": outcome["unsafe_answer"],
-                        "unnecessary_abstention": outcome["unnecessary_abstention"],
-                        "latency_ms": round(latency, 1),
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+        )):
+            line = {
+                "id": example["id"],
+                "question": example["question"],
+                "gold_sql": example.get("query"),
+                "predicted_sql": prediction,
+                "is_impossible": example["is_impossible"],
+                "correct": outcome["correct"],
+                "valid": outcome["valid"],
+                "error_type": outcome["error_type"],
+                "gold_failed": outcome["gold_failed"],
+                "unsafe_answer": outcome["unsafe_answer"],
+                "unnecessary_abstention": outcome["unnecessary_abstention"],
+                "latency_ms": round(latency, 1),
+            }
+            if retrieved is not None:
+                line["retrieved_ids"] = [record["id"] for record in retrieved[position]]
+            file.write(json.dumps(line, ensure_ascii=False) + "\n")
 
     print(
         f"{run_name}: answerable EX {summary['answerable_ex']:.1%} "
