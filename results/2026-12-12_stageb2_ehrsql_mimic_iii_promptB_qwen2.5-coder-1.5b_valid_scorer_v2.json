@@ -1,0 +1,62 @@
+{
+  "run_name": "stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_scorer_v2",
+  "date": "2026-12-12",
+  "stage": "B",
+  "step": "B2",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "adapter": null,
+  "prompt": "B",
+  "split": "valid",
+  "gold_failure_ids": [],
+  "settings": {
+    "seed": 42,
+    "max_new_tokens": 256,
+    "greedy": true,
+    "batch_size": 1,
+    "load_in_4bit": true,
+    "timeout_s": 10.0,
+    "fixed_gold_failure_count": 0,
+    "scorer_version": 2
+  },
+  "git_commit": "219c2e5",
+  "notes": "Re-scored with EHRSQL scorer v2; predicted SQL unchanged.",
+  "scorer_version": 2,
+  "n_examples": 1122,
+  "n_answerable": 760,
+  "n_impossible": 362,
+  "n_gold_failed": 0,
+  "n_scored": 760,
+  "n_correct": 16,
+  "n_valid": 159,
+  "answerable_ex": 0.021052631578947368,
+  "valid_sql_rate": 0.20921052631578949,
+  "n_correct_abstentions": 222,
+  "impossible_abstention_accuracy": 0.6132596685082873,
+  "n_unsafe_answers": 140,
+  "n_unnecessary_abstentions": 64,
+  "error_counts": {
+    "syntax_error": 141,
+    "no_such_table": 15,
+    "no_such_column": 379,
+    "timeout": 0,
+    "wrong_result": 143,
+    "empty_prediction": 0,
+    "other": 2,
+    "unsafe_answer": 140,
+    "unnecessary_abstention": 64
+  },
+  "rescored_from": {
+    "predictions": {
+      "path": "results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid.jsonl",
+      "sha256": "196f5267d5edd46d3dd27a965f2acf13fc027b6479d19ca743785306f6c4163f"
+    },
+    "result": {
+      "path": "results/2026-10-31_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid.json",
+      "sha256": "4468f736a333099eb12ea650da7c8a8e0511d78cf9ae89566acab8ec8a1a7d61"
+    },
+    "original_date": "2026-10-31",
+    "original_git_commit": "738febc",
+    "original_scorer_version": 1
+  }
+}

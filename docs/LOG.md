@@ -256,6 +256,24 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none. Phases 4–9 keep their content and numbers.
 - Files changed / result files: `docs/LOG.md`.
 
+### 2026-12-12 | Stage B3 | Scorer v2: Prompt A/B `valid` re-scored, gate A → B re-run
+- What happened: EHRSQL's gold SQL is written for the authors' evaluator, which rewrites every query before running it (`post_process_sql`). Scorer v1 ran SQL unchanged: `current_time` became the scoring machine's clock (year 2000; data covers 2100–2105) and `%y` a 2-digit year, so most gold answers came out empty and empty predictions "matched". Scorer v2 (spec `docs/STAGE_B_SCORER_V2_SPEC.md`, approved 2026-12-10; code `4be525f`) applies EHRSQL's rewrite to gold and predicted SQL. Gold only: `valid` empty/NULL/0 results 455/760 → 32, gold failures 4 → 0; `test` 717/1,198 → 66, 4 → 0. Prompt A and B `valid` predictions re-scored locally with `rescore_ehrsql.py` (no model run; predicted SQL unchanged); gate re-run on the new files.
+- Decision / change (user, 2026-12-10): adopt EHRSQL's full rewrite; keep our comparison rule; EX out of 760 (`valid`) / 1,198 (`test`), replacing "4 gold failures per split excluded"; `test` re-scoring deferred to Phase 7 (107/1,194 stays a v1 number until then).
+- Results, v1 (logged) → v2:
+  - Prompt A: EX 69/756 → 20/760; valid SQL 167/760 → 166/760; abstention 94/362 and unsafe 268 unchanged; unnecessary abstentions 15 → 16.
+  - Prompt B: EX 70/756 → 16/760; valid SQL 159/760, abstention 222/362, unsafe 140 unchanged; unnecessary abstentions 61 → 64.
+  - Gate A → B (`valid` gate set): 69/741 → 70/741 (fixed 19, regressed 18, p 0.5) → 20/741 → 16/741 (fixed 2, regressed 6, p 0.96484375). Still reject; fails R1, R2; passes R3, R4, R5.
+- Explained differences: unnecessary abstentions rise only on the 4 v1 gold-failure IDs, now scored. Prompt A loses one valid query (`be3026877e5eb735a09710df`): the rewrite replaces `current_time` inside `CURRENT_TIMESTAMP` (inherited from EHRSQL; 4 Prompt A and 2 Prompt B predictions contain it). The scratch re-score of 2026-12-10 gave the same numbers.
+- Effect on results: every earlier Stage B EX number is a v1 number. Prompt B stays frozen (it was chosen mainly for abstention, which v2 does not change). Phase 3 gates use v2 files: incumbent = Prompt B v2.
+- Files changed / result files: `docs/LOG.md`, `docs/STAGE_B_PROTOCOL.md` (§5, §8); `results/2026-12-12_stageb2_ehrsql_mimic_iii_prompt{A,B}_qwen2.5-coder-1.5b_valid_scorer_v2.json`, `results/predictions/stageb2_ehrsql_mimic_iii_prompt{A,B}_qwen2.5-coder-1.5b_valid_scorer_v2.jsonl`, `results/2026-12-12_gate_ehrsql_1.5b_promptA_vs_promptB_scorer_v2.json`.
+
+### 2026-12-13 | Plan | Phase 4 (context model) spec approved
+- What happened: while the adapter trains, the Phase 4 spec was drafted (`docs/PHASE4_CONTEXT_SPEC.md`): the base model with Prompt B's instruction and full schema, plus k retrieved training question/SQL pairs ("Prompt C"). Scratch measurement on train data only: store 8,459 records, 167 templates; all 500 slice templates are in the store; BM25 word-overlap retrieval puts a same-template example in the top k for 354/436/465/483 of 500 slice questions at k = 1/3/5/10; the identical gold SQL is in the top 5 for 48/500.
+- Decision / change (user, 2026-12-13): all recommendations: (1) BM25 word overlap, no download; (2) k = 5, fixed from slice recall, no GPU tuning; (3) full schema as in Prompt B; (4) no glossary in v1; (5) branch `phase4/context-model` from `stage-b/b3-adapter`.
+- Why: retrieval needs no training and the store can change without retraining (adaptability, cost); one change at a time against Prompt B; no download needed.
+- Effect on results: none yet; nothing built or run.
+- Files changed / result files: `docs/PHASE4_CONTEXT_SPEC.md`, `docs/LOG.md`.
+
 ---
 
 ## Open questions
@@ -291,3 +309,6 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-09 | gate_spider_1.5b_promptB_vs_adapter | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter | 174/290 → 175/290 (gate set) | — | Gatekeeper: reject (fixed 37, regressed 36 = 12.4%, p 0.5) |
 | 2026-12-09 | gate_spider_7b_promptB_vs_adapter | Qwen/Qwen2.5-Coder-7B-Instruct | B | QLoRA adapter | 212/289 → 213/289 (gate set) | — | Gatekeeper: reject (fixed 24, regressed 23 = 8.0%, p 0.5; 1 gold failure excluded) |
 | 2026-12-09 | gate_ehrsql_1.5b_promptA_vs_promptB | Qwen/Qwen2.5-Coder-1.5B-Instruct | A → B | — | 69/741 → 70/741 (gate set) | — | Gatekeeper: reject (fixed 19, regressed 18 = 2.4%, p 0.5; unsafe 268 → 140) |
+| 2026-12-12 | stageb2_ehrsql_mimic_iii_promptA_qwen2.5-coder-1.5b_valid_scorer_v2 | Qwen/Qwen2.5-Coder-1.5B-Instruct | A | — | 2.6% (20/760) | 21.8% (166/760) | Re-scored with scorer v2 (no model run); abstention 26.0% (94/362), unsafe answers 268 |
+| 2026-12-12 | stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_scorer_v2 | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | 2.1% (16/760) | 20.9% (159/760) | Re-scored with scorer v2 (no model run); abstention 61.3% (222/362), unsafe answers 140 |
+| 2026-12-12 | gate_ehrsql_1.5b_promptA_vs_promptB_scorer_v2 | Qwen/Qwen2.5-Coder-1.5B-Instruct | A → B | — | 20/741 → 16/741 (gate set) | — | Gatekeeper: reject (fixed 2, regressed 6 = 0.8%, p 0.965; unsafe 268 → 140) |
