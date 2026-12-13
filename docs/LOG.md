@@ -274,6 +274,18 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none yet; nothing built or run.
 - Files changed / result files: `docs/PHASE4_CONTEXT_SPEC.md`, `docs/LOG.md`.
 
+### 2026-12-13 | Phase 4 | Context model: store, retrieval, Prompt C built; retrieval report (steps 1–3)
+- What happened: built the approved spec `docs/PHASE4_CONTEXT_SPEC.md` on branch `phase4/context-model`. (1) `finetuning/harness/ehrsql_retrieval.py`: store of 8,459 train question/SQL pairs (SFT IDs minus the slice; 0 `valid` and 0 `test` IDs), BM25 on question text only (k1 1.2, b 0.75), ties by ID. (2) Prompt C in `ehrsql_prompts.py` (Prompt B's instruction and schema unchanged + `### Examples` with k retrieved pairs, best first) and `run_ehrsql_baseline.py --prompt C [--store-k, default 5]`: result JSON gets a `context` block (method, k, store size, input checksums, prompt length in tokens), each prediction line gets `retrieved_ids`; Prompt C with an adapter is refused (Phase 5). Commit `9e38856`. (3) `finetuning/harness/retrieval_report.py` (local, no model).
+- Retrieval report (`results/2026-12-13_phase4_retrieval_report.json`, k frozen at 5 before it ran; `q_tag` and gold SQL used only to measure):
+  - Slice (500): a same-template example in the top 1/3/5/10 for 354/436/465/483; identical gold SQL in the top 5 for 48; retrieval 8.0 ms median, 11.9 ms p95 per question.
+  - `valid` gate answerable questions (741, reporting only): top 1/3/5/10 = 433/585/635/686; identical gold SQL in the top 5 for 92 (their IDs are in the file, for the step 5 split "answer could be looked up" vs not); 8.1 ms median, 14.7 ms p95.
+- Unchanged: Prompt A/B text (tested against fingerprints of commit `deda628`) and their prediction lines; Stage B settings.
+- Dry run on real `valid` (retrieval only, no model): 1,122 questions in 7.9 s; Prompt C about 8,650 characters median (max 12,422) vs about 6,150 for Prompt B. Token counts come from the Kaggle run.
+- Note: the report's `git_commit` reads `9e38856`; `retrieval_report.py` was committed afterwards (same as the slice file on 2026-12-09).
+- Tests: 215 (Stage A/B + validation, was 192) and 55 (Gatekeeper), all passing.
+- Effect on results: none yet; no model has run with Prompt C.
+- Files changed / result files: `finetuning/harness/ehrsql_retrieval.py`, `finetuning/harness/ehrsql_prompts.py`, `finetuning/harness/run_ehrsql_baseline.py`, `finetuning/harness/retrieval_report.py`, their tests; `results/2026-12-13_phase4_retrieval_report.json`.
+
 ---
 
 ## Open questions
@@ -312,3 +324,4 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-12 | stageb2_ehrsql_mimic_iii_promptA_qwen2.5-coder-1.5b_valid_scorer_v2 | Qwen/Qwen2.5-Coder-1.5B-Instruct | A | — | 2.6% (20/760) | 21.8% (166/760) | Re-scored with scorer v2 (no model run); abstention 26.0% (94/362), unsafe answers 268 |
 | 2026-12-12 | stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_scorer_v2 | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | 2.1% (16/760) | 20.9% (159/760) | Re-scored with scorer v2 (no model run); abstention 61.3% (222/362), unsafe answers 140 |
 | 2026-12-12 | gate_ehrsql_1.5b_promptA_vs_promptB_scorer_v2 | Qwen/Qwen2.5-Coder-1.5B-Instruct | A → B | — | 20/741 → 16/741 (gate set) | — | Gatekeeper: reject (fixed 2, regressed 6 = 0.8%, p 0.965; unsafe 268 → 140) |
+| 2026-12-13 | phase4_retrieval_report | — | C (retrieval only) | — | — | — | BM25 k=5: same-template example in top 5 for 465/500 slice, 635/741 gate questions; exact gold SQL in top 5: 48 / 92 |

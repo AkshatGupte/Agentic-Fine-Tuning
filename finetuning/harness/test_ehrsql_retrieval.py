@@ -96,3 +96,25 @@ def test_real_store_and_slice_recall_match_spec() -> None:
     assert len(queries) == 500 and not slice_ids & {r["id"] for r in store}
     recall = template_recall(BM25Index(store), queries, [1, 3, 5, 10])
     assert recall == {1: 354, 3: 436, 5: 465, 10: 483}
+
+
+# ---------------------------------------------------------------- retrieval_report.py
+from finetuning.harness.retrieval_report import evaluate_queries, gate_answerable_ids  # noqa: E402
+
+
+def test_evaluate_queries_counts_recall_exact_sql_and_time() -> None:
+    store = [rec("1", "dose of aspirin", "dose"), rec("2", "route of heparin", "route")]
+    store[0]["query"] = "select 'dose aspirin'"
+    index = BM25Index(store)
+    queries = [dict(rec("q1", "aspirin dose please", "dose"), query="select 'dose aspirin'"),
+               dict(rec("q2", "aspirin route", "route"), query="select 'other'")]
+    out = evaluate_queries(index, queries, [1, 2], k=2)
+    assert out["n"] == 2 and out["template_recall_at"] == {"1": 1, "2": 2}
+    assert out["exact_sql_in_top_k"] == {"k": 2, "n": 1, "ids": ["q1"]}
+    assert out["retrieval_ms"] == {"n": 0, "warmup_excluded": 2, "median": None, "p95": None}   # 2 queries, all warm-up
+
+
+def test_gate_answerable_ids_strip_prefix_and_refuse_other_ids() -> None:
+    assert gate_answerable_ids({"answerable": ["ehrsql_valid_a", "ehrsql_valid_b"]}) == {"a", "b"}
+    with pytest.raises(ValueError, match="ehrsql_valid_"):
+        gate_answerable_ids({"answerable": ["ehrsql_test_a"]})
