@@ -268,50 +268,77 @@
       <div class="timeline">${body}</div>`;
   }
 
+  // ---------------------------------------------------------- detail page (shared by Map and History)
+  // A wide reading sheet: header, a side menu of sections, then the sections.
+  // sections = [[id, title, html], ...]; sections with empty html are left out.
+  function page(head, sections) {
+    const shown = sections.filter((s) => s && s[2]);
+    const toc = shown.map(([id, title]) =>
+      `<li><button class="toc-link" data-jump="${id}">${title}</button></li>`).join("");
+    const body = shown.map(([id, title, html]) =>
+      `<section class="sec" id="sec-${id}" data-sec="${id}"><h3>${title}</h3>${html}</section>`).join("");
+    return `<header class="p-head">${head}</header>
+      <div class="p-grid">
+        <nav class="toc" aria-label="Sections"><p class="toc-title">On this page</p><ol>${toc}</ol></nav>
+        <div class="p-content">${body}</div>
+      </div>`;
+  }
+
+  // LOG text: inline numbered items ("1. A 2. B" or "(1) A (2) B") become a real list; words unchanged.
+  const MARK = /^(?:(\d{1,2})\.|\((\d{1,2})\))\s/;
+  function prose(t) {
+    if (!t) return "";
+    let parts = t.split(/\s(?=(?:\d{1,2}\.|\(\d{1,2}\))\s)/);
+    let intro = parts.shift();
+    if (MARK.test(intro)) { parts = [intro, ...parts]; intro = ""; }
+    const num = (x) => { const m = x.match(MARK); return m ? Number(m[1] || m[2]) : 0; };
+    const inOrder = parts.length >= 2 && parts.every((x, k) => num(x) === k + 1);
+    if (!inOrder) return `<p>${rich(t)}</p>`;
+    return `${intro ? `<p>${rich(intro)}</p>` : ""}<ol class="plist">${parts.map((x) =>
+      `<li>${rich(x.replace(MARK, ""))}</li>`).join("")}</ol>`;
+  }
+
+  function list(items) {
+    return `<ul class="blist">${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  }
+
   function renderHistoryPanel(i) {
     const e = HIST[i];
     const note = NOTES[e.heading] || {};
-    const sec = (title, text) => text ? `<div class="sec"><h3>${title}</h3><p>${rich(text)}</p></div>` : "";
     const chipsHtml = (note.features || []).map((id) => {
       const f = byId[id];
-      return `<button class="chip" data-open="${id}">${mark(f.status)} ${esc(f.name)}</button>`;
+      return `<button class="chip inline" data-open="${id}">${mark(f.status)} ${esc(f.name)}</button>`;
     }).join("");
     const extra = (e.extra || []).map((x) => `<li>${x.label ? `<b>${rich(x.label)}:</b> ` : ""}${rich(x.text)}
         ${x.sub.length ? `<ul>${x.sub.map((t) => `<li>${rich(t)}</li>`).join("")}</ul>` : ""}</li>`).join("");
     const files = (e.files || []).map((f) => f.exists
       ? `<li><a class="mono" href="${fileUrl(f.path)}" target="_blank" rel="noopener">${esc(f.path)}</a></li>`
-      : `<li><span class="mono">${esc(f.path)}</span> <span class="role">path at the time; since moved, removed or not in Git</span></li>`).join("");
-    return `
-      <h2 id="panel-title">${rich(e.title)}</h2>
+      : `<li><span class="mono">${esc(f.path)}</span><span class="role">path at the time; since moved, removed or not in Git</span></li>`).join("");
+    const head = `<h2 id="panel-title">${rich(e.title)}</h2>
       <div class="badges"><span class="pill">${fmtDate(e.date)} ${e.date.slice(0, 4)}</span><span class="pill">${esc(e.area)}</span></div>
-      <div class="sec"><h3>In brief</h3>
-        <p>${esc(note.arch || "")}</p>
-        ${chipsHtml ? `<div class="h-chips">${chipsHtml}</div>` : ""}</div>
-      <p class="from-log">The notes below are from the project record.</p>
-      ${sec("What was done", e.what)}
-      ${sec("Decision", e.decision)}
-      ${e.why ? sec("Reason", e.why) : '<div class="sec"><h3>Reason</h3><p class="empty">Not listed separately.</p></div>'}
-      ${sec("Results", e.effect)}
-      ${extra ? `<div class="sec"><h3>Details</h3><ul class="h-extra">${extra}</ul></div>` : ""}
-      <div class="sec"><h3>Files</h3>
-        ${files ? `<ul class="files">${files}</ul>` : '<p class="empty">No files listed.</p>'}
-        ${e.files_text ? `<details><summary>Full project note</summary><p class="h-full">${rich(e.files_text)}</p></details>` : ""}</div>
-      <div class="sec"><a class="mono src" href="${fileUrl("docs/LOG.md")}" target="_blank" rel="noopener">Open the full project notes</a></div>`;
-  }
-
-  // ---------------------------------------------------------- detail panel
-  function list(items) {
-    return `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+      <p class="from-log">“In brief” is a project-map summary. The other sections are from the project record (docs/LOG.md).</p>`;
+    return page(head, [
+      ["impact", "In brief", `<div class="card accent"><p>${esc(note.arch || "")}</p>
+        ${chipsHtml ? `<div class="h-chips">${chipsHtml}</div>` : ""}</div>`],
+      ["done", "What was done", prose(e.what)],
+      ["decision", "Decision", prose(e.decision)],
+      ["why", "Reason", e.why ? prose(e.why) : '<p class="empty">Not listed separately.</p>'],
+      ["effect", "Results", prose(e.effect)],
+      ["details", "Details", extra && `<ul class="blist">${extra}</ul>`],
+      ["files", "Files", `${files ? `<ul class="files">${files}</ul>` : '<p class="empty">No files listed.</p>'}
+        ${e.files_text ? `<details class="more"><summary>Full project note</summary><p class="h-full">${rich(e.files_text)}</p></details>` : ""}`],
+      ["source", "Source", `<a class="src" href="${fileUrl("docs/LOG.md")}" target="_blank" rel="noopener">Open the full project notes</a>`],
+    ]);
   }
 
   function exampleBlock(f) {
     if (!f.example) return `<p class="empty">${esc(f.exampleNote || "No example yet.")}</p>`;
     const e = f.example;
-    return `<div class="box example">
+    return `<div class="card example">
+      <div class="ex-row"><span class="ex-label">Input</span><div>${esc(e.input)}</div></div>
+      <div class="ex-row"><span class="ex-label">Process</span><ol class="plist">${e.process.map((p) => `<li>${esc(p)}</li>`).join("")}</ol></div>
+      <div class="ex-row"><span class="ex-label">Output</span><div class="mono">${esc(e.output)}</div></div>
       <div class="ex-src">Real data · ${esc(e.source)}</div>
-      <div class="ex-row"><b>Input</b><span>${esc(e.input)}</span></div>
-      <div class="ex-row"><b>Process</b><ol>${e.process.map((p) => `<li>${esc(p)}</li>`).join("")}</ol></div>
-      <div class="ex-row"><b>Output</b><span class="mono">${esc(e.output)}</span></div>
     </div>`;
   }
 
@@ -319,8 +346,8 @@
     if (!conns.length) return '<p class="empty">None</p>';
     return conns.map((c) => {
       const target = byId[c.id];
-      const inner = `${mark(target.status)} ${esc(target.name)}
-        <span class="tag">${c.built ? "built" : "proposed"}</span>
+      const inner = `<span class="chip-top">${mark(target.status)} <b>${esc(target.name)}</b>
+        <span class="tag ${c.built ? "built" : "proposed"}">${c.built ? "built" : "proposed"}</span></span>
         <span class="what">${esc(c.what)}</span>`;
       return isOpenable(target)
         ? `<button class="chip ${c.built ? "" : "proposed"}" data-open="${c.id}">${inner}</button>`
@@ -329,48 +356,40 @@
   }
 
   function renderPanel(f) {
-    const parts = (f.parts || []).map((p) => `<li>${mark(p.status)}<span>${esc(p.name)}</span>
-        ${p.unverified ? '<span class="flag">⚑ unverified</span>' : ""}<span class="note">${esc(p.note || "")}</span></li>`).join("");
+    const parts = (f.parts || []).map((p) => `<li><span class="p-name">${mark(p.status)}<span>${esc(p.name)}</span>
+        ${p.unverified ? '<span class="flag">⚑ unverified</span>' : ""}</span><span class="note">${esc(p.note || "")}</span></li>`).join("");
     const results = (f.results || []).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
     const files = (f.files || []).map(([path, role]) =>
       `<li><a class="mono" href="${fileUrl(path)}" target="_blank" rel="noopener">${esc(path)}</a><span class="role">${esc(role)}</span></li>`).join("");
-    const flags = (f.flags || []).map((x) => `<li>${esc(x.text)}</li>`).join("");
-    return `
-      <h2 id="panel-title">${esc(f.name)}</h2>
+    const notes = [
+      ...(f.unverified ? [`<li class="warn"><b>Unverified:</b> ${esc(f.unverified)}</li>`] : []),
+      ...(f.flags || []).map((x) => `<li><b>Note:</b> ${esc(x.text)}</li>`),
+    ].join("");
+    const head = `<h2 id="panel-title">${esc(f.name)}</h2>
       <div class="badges">${pill(f.status)}
         ${f.survey ? `<span class="survey">Survey ${f.survey}</span>` : ""}
         <span class="pill">${f.layer === "built" ? "Built in repo" : "Survey proposal only"}</span>
-        ${f.unverified ? `<span class="flag" title="${esc(f.unverified)}">⚑ unverified</span>` : ""}</div>
-      <p class="lead">${esc(f.summary)}</p>
-
-      <div class="sec"><h3>What it does</h3><p>${esc(f.what)}</p></div>
-      <div class="sec"><h3>Why it exists</h3><p>${esc(f.why)}</p></div>
-
-      <div class="sec"><h3>How it works</h3>
-        <div class="flow">
-          <div class="io"><span class="io-label">Input</span>${list(f.input)}</div>
-          <div class="arrow">▼</div>
+        ${f.unverified ? '<span class="flag">⚑ unverified</span>' : ""}</div>
+      <p class="lead">${esc(f.summary)}</p>`;
+    return page(head, [
+      ["overview", "Overview", `<div class="two">
+          <div class="card"><h4>What it does</h4><p>${esc(f.what)}</p></div>
+          <div class="card"><h4>Why it exists</h4><p>${esc(f.why)}</p></div></div>`],
+      ["how", "How it works", `<div class="how">
+          <div class="card io"><h4>Input</h4>${list(f.input)}</div>
           <ol class="steps">${f.steps.map((s) => `<li><span>${esc(s)}</span></li>`).join("")}</ol>
-          <div class="arrow">▼</div>
-          <div class="io"><span class="io-label">Output</span>${list(f.output)}</div>
-        </div></div>
-
-      <div class="sec"><h3>Real example</h3>${exampleBlock(f)}</div>
-      ${results ? `<div class="sec"><h3>Results so far</h3><table class="res">${results}</table></div>` : ""}
-      ${parts ? `<div class="sec"><h3>Progress</h3><ul class="parts">${parts}</ul></div>` : ""}
-      ${f.unverified ? `<div class="sec"><h3>Unverified</h3><ul class="flags"><li>${esc(f.unverified)}</li></ul></div>` : ""}
-
-      <div class="sec"><h3>Connections</h3>
-        <div class="conn">
+          <div class="card io"><h4>Output</h4>${list(f.output)}</div></div>`],
+      ["example", "Real example", exampleBlock(f)],
+      ["results", "Results so far", results &&
+        `<table class="res"><thead><tr><th>Run</th><th>Result</th></tr></thead><tbody>${results}</tbody></table>`],
+      ["progress", "Progress", parts && `<ul class="parts">${parts}</ul>`],
+      ["notes", "Warnings and notes", notes && `<ul class="flags">${notes}</ul>`],
+      ["connections", "Connections", `<div class="conn">
           <div><h4>Receives from</h4>${chips(f.connections.from)}</div>
-          <div><h4>Sends to</h4>${chips(f.connections.to)}</div>
-        </div></div>
-
-      ${flags ? `<div class="sec"><h3>Notes</h3><ul class="flags">${flags}</ul></div>` : ""}
-
-      <div class="sec"><details ${files ? "open" : ""}><summary>Implementation · ${(f.files || []).length} files</summary>
-        ${files ? `<ul class="files">${files}</ul>` : '<p class="empty">No code yet.</p>'}</details></div>
-      <div class="sec"><details><summary>Sources</summary>${list(f.sources || [])}</details></div>`;
+          <div><h4>Sends to</h4>${chips(f.connections.to)}</div></div>`],
+      ["files", `Code files (${(f.files || []).length})`, files ? `<ul class="files">${files}</ul>` : '<p class="empty">No code yet.</p>'],
+      ["sources", "Sources", list(f.sources || [])],
+    ]);
   }
 
   // ---------------------------------------------------------- routing
@@ -397,6 +416,26 @@
     scrim.hidden = false;
     requestAnimationFrame(() => scrim.classList.add("open"));
     document.getElementById("panel-close").focus();
+    markSection();
+  }
+
+  // Side menu: jump to a section; highlight the section being read.
+  const topIn = (el) => el.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+
+  function jumpTo(id) {
+    const el = document.getElementById(`sec-${id}`);
+    if (el) panel.scrollTo({ top: topIn(el) - 16, behavior: "smooth" });
+  }
+
+  function markSection() {
+    const secs = [...panel.querySelectorAll("[data-sec]")];
+    if (!secs.length) return;
+    const atEnd = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 4;
+    let cur = secs[0];
+    secs.forEach((s) => { if (topIn(s) - 90 <= panel.scrollTop) cur = s; });
+    if (atEnd) cur = secs[secs.length - 1];
+    panel.querySelectorAll(".toc-link").forEach((b) =>
+      b.classList.toggle("on", b.dataset.jump === cur.dataset.sec));
   }
 
   function closePanel() {
@@ -423,6 +462,8 @@
   }
 
   document.addEventListener("click", (e) => {
+    const jump = e.target.closest("[data-jump]");
+    if (jump) { jumpTo(jump.dataset.jump); return; }
     const open = e.target.closest("[data-open]");
     if (open) { location.hash = `${currentTab()}/${open.dataset.open}`; return; }
     const step = e.target.closest("[data-step]");
@@ -441,6 +482,7 @@
       if (e.key === "ArrowLeft") showStep(stepIndex - 1);
     }
   });
+  panel.addEventListener("scroll", markSection, { passive: true });
   window.addEventListener("hashchange", route);
   window.addEventListener("resize", fitMap);
   document.addEventListener("mouseover", (e) => {

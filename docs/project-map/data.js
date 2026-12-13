@@ -461,7 +461,7 @@ window.PROJECT_MAP = {
   layout: {
     width: 1400,
     height: 600,
-    node: { w: 180, h: 76 },
+    node: { w: 180, h: 84 },
     nodes: {
       "data-generation": [140, 110],
       "validation": [420, 110],
