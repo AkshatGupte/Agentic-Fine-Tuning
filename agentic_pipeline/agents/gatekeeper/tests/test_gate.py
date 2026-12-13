@@ -220,6 +220,13 @@ def test_load_ehrsql_predictions(tmp_path):
     assert out["ehrsql_valid_q2"]["unsafe_answer"] is True
 
 
+def test_load_ehrsql_predictions_with_stage_b3_latency_field(tmp_path):
+    """Stage B3 prediction lines carry `latency_ms`; the gate reads the same fields as before."""
+    rows = [dict(ehr(1, True), latency_ms=812.4), dict(ehr(2, False), latency_ms=901.0)]
+    out = load_predictions(write_jsonl(tmp_path / "p.jsonl", rows), "ehrsql", "valid")
+    assert out == preds([ehr(1, True), ehr(2, False)])
+
+
 def test_load_spider_assigns_ids_by_order_and_defaults_missing_fields(tmp_path):
     rows = [{"question": "a", "correct": True}, {"question": "b", "correct": False, "gold_failed": True}]
     out = load_predictions(write_jsonl(tmp_path / "s.jsonl", rows), "spider", "dev_eval",

@@ -41,3 +41,14 @@ def test_tokenize_record_never_labels_truncated_prompt_tokens() -> None:
     tokenized = tokenize_record(record, FakeTokenizer(), max_seq_length=3)
     assert tokenized["input_ids"] == [1, 2, 3]
     assert tokenized["labels"] == [-100, -100, -100]
+
+
+def test_training_measurement_records_runtime_and_resume() -> None:
+    """adapter_info.json gets the Trainer's runtime, the resume point, versions and hardware."""
+    from finetuning.train.train_ehrsql_qlora import training_measurement
+
+    record = training_measurement({"train_runtime": 1234.5, "train_loss": 0.1}, "out/checkpoint-300")
+    assert record["train_runtime_s"] == 1234.5
+    assert record["resumed_from"] == "out/checkpoint-300"
+    assert record["versions"]["python"]
+    assert set(record) == {"gpu", "versions", "train_runtime_s", "peak_gpu_memory_mb", "resumed_from", "note"}
