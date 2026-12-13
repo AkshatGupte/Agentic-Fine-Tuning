@@ -1,6 +1,7 @@
-# Research-metrics report — EHRSQL-paper style scores (spec draft v1)
+# Research-metrics report — EHRSQL-paper style scores (spec v1)
 
-Status: **draft, waiting for the user's approval** (2026-12-13). Handoff §8
+Status: **approved by the user, 2026-12-13**, with the §6 recommendations
+(1a check definitions at the source, 2a full split, 3a report RS(N)). Handoff §8
 step 3. Report only: **never a gate input**; the Gatekeeper rules R1–R5 and
 Stage B settings do not change.
 
