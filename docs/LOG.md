@@ -286,6 +286,42 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none yet; no model has run with Prompt C.
 - Files changed / result files: `finetuning/harness/ehrsql_retrieval.py`, `finetuning/harness/ehrsql_prompts.py`, `finetuning/harness/run_ehrsql_baseline.py`, `finetuning/harness/retrieval_report.py`, their tests; `results/2026-12-13_phase4_retrieval_report.json`.
 
+### 2026-12-13 | Stage B3 | Phase 3 training run: adapter trained (steps 0 → 1,058)
+- What happened: QLoRA adapter trained on the 8,459-record SFT file (8,959 minus the 500-record slice) with the frozen settings (`finetuning/configs/train_ehrsql_qlora.yaml`). Steps 0 → 500 on Colab over several sessions (timeouts); checkpoint-500 uploaded as Kaggle dataset `aft-checkpoint-500`. An interactive Kaggle session reached step 600; it was not used. The final run (Kaggle notebook `stageb3-train`, Save & Run All) resumed from checkpoint-500 and ran steps 500 → 1,058.
+- Checks in the final run: SFT input checksum `MATCH` (`eaad1940…`); filter input 8,959 / slice 500 / output 8,459, output `adc4dd6e…` (same in all sessions); checkpoint `global_step` 500, `max_steps` 1,058, files present.
+- Measurement (`adapter_info.json`): Tesla T4 ×1; `train_runtime_s` 30,227.5 (8 h 24 min, final session only); Kaggle notebook total 8 h 27 min (Kaggle page, user); Colab session times for steps 0 → 500 **not recorded**, so total training time is unknown. Peak GPU memory allocated 6,263.9 MB, reserved 14,694.0 MB; `resumed_from` checkpoint-500; `n_training_examples` 8,459; `git_commit` `deda628`. Versions: python 3.13.16, torch 2.11.0+cu130, transformers 5.20.2, peft 0.21.2, bitsandbytes 0.51.0, accelerate 1.15.0.
+- Training loss (final session): logged values 0.0003–0.002, session mean 0.0009429. Near-zero loss means the training SQL is reproduced; it says nothing about `valid` accuracy.
+- Adapter: `adapter_model.safetensors` SHA-256 `dfe7815f…`; r 16, alpha 32, dropout 0.05, 7 target modules, PEFT 0.21.2. Weights kept outside the repo (`~/AFT_artifacts/`), never committed.
+- Effect on results: none by itself; see the `valid` exam entry below.
+- Files changed / result files: `docs/LOG.md`.
+
+### 2026-12-13 | Stage B3 | Adapter `valid` exam, Prompt B re-run, gate adapter vs Prompt B (Phase 3)
+- What happened: Kaggle Notebook 2 (clones `phase4/context-model` at `9e38856`; T4; same environment as training) ran the adapter on `valid`, a Prompt B re-run, and Prompt C (next entry) in one session. Results imported locally; Prompt B re-run saved under `…_valid_rerun_2026-12-13` so the 2026-10-31 files stay unchanged.
+- Reproduction check: Prompt B re-run vs the v2 re-score of 2026-12-12: all 1,122 `predicted_sql` identical (0 differences); `correct`, `valid`, `unsafe_answer`, `unnecessary_abstention`, `error_type` identical; 16/760. Library versions changed since 2026-10-31 did not change the output. Incumbent kept as the v2 file.
+- Results (`valid`, scorer v2): adapter answerable EX **545/760 (71.7%)**, valid SQL 668/760 (87.9%), abstention 0/362, unsafe answers 362, unnecessary abstentions 0. Prompt B re-run: 16/760 (2.1%), valid SQL 159/760, abstention 222/362, unsafe 140, unnecessary abstentions 64.
+- Cost (T4, batch 1, 4-bit FP4 loader): latency median 9,377 ms / p95 26,426 ms (adapter) vs 6,274 / 10,942 ms (Prompt B); peak GPU memory reserved 2,632 vs 2,554 MB; wall time 12,488.9 s vs 6,835.5 s.
+- Gate (`results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_adapter_valid.json`): gate-set EX 16/741 → 540/741; fixed 525, regressed 1 (0.13%), p 2.4e-156; unsafe 140 → 362 (222 new). **Reject**: passes R1–R4, fails R5. Not `ready_for_human_review`, so no regression review.
+- Lookup split (local, from the retrieval report's 92 gate IDs whose exact gold SQL is in the store's top 5 for that question): adapter 71/92 on those, 469/649 on the rest.
+- Why rejected: `train` has 0 impossible questions, so the adapter never saw `ABSTAIN` as an answer (risk noted in the Phase 4 spec). Rules unchanged.
+- Effect on results: fine-tuning raises answerable EX from 2.1% to 71.7% on `valid`; the incumbent stays Prompt B because of R5. Known limitation: evaluation uses the frozen FP4 loader, training used NF4.
+- Files changed / result files: `results/2026-12-13_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid.jsonl`, `results/2026-12-13_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_rerun_2026-12-13.json`, `results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_rerun_2026-12-13.jsonl`, `results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_adapter_valid.json`.
+
+### 2026-12-13 | Phase 4 | Prompt C `valid` exam and gate vs Prompt B (steps 4–5)
+- What happened: Prompt C (Prompt B + 5 BM25-retrieved train question/SQL pairs, store 8,459) ran on `valid` in Notebook 2, same session and environment as the adapter and the Prompt B re-run. Every prediction line has 5 `retrieved_ids`.
+- Results (`valid`, scorer v2): answerable EX **190/760 (25.0%)**, valid SQL 383/760 (50.4%), abstention 171/362 (47.2%), unsafe answers 191, unnecessary abstentions 79.
+- Cost: prompt length 1,907–3,415 tokens, median 2,391; latency median 6,719 ms / p95 16,870 ms; peak GPU memory allocated 2,638.8 MB, reserved 7,990 MB; wall time 8,379.8 s. No training.
+- Gate (`results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_promptC_k5_valid.json`): gate-set EX 16/741 → 190/741; fixed 179, regressed 5 (0.67%), p 7.0e-47; unsafe 140 → 191 (61 new). **Reject**: passes R1–R4, fails R5. No human review.
+- Lookup split (same 92 IDs): 35/92 correct where the exact gold SQL was among the 5 examples, 155/649 (23.9%) on the rest, so most of the gain does not come from copying.
+- Effect on results: retrieval without training raises answerable EX from 2.1% to 25.0% and keeps about half of Prompt B's correct abstentions (171 vs 222); the adapter is far more accurate (71.7%) but never abstains. Incumbent stays Prompt B. Phase 5 (adapter + retrieval) still needs a spec.
+- Files changed / result files: `results/2026-12-13_phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_valid.json`, `results/predictions/phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_valid.jsonl`, `results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_promptC_k5_valid.json`.
+
+### 2026-12-13 | Plan | Research-metrics report spec approved
+- What happened: one-page spec `docs/RESEARCH_METRICS_SPEC.md` (handoff §8 step 3): a report-only script that scores existing prediction files with EHRSQL-paper style metrics (Rexe, Pexe, F1exe, Pans/Rans/F1ans, RS(0)/RS(10)/RS(N)) plus an "always ABSTAIN" reference row. Never a gate input.
+- Decision / change (user, 2026-12-13): approved with all §6 recommendations: (1a) confirm definitions against EHRSQL's evaluator and the 2024 shared-task scoring code (read-only web read) before building; (2a) full split; (3a) report RS(N).
+- Why: places our runs next to published EHRSQL numbers; refusal and accuracy in one view.
+- Effect on results: none yet; nothing built.
+- Files changed / result files: `docs/RESEARCH_METRICS_SPEC.md`, `docs/LOG.md`.
+
 ---
 
 ## Open questions
@@ -325,3 +361,9 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-12 | stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_scorer_v2 | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | 2.1% (16/760) | 20.9% (159/760) | Re-scored with scorer v2 (no model run); abstention 61.3% (222/362), unsafe answers 140 |
 | 2026-12-12 | gate_ehrsql_1.5b_promptA_vs_promptB_scorer_v2 | Qwen/Qwen2.5-Coder-1.5B-Instruct | A → B | — | 20/741 → 16/741 (gate set) | — | Gatekeeper: reject (fixed 2, regressed 6 = 0.8%, p 0.965; unsafe 268 → 140) |
 | 2026-12-13 | phase4_retrieval_report | — | C (retrieval only) | — | — | — | BM25 k=5: same-template example in top 5 for 465/500 slice, 635/741 gate questions; exact gold SQL in top 5: 48 / 92 |
+| 2026-12-13 | stageb3_train_ehrsql_qlora | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter (trained) | — | — | 8,459 records, 1,058 steps; Colab 0→500 (times not recorded), Kaggle T4 500→1,058 in 30,227.5 s; final loss ~0.001 |
+| 2026-12-13 | stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter | 71.7% (545/760) | 87.9% (668/760) | Scorer v2; abstention 0.0% (0/362), unsafe answers 362; median latency 9.4 s |
+| 2026-12-13 | stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_rerun_2026-12-13 | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | 2.1% (16/760) | 20.9% (159/760) | Re-run in Notebook 2; all 1,122 predictions identical to 2026-10-31 (v2 re-score); median latency 6.3 s |
+| 2026-12-13 | phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | C (k=5) | — | 25.0% (190/760) | 50.4% (383/760) | Scorer v2; abstention 47.2% (171/362), unsafe answers 191; median latency 6.7 s; no training |
+| 2026-12-13 | gate_ehrsql_1.5b_promptB_vs_adapter_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter | 16/741 → 540/741 (gate set) | — | Gatekeeper: reject (fixed 525, regressed 1; fails R5: unsafe 140 → 362) |
+| 2026-12-13 | gate_ehrsql_1.5b_promptB_vs_promptC_k5_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B → C | — | 16/741 → 190/741 (gate set) | — | Gatekeeper: reject (fixed 179, regressed 5; fails R5: unsafe 140 → 191) |
