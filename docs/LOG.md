@@ -322,6 +322,21 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none yet; nothing built.
 - Files changed / result files: `docs/RESEARCH_METRICS_SPEC.md`, `docs/LOG.md`.
 
+### 2026-12-17 | Report | Research metrics (EHRSQL-paper style) on `valid`
+- What happened: built `finetuning/harness/research_metrics.py` + 20 tests from the approved spec `docs/RESEARCH_METRICS_SPEC.md`. Definitions checked first against the source (read-only web read, 2026-12-14): EHRSQL `evaluate.py` (precision/recall/F1 for answerability and execution) and the EHRSQL 2024 shared task `scoring_program/scoring_utils.py` (`reliability_score`, `penalize`); all match the spec. The shared task reports RS(0), RS(5), RS(10), RS(N), so c = 5 was added to the spec. Run on the 5 scorer-v2 `valid` files (no model run; uses the files' `correct` field).
+- Results (`valid`, N = 1,122; 760 answerable, 362 impossible; percent):
+  - Prompt A: Rexe 2.6 (20/760), Pexe 2.0 (20/1,012), F1exe 2.3, Pans 73.5, Rans 97.9, F1ans 84.0, RS(0) 10.2, RS(5) −431.9, RS(10) −874.0.
+  - Prompt B (v2 file and Notebook 2 re-run, identical): Rexe 2.1 (16/760), Pexe 1.9 (16/836), F1exe 2.0, Pans 83.3, Rans 91.6, F1ans 87.2, RS(0) 21.2, RS(5) −344.2, RS(10) −709.6.
+  - Prompt C (k 5): Rexe 25.0 (190/760), Pexe 21.8 (190/872), F1exe 23.3, Pans 78.1, Rans 89.6, F1ans 83.5, RS(0) 32.2 (361/1,122), RS(5) −271.7, RS(10) −575.7.
+  - Adapter: Rexe 71.7 (545/760), Pexe 48.6 (545/1,122), F1exe 57.9, Pans 67.7, Rans 100.0, F1ans 80.8, RS(0) 48.6, RS(5) −208.6, RS(10) −465.7.
+  - Always ABSTAIN (reference, no model): RS(c) 32.3 (362/1,122) for every c.
+  - RS(N) is strongly negative for every run (one mistake costs N); values in the file.
+- Reading: on RS(0) only the adapter beats "always ABSTAIN" (48.6 vs 32.3); Prompt C ties it (32.2). With any penalty for wrong answers (RS(5), RS(10)) every model scores far below "always ABSTAIN", because each gives hundreds of wrong or unsafe answers. Same conclusion as the R5 gate failures: refusal is the open problem.
+- Not comparable one-to-one with the EHRSQL paper (Table 5, T5-base on MIMIC-III test: F1ans 80.3 → 91.4, F1exe 76.6 → 89.9) or the shared task: different comparison rule, refusal method, split and model (written into the report's `comparability` note).
+- Note: the re-run's result JSON keeps the original `run_name`; the file paths in the report tell the two Prompt B rows apart.
+- Effect on results: report only; no gate or setting changed.
+- Files changed / result files: `finetuning/harness/research_metrics.py`, `finetuning/harness/test_research_metrics.py` (tests 235 + 55 passing), `docs/RESEARCH_METRICS_SPEC.md` (RS(5)), `results/2026-12-17_research_metrics_valid_promptA_B_adapter_promptC.json`.
+
 ---
 
 ## Open questions
@@ -367,3 +382,4 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-13 | phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | C (k=5) | — | 25.0% (190/760) | 50.4% (383/760) | Scorer v2; abstention 47.2% (171/362), unsafe answers 191; median latency 6.7 s; no training |
 | 2026-12-13 | gate_ehrsql_1.5b_promptB_vs_adapter_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter | 16/741 → 540/741 (gate set) | — | Gatekeeper: reject (fixed 525, regressed 1; fails R5: unsafe 140 → 362) |
 | 2026-12-13 | gate_ehrsql_1.5b_promptB_vs_promptC_k5_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B → C | — | 16/741 → 190/741 (gate set) | — | Gatekeeper: reject (fixed 179, regressed 5; fails R5: unsafe 140 → 191) |
+| 2026-12-17 | research_metrics_valid_promptA_B_adapter_promptC | Qwen/Qwen2.5-Coder-1.5B-Instruct | A, B, C | QLoRA adapter (one row) | Rexe = EX | — | Report only. RS(0): A 10.2, B 21.2, C 32.2, adapter 48.6, always-ABSTAIN 32.3; F1ans: 84.0 / 87.2 / 83.5 / 80.8 |
