@@ -337,6 +337,24 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: report only; no gate or setting changed.
 - Files changed / result files: `finetuning/harness/research_metrics.py`, `finetuning/harness/test_research_metrics.py` (tests 235 + 55 passing), `docs/RESEARCH_METRICS_SPEC.md` (RS(5)), `results/2026-12-17_research_metrics_valid_promptA_B_adapter_promptC.json`.
 
+### 2026-12-18 | Plan | Phase 5 spec approved: Prompt B decides, adapter writes
+- What happened: Phase 3 (adapter) and Phase 4 (Prompt C) were both rejected on R5 only. Research metrics show Prompt B best at deciding when to answer (F1ans 87.2) and the adapter best at writing SQL (Rexe 71.7). Spec `docs/PHASE5_ROUTER_SPEC.md`: the base model with Prompt B decides answer/ABSTAIN; if it answers, the adapter (Prompt B) writes the SQL. Scratch calculation from the committed prediction files (greedy, so exact): 506/760 EX, unsafe 140 (same IDs as Prompt B), RS(0) 64.9; gate preview 505/741, fixed 490, regressed 1, passes R1–R5.
+- Decision / change (user, 2026-12-18): (1a) two-step B → adapter; (2a) offline combine + gate first, then one Kaggle run to confirm and measure; (3a) continue on `phase4/context-model`. The original Phase 5 hybrid (adapter + retrieved examples) is not built now.
+- Why: combines the two measured strengths without training; first candidate that could pass all gate rules.
+- Honesty note: the design was chosen after looking at `valid` results; `test` (Phase 7) is the real check.
+- Effect on results: none yet; nothing built.
+- Files changed / result files: `docs/PHASE5_ROUTER_SPEC.md`, `docs/LOG.md`.
+
+### 2026-12-18 | Phase 5 | Offline two-step result (Prompt B decides, adapter writes) and gate (steps 1–2)
+- What happened: built `finetuning/harness/combine_router.py` + 12 tests (spec `docs/PHASE5_ROUTER_SPEC.md` §3.1): from two scored scorer-v2 files it keeps the router's line where the router wrote ABSTAIN, else the writer's line; adds `route` and `router_sql`; runs locally on the saved files. Router = Prompt B v2 file, writer = adapter file (both greedy, so the combination is exact).
+- Results (`valid`, scorer v2): answerable EX **506/760 (66.6%)**; correct abstentions 222/362; unsafe answers 140 (the same IDs as Prompt B); unnecessary abstentions 64; 836 questions routed to the adapter.
+- Research metrics: Rexe 66.6, Pexe 60.5 (506/836), F1exe 63.4, Pans 83.3, Rans 91.6, F1ans 87.2, RS(0) 64.9, RS(5) −82.2, RS(10) −229.2 (always-ABSTAIN 32.3).
+- Gate vs Prompt B (`results/2026-12-18_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid_offline.json`): gate-set EX 16/741 → 505/741; fixed 490, regressed 1 (0.13%), p 7.7e-146; unsafe 140 → 140, new unsafe 0. **ready_for_human_review**: passes R1–R5. First candidate to pass all rules.
+- Regressed ID for review: `97b2f499be0b6d5c7e56c558` ("…patients who had a skull plate insertion procedure completed two times in 2103?"). Checked locally (read-only, scorer v2 rewrite): gold returns `[(0,)]`; Prompt B's SQL uses an invented code (`'SKULL_PLATE_INSERTION'`) and 2021 dates and also returns `[(0,)]`, a coincidental match; the adapter's SQL follows the gold structure but groups by patient and returns no rows (`[]`), so it is scored wrong. Promotion decision: pending, user.
+- Honesty note: design chosen after looking at `valid`; `test` (Phase 7) is the real check. Latency and memory of the two-step system are measured in the Kaggle run (step 4).
+- Effect on results: candidate for incumbent, subject to human review and the Kaggle confirmation run.
+- Files changed / result files: `finetuning/harness/combine_router.py`, `finetuning/harness/test_combine_router.py` (tests 247 + 55 passing); `results/2026-12-18_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline.json`, `results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline.jsonl`, `results/2026-12-18_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid_offline.json`, `results/2026-12-18_research_metrics_valid_routerB_adapter_offline.json`.
+
 ---
 
 ## Open questions
@@ -383,3 +401,4 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-13 | gate_ehrsql_1.5b_promptB_vs_adapter_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter | 16/741 → 540/741 (gate set) | — | Gatekeeper: reject (fixed 525, regressed 1; fails R5: unsafe 140 → 362) |
 | 2026-12-13 | gate_ehrsql_1.5b_promptB_vs_promptC_k5_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B → C | — | 16/741 → 190/741 (gate set) | — | Gatekeeper: reject (fixed 179, regressed 5; fails R5: unsafe 140 → 191) |
 | 2026-12-17 | research_metrics_valid_promptA_B_adapter_promptC | Qwen/Qwen2.5-Coder-1.5B-Instruct | A, B, C | QLoRA adapter (one row) | Rexe = EX | — | Report only. RS(0): A 10.2, B 21.2, C 32.2, adapter 48.6, always-ABSTAIN 32.3; F1ans: 84.0 / 87.2 / 83.5 / 80.8 |
+| 2026-12-18 | phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline | Qwen/Qwen2.5-Coder-1.5B-Instruct | B (router) → B + adapter | QLoRA adapter | 66.6% (506/760) | — | Offline combination of two scored runs; abstention 222/362, unsafe 140; gate vs Prompt B: ready_for_human_review (505/741, fixed 490, regressed 1); RS(0) 64.9 |
