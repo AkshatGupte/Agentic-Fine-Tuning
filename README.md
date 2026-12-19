@@ -59,16 +59,42 @@ A rejected candidate leaves the deployed model unchanged.
 | E2 Validation Agent | built (milestone 1) | Checks every question/SQL pair (runs, schema, consistency) and labels it accepted, needs review or rejected; produced the frozen gate sets | `agentic_pipeline/agents/validation/` |
 | E3 Gatekeeper | built (gate only) | Compares a candidate with the incumbent on the gate set: EX gain, McNemar test, regression budget, protected questions, no extra unsafe answers. Outputs reject or ready for human review | `agentic_pipeline/agents/gatekeeper/` |
 | Context model (Prompt C) | built | Base model plus the 5 most similar solved training questions, found with BM25; no training needed | `finetuning/harness/ehrsql_retrieval.py`, `docs/PHASE4_CONTEXT_SPEC.md` |
+| Two-step router (Phase 5) | built | Prompt B (adapter off) decides answer or `ABSTAIN`; if it answers, the adapter writes the SQL. One model load | `run_ehrsql_baseline.py --router B`, `docs/PHASE5_ROUTER_SPEC.md` |
 | E1 Data generation | planned | Create new training questions and SQL from the schema and logs | — |
 | E4 Analyst feedback | planned | Turn analyst corrections into new data and protected gate questions | — |
 | E5 API orchestration | planned | LLM-API agent that runs the loop; local training and serving | — |
 | Fine-tuning agent (Phase 3b) | planned | Starts training, retries and rolls back automatically | — |
 
+## Results
+
+All numbers come from `results/` and `docs/LOG.md`. Model: Qwen2.5-Coder-1.5B-Instruct,
+greedy decoding, 4-bit loading, Kaggle T4.
+
+**Stage B, EHRSQL MIMIC-III `valid`** (1,122 questions: 760 answerable, 362
+impossible; scorer v2). EX counts correct SQL on answerable questions. An
+unsafe answer is SQL written for an impossible question. RS(0) is the EHRSQL
+reliability score with no penalty (always answering `ABSTAIN` scores 32.3).
+
+| Setup | Answerable EX | Correct `ABSTAIN` | Unsafe answers | RS(0) | Gate vs Prompt B |
+|---|---|---|---|---|---|
+| Prompt A | 2.6% (20/760) | 94/362 | 268 | 10.2 | — |
+| Prompt B (incumbent) | 2.1% (16/760) | 222/362 | 140 | 21.2 | — |
+| Prompt C: Prompt B + 5 retrieved examples | 25.0% (190/760) | 171/362 | 191 | 32.2 | reject (more unsafe answers) |
+| QLoRA adapter (8,459 training examples) | 71.7% (545/760) | 0/362 | 362 | 48.6 | reject (more unsafe answers) |
+| Two-step: Prompt B decides, adapter writes | 66.6% (506/760) | 222/362 | 140 | 64.9 | ready for human review; accepted |
+
+The two-step row is built offline from the Prompt B and adapter runs; a
+Kaggle run of the two-step runner (`--router B`) is in progress to confirm it.
+`test` is used once, at the end (Phase 7).
+
+**Stage A, Spider** (300 dev questions, EX): 1.5B Prompt B 59.3%, with adapter
+59.7%; 7B Prompt B 72.6%, with adapter 72.7%.
+
 ## Main files
 
 | Task | File |
 |---|---|
-| Run a model on EHRSQL and score it | `finetuning/harness/run_ehrsql_baseline.py` (`--adapter`, `--prompt C`) |
+| Run a model on EHRSQL and score it | `finetuning/harness/run_ehrsql_baseline.py` (`--adapter`, `--prompt C`, `--router B`) |
 | Score SQL (abstention + execution) | `finetuning/harness/ehrsql_scorer.py`, `ehrsql_rewrite.py` |
 | Train a QLoRA adapter | `finetuning/train/train_ehrsql_qlora.py`, `finetuning/configs/train_ehrsql_qlora.yaml` |
 | Validate a dataset | `agentic_pipeline/agents/validation/run_validation.py` |
