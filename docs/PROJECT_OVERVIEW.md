@@ -7,6 +7,7 @@ into SQL for one organization's database.
 > `CLAUDE.md`, `docs/PROTOCOL.md`, `docs/STAGE_B_PROTOCOL.md`, `docs/LOG.md`,
 > `agentic_pipeline/`). All numbers come from `docs/LOG.md` and `results/`.
 > The task list is in [`FEATURES_AND_TASKS.md`](FEATURES_AND_TASKS.md).
+> Updated 2026-12-19 (Stage B results, status).
 
 ---
 
@@ -129,7 +130,7 @@ domain: hospital records.
   supplied database (missing columns); they are excluded the same way in every
   run (`finetuning/configs/ehrsql.yaml`).
 
-**Results so far** (1.5B model):
+**Results so far** (1.5B model), scorer v1 (before 2026-12-12):
 
 | Run | Answerable EX | Valid SQL | Correct abstention | Unsafe answers |
 |---|---|---|---|---|
@@ -137,8 +138,21 @@ domain: hospital records.
 | Prompt B, validation (frozen) | 9.3% (70/756) | 20.9% (159/760) | 61.3% (222/362) | 140 |
 | Prompt B, test | 9.0% (107/1,194) | 21.0% (251/1,198) | 39.5% (232/588) | 356 |
 
-Training data is prepared (8,959 of 9,318 examples fit in 2,048 tokens) and
-the trainer is written. **The QLoRA training run has not happened yet.**
+Since 2026-12-12 every run is scored with **scorer v2**, which applies
+EHRSQL's official SQL rewrite before comparing results. Validation, scorer v2
+(1.5B model):
+
+| Run | Answerable EX | Correct abstention | Unsafe answers |
+|---|---|---|---|
+| Prompt A | 2.6% (20/760) | 94/362 | 268 |
+| Prompt B (frozen) | 2.1% (16/760) | 222/362 | 140 |
+| Prompt C (Prompt B + 5 retrieved train examples, no training) | 25.0% (190/760) | 171/362 | 191 |
+| Adapter (QLoRA, Prompt B) | 71.7% (545/760) | 0/362 | 362 |
+| Two-step: Prompt B decides, adapter writes (offline) | 66.6% (506/760) | 222/362 | 140 |
+
+The adapter was trained in Phase 3 (8,459 records, 1,058 steps). The two-step
+setup is the first candidate to pass the Gatekeeper; a Kaggle confirmation run
+is in progress.
 
 ### 4.3 Validation Agent: survey component E2 (in development)
 
@@ -223,7 +237,7 @@ An interactive diagram is in `walkthrough-validation-architecture.html`.
 | `finetuning/` | Stage A/B: `harness/` (prompts, generation, scorers, baselines), `train/` (data builders, QLoRA trainers, adapter evaluation), `configs/`, `scripts/`, `data/` (prep scripts). |
 | `data/` | Data only: `splits/` holds the fixed Spider samples; `raw/` (datasets) is not in Git. |
 | `results/` | One JSON per run, and per-example predictions. |
-| `agentic_pipeline/` | The survey's agents, one folder each. Now: `agents/validation/`. |
+| `agentic_pipeline/` | The survey's agents, one folder each. Now: `agents/validation/`, `agents/gatekeeper/`. |
 | `handoff/` | Notes for continuing work in a new session. |
 
 ## 7. Working rules
@@ -242,14 +256,15 @@ An interactive diagram is in `walkthrough-validation-architecture.html`.
 - **Honesty:** no invented results; the survey framework is described as
   proposed until it is built and measured.
 
-## 8. Current status and next steps (2026-12-08)
+## 8. Current status and next steps (2026-12-19)
 
 | Part | Status | Next |
 |---|---|---|
 | Stage A (Spider) | Complete | — |
-| Stage B (EHRSQL) | Baselines done; SFT data and trainer ready | Run QLoRA training, evaluate the adapter on test (B3); optional 7B (B4) |
-| Validation Agent (E2) | M1 done (2026-12-08) | Two rule decisions, then M2 (label quality, leakage) or M3 (meaning checks) |
-| Data generation (E1), Gatekeeper (E3), Feedback (E4) | Planned | Not started; each gets its own folder and branch when work starts |
+| Stage B (EHRSQL) | Phases 3 (adapter) and 4 (Prompt C) done on `valid`; Phase 5 (two-step) at step 4, the Kaggle run | Phase 6: freeze configs; Phase 7: one final run on `test` |
+| Validation Agent (E2) | M1 done (2026-12-08) | M3 (meaning checks) is Phase 8 |
+| Gatekeeper (E3) | Built (55 tests); gates every candidate against Prompt B | — |
+| Data generation (E1), Feedback (E4) | Planned | Not started; each gets its own folder and branch when work starts |
 
 ## 9. Sources in this repository
 
