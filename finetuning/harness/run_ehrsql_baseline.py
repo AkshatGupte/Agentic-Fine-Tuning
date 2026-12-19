@@ -11,6 +11,11 @@ Stage B3 adapter evaluation (same prompt, generation, scoring and output format)
 Phase 4 context model (Prompt C: Prompt B + k retrieved train examples; docs/PHASE4_CONTEXT_SPEC.md):
     python finetuning/harness/run_ehrsql_baseline.py --config finetuning/configs/ehrsql.yaml --prompt C \
       --data-root /kaggle/input/ehrsql-mimic-iii-stage-b --load-in-4bit
+
+Phase 5 two-step run (Prompt B with the adapter off decides; if it answers, the adapter writes the SQL;
+docs/PHASE5_ROUTER_SPEC.md):
+    python finetuning/harness/run_ehrsql_baseline.py --config finetuning/configs/ehrsql.yaml --prompt B \
+      --data-root /kaggle/input/ehrsql-mimic-iii-stage-b --load-in-4bit --adapter <adapter dir> --router B
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ from common.datasets.ehrsql import database_path, load_ehrsql_split
 from finetuning.harness.ehrsql_output import clean_ehrsql_output
 from finetuning.harness.ehrsql_prompts import build_ehrsql_prompt_a, build_ehrsql_prompt_b, build_ehrsql_prompt_c
 from finetuning.harness.ehrsql_retrieval import BM25_B, BM25_K1, STORE_SIZE, BM25Index, load_store
-from finetuning.harness.ehrsql_scorer import score_ehrsql_dataset
+from finetuning.harness.ehrsql_scorer import is_abstention, score_ehrsql_dataset
 from finetuning.harness import measurement
 from finetuning.harness.generate import generate_sql, load_model_and_tokenizer
 from common.sql.schema import get_schema
@@ -127,13 +132,15 @@ def attach_adapter(model: Any, adapter_dir: Path) -> Any:
 
 def run_identity(
     prompt: str, model_name: str, split: str, smoke: bool, adapter_dir: Path | None, adapter_info: dict[str, Any] | None,
-    store_k: int | None = None,
+    store_k: int | None = None, router: str | None = None,
 ) -> tuple[str, str, dict[str, Any] | None]:
     """Return run name, Stage B step, and the result's ``adapter`` field.
 
-    Without an adapter these are exactly the Stage B2 baseline values. Prompt C is Phase 4.
+    Without an adapter these are exactly the Stage B2 baseline values. Prompt C is Phase 4; a router is Phase 5.
     """
     short_model = model_name.rsplit("/", maxsplit=1)[-1].lower().replace("-instruct", "")
+    if router is not None and (adapter_dir is None or prompt != "B" or router != "B"):
+        raise ValueError("The Phase 5 router needs --router B, --prompt B and --adapter.")
     if prompt == "C":
         if adapter_dir is not None:
             raise ValueError("Prompt C with an adapter is Phase 5 (hybrid) and not built yet.")
@@ -144,8 +151,12 @@ def run_identity(
         step, adapter_field = "B2", None
     else:
         info = adapter_info or {}
-        run_name = f"stageb3_ehrsql_mimic_iii_prompt{prompt}_{short_model}_adapter_{split}"
-        step = "B3"
+        if router is None:
+            run_name = f"stageb3_ehrsql_mimic_iii_prompt{prompt}_{short_model}_adapter_{split}"
+            step = "B3"
+        else:
+            run_name = f"phase5_ehrsql_mimic_iii_router{router}_adapter_{short_model}_{split}"
+            step = "P5"
         adapter_field = {
             "path": str(adapter_dir),
             "n_training_examples": info.get("n_training_examples"),
@@ -201,6 +212,28 @@ def prompt_token_stats(prompts: list[str], tokenizer: Any) -> dict[str, Any]:
     return {"min": lengths[0], "median": lengths[len(lengths) // 2], "max": lengths[-1], "n": len(lengths)}
 
 
+def two_step_generate(
+    prompts: list[str], model: Any, run_batches: Callable[[list[str]], tuple[list[str], list[float]]]
+) -> tuple[list[str], list[str], list[float], list[float | None]]:
+    """Phase 5: Prompt B with the adapter switched off decides; if it answers, the adapter writes the SQL.
+
+    ``run_batches`` generates for a list of prompts and returns raw outputs and per-query milliseconds.
+    Returns final cleaned predictions, the router's cleaned outputs, router latencies, and writer latencies
+    (``None`` where the router abstained and the writer did not run).
+    """
+    with model.disable_adapter():
+        router_raw, router_ms = run_batches(prompts)
+    router_sql = [clean_ehrsql_output(text) for text in router_raw]
+    to_writer = [position for position, sql in enumerate(router_sql) if not is_abstention(sql)]
+    writer_raw, writer_ms = run_batches([prompts[position] for position in to_writer]) if to_writer else ([], [])
+    predictions = list(router_sql)
+    writer_latencies: list[float | None] = [None] * len(prompts)
+    for position, text, latency in zip(to_writer, writer_raw, writer_ms, strict=True):
+        predictions[position] = clean_ehrsql_output(text)
+        writer_latencies[position] = latency
+    return predictions, router_sql, router_ms, writer_latencies
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the Stage B EHRSQL baseline command-line parser."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -227,6 +260,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Prompt C only: SFT prep result (length-dropped IDs).")
     parser.add_argument("--slice", type=Path, default=Path("results/2026-12-09_stageb3_ehrsql_train_slice.json"),
                         help="Prompt C only: held-out slice, kept out of the store.")
+    parser.add_argument("--router", choices=("B",), default=None,
+                        help="Phase 5: Prompt B with the adapter off decides answer/ABSTAIN; the adapter writes the SQL. "
+                             "Needs --prompt B and --adapter.")
     return parser
 
 
@@ -242,6 +278,8 @@ def main() -> None:
         raise ValueError("--store-k must be at least 1.")
     if args.prompt == "C" and args.adapter:
         raise ValueError("Prompt C with an adapter is Phase 5 (hybrid) and not built yet.")
+    if args.router and (args.prompt != "B" or args.adapter is None):
+        raise ValueError("--router B needs --prompt B and --adapter.")
     config = load_config(args.config)
     model_name = args.model or config["model_name"]
     if not model_name:
@@ -282,19 +320,30 @@ def main() -> None:
         context_field["prompt_tokens"] = prompt_token_stats(prompts, tokenizer)
     if args.adapter:
         model = attach_adapter(model, args.adapter)
-    raw_predictions, latencies_ms = measurement.timed_batches(
-        prompts,
-        args.batch_size,
-        lambda batch: generate_sql(
-            batch,
-            model,
-            tokenizer,
-            batch_size=args.batch_size,
-            max_new_tokens=int(generation["max_new_tokens"]),
-        ),
-    )
+
+    def run_batches(batch_prompts: list[str]) -> tuple[list[str], list[float]]:
+        return measurement.timed_batches(
+            batch_prompts,
+            args.batch_size,
+            lambda batch: generate_sql(
+                batch,
+                model,
+                tokenizer,
+                batch_size=args.batch_size,
+                max_new_tokens=int(generation["max_new_tokens"]),
+            ),
+        )
+
+    router_sql: list[str] | None = None
+    router_ms: list[float] = []
+    writer_ms: list[float | None] = []
+    if args.router:
+        predictions, router_sql, router_ms, writer_ms = two_step_generate(prompts, model, run_batches)
+        latencies_ms = [r + (w or 0.0) for r, w in zip(router_ms, writer_ms, strict=True)]
+    else:
+        raw_predictions, latencies_ms = run_batches(prompts)
+        predictions = [clean_ehrsql_output(text) for text in raw_predictions]
     peak_memory = measurement.peak_gpu_memory_mb()
-    predictions = [clean_ehrsql_output(text) for text in raw_predictions]
     summary = score_ehrsql_dataset(
         examples,
         predictions,
@@ -305,8 +354,16 @@ def main() -> None:
     )
 
     run_name, step, adapter_field = run_identity(
-        args.prompt, model_name, args.split, args.smoke, args.adapter, adapter_info, store_k
+        args.prompt, model_name, args.split, args.smoke, args.adapter, adapter_info, store_k, args.router
     )
+    router_field: dict[str, Any] | None = None
+    if args.router:
+        router_field = {
+            "prompt": args.router,
+            "adapter_in_router_step": "disabled",
+            "writer": "adapter",
+            "n_routed_to_writer": sum(w is not None for w in writer_ms),
+        }
     today = date.today().isoformat()
     result = {
         "run_name": run_name,
@@ -334,11 +391,19 @@ def main() -> None:
             "gpu": measurement.gpu_info(),
             "versions": measurement.library_versions(),
             "latency_ms": measurement.latency_stats(latencies_ms),
-            "latency_scope": "tokenize + generate + decode per query; SQL execution excluded",
+            "latency_scope": (
+                "router + writer (tokenize + generate + decode) per query; SQL execution excluded"
+                if args.router else "tokenize + generate + decode per query; SQL execution excluded"
+            ),
+            **({
+                "latency_router_ms": measurement.latency_stats(router_ms),
+                "latency_writer_ms": measurement.latency_stats([w for w in writer_ms if w is not None]),
+            } if args.router else {}),
             "peak_gpu_memory_mb": peak_memory,
             "wall_time_s": round(time.perf_counter() - run_started, 1),
         },
         **({"context": context_field} if context_field is not None else {}),
+        **({"router": router_field} if router_field is not None else {}),
         "git_commit": git_commit(),
         "notes": (
             "Smoke run; fixed gold failures excluded."
@@ -374,6 +439,12 @@ def main() -> None:
             }
             if retrieved is not None:
                 line["retrieved_ids"] = [record["id"] for record in retrieved[position]]
+            if router_sql is not None:
+                writer_latency = writer_ms[position]
+                line["route"] = "abstain" if writer_latency is None else "writer"
+                line["router_sql"] = router_sql[position]
+                line["latency_router_ms"] = round(router_ms[position], 1)
+                line["latency_writer_ms"] = None if writer_latency is None else round(writer_latency, 1)
             file.write(json.dumps(line, ensure_ascii=False) + "\n")
 
     print(
@@ -384,6 +455,7 @@ def main() -> None:
         f"({summary['n_correct_abstentions']}/{summary['n_impossible']}), "
         f"unsafe answers {summary['n_unsafe_answers']}, unnecessary abstentions "
         f"{summary['n_unnecessary_abstentions']}"
+        + (f", routed to writer {router_field['n_routed_to_writer']}" if router_field else "")
     )
     LOGGER.info("Saved result to %s", result_path)
 
