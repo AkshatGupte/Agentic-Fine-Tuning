@@ -83,8 +83,10 @@ reliability score with no penalty (always answering `ABSTAIN` scores 32.3).
 | QLoRA adapter (8,459 training examples) | 71.7% (545/760) | 0/362 | 362 | 48.6 | reject (more unsafe answers) |
 | Two-step: Prompt B decides, adapter writes | 66.6% (506/760) | 222/362 | 140 | 64.9 | ready for human review; accepted |
 
-The two-step row is built offline from the Prompt B and adapter runs; a
-Kaggle run of the two-step runner (`--router B`) is in progress to confirm it.
+The two-step row comes from a Kaggle run of `--router B` (one model load). It
+matches the offline combination of the Prompt B and adapter runs on all 1,122
+questions. Median time per question: 14.5 s (Prompt B alone 6.3 s, adapter
+alone 9.4 s); peak GPU memory 1,700 MB.
 `test` is used once, at the end (Phase 7).
 
 **Stage A, Spider** (300 dev questions, EX): 1.5B Prompt B 59.3%, with adapter
