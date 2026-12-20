@@ -372,6 +372,11 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: the two-step setup (Prompt B decides, adapter writes) is confirmed on `valid` and is the leading candidate for the Phase 6 freeze. It is about 2.3× slower per question than Prompt B alone (median). `test` is still unused (Phase 7).
 - Files changed / result files: `results/2026-12-19_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.json`, `results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl`, `results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json`, `results/2026-12-20_research_metrics_valid_routerB_adapter.json`, `docs/LOG.md`, `README.md`.
 
+### 2026-12-20 | Plan | Phase 6 (freeze) decisions
+- Decision (user, 2026-12-20, "lets go with ur recommendation"): (1) all four setups answer `test` once in Phase 7: Prompt B, Prompt C (k 5), adapter, two-step (Prompt B decides, adapter writes). (2) Winning rule, fixed before any `test` answer exists: the two-step setup wins if it beats Prompt B on answerable EX with a significant one-sided McNemar test (p < 0.05) **and** has no more unsafe answers than Prompt B; research metrics (RS, F1ans, …) are reported only. (3) The two-step `test` result is built offline with `combine_router.py` from the Prompt B and adapter `test` runs (exact on `valid`: 0 differences in 1,122 questions); its latency is reported as router + writer from those runs. (4) Validation M3 stays in Phase 8; it does not run before the freeze.
+- Next: write `docs/PHASE6_FREEZE.md` (setups, commits, prompt/adapter/store checksums, settings, winning rule, report contents, run order with a Prompt B reproduction check on `test`), user approval, commit. Nothing is run on `test` in Phase 6.
+- Files changed / result files: `docs/LOG.md`.
+
 ---
 
 ## Open questions
