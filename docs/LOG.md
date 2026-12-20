@@ -377,6 +377,13 @@ Keep entries short. Newest entry at the bottom.
 - Next: write `docs/PHASE6_FREEZE.md` (setups, commits, prompt/adapter/store checksums, settings, winning rule, report contents, run order with a Prompt B reproduction check on `test`), user approval, commit. Nothing is run on `test` in Phase 6.
 - Files changed / result files: `docs/LOG.md`.
 
+### 2026-12-20 | Plan | Phase 6 freeze document written; open points decided
+- What happened: `docs/PHASE6_FREEZE.md` written: the four `test` setups and how each is produced, code commit check (`da12101`), prompt fingerprints, adapter / retrieval-store / data checksums (SHA-256, measured locally; `test.json` `fdf73447…`, 1,786 questions, 588 impossible), frozen settings, the winning rule word for word, report contents, Kaggle run order. Nothing run on `test`.
+- Decision / change (user, 2026-12-20): (1a) McNemar and unsafe comparison on `test` via a new report-only script `final_exam_compare.py` (Gatekeeper unchanged; spec first); (2a) full split, 1,198 answerable + 588 impossible; (3) the Prompt B re-run writes to the same path as the 2026-11-08 `test` predictions: the old file is renamed in the Kaggle clone before the run, new files imported as `…_test_rerun_<date>`; (3a) any Prompt B reproduction difference stops all further `test` runs until the user decides; (4a) error analysis: 40 failures per setup, seed 42, after the winning-rule result is logged.
+- Honesty note (in the document): the two-step setup's unsafe answers equal Prompt B's by construction (same router), so that half of the rule checks reproduction only.
+- Next: one-page spec for `final_exam_compare.py`.
+- Files changed / result files: `docs/PHASE6_FREEZE.md`, `docs/LOG.md`.
+
 ---
 
 ## Open questions
