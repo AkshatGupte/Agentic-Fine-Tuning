@@ -384,6 +384,13 @@ Keep entries short. Newest entry at the bottom.
 - Next: one-page spec for `final_exam_compare.py`.
 - Files changed / result files: `docs/PHASE6_FREEZE.md`, `docs/LOG.md`.
 
+### 2026-12-20 | Phase 6 | Final-exam comparison script built (`final_exam_compare.py`)
+- What happened: spec `docs/FINAL_EXAM_COMPARE_SPEC.md` approved by the user (2026-12-20) and built. `finetuning/harness/final_exam_compare.py` pairs Prompt B and one candidate file (scorer v2, full split), counts fixed / regressed answerable questions, computes the exact one-sided McNemar p with the Gatekeeper's own `mcnemar_one_sided_p` (imported from `gate.py`), compares unsafe answers on impossible questions, and prints the winning-rule verdict (`wins` / `does_not_win`, failing condition named). Refuses `test` without `--allow-test`, scorer ≠ v2, split mismatch, line count ≠ split size (1,122 / 1,786), duplicate or different IDs, `is_impossible` mismatch, gold failures. Output `results/YYYY-MM-DD_final_compare_<split>_<label>.json`, never overwritten. Report only; Gatekeeper, scorer, runner unchanged.
+- Self-check (test, `valid` only): Prompt B v2 file and the Phase 5 Kaggle two-step file trimmed to the frozen gate set (741 + 362) give exactly the Gatekeeper's numbers in `results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json`: fixed 490, regressed 1 (same IDs), p 7.7e-146 (identical value), unsafe 140 vs 140, EX 16 → 505. `test` was not read.
+- Tests: 17 new; validation venv 276 passed, Gatekeeper venv 55 passed.
+- Effect on results: none; the script runs on `test` only in Phase 7.
+- Files changed / result files: `docs/FINAL_EXAM_COMPARE_SPEC.md`, `finetuning/harness/final_exam_compare.py`, `finetuning/harness/test_final_exam_compare.py`, `docs/PHASE6_FREEZE.md` (status line), `docs/LOG.md`.
+
 ---
 
 ## Open questions

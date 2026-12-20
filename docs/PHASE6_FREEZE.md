@@ -1,7 +1,7 @@
 # Phase 6 — Freeze for the final `test` exam (v1, draft)
 
 Status: **decisions approved by the user, 2026-12-20 (§8); not committed.**
-The §5a script still needs its own spec before it is built. Decisions behind it:
+The §5a script is specified in `docs/FINAL_EXAM_COMPARE_SPEC.md` (approved and built, 2026-12-20). Decisions behind it:
 LOG 2026-12-20 "Phase 6 (freeze) decisions". Nothing in this document has been
 run on `test`. Once approved and committed, every item below stays fixed for
 Phase 7; a change needs a LOG entry written **before** any `test` answer is
