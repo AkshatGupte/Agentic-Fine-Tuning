@@ -391,6 +391,15 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none; the script runs on `test` only in Phase 7.
 - Files changed / result files: `docs/FINAL_EXAM_COMPARE_SPEC.md`, `finetuning/harness/final_exam_compare.py`, `finetuning/harness/test_final_exam_compare.py`, `docs/PHASE6_FREEZE.md` (status line), `docs/LOG.md`.
 
+### 2026-12-20 | Phase 7 | Prompt B `test` run (1 of 3) and reproduction check
+- What happened: Kaggle notebook (cells from chat), clone of `phase4/context-model` at `214190d`; code check vs `da12101` passed (only the two report-only files differ); `mimic_iii.sqlite` and `test.json` checksums MATCH. Command: `run_ehrsql_baseline.py --prompt B --split test --load-in-4bit`; seed 42, greedy, 256 new tokens, batch 1, scorer v2. The committed 2026-11-08 prediction file was renamed in the clone before the run (freeze §7). Accelerator was T4 ×2 (result JSON: 2 GPUs); runs use one GPU. Versions: python 3.13.16, torch 2.11.0+cu130, transformers 5.20.2, peft 0.21.2, bitsandbytes 0.51.0. Download kept in `~/AFT_artifacts/phase7_promptB_test/`; files imported as `…_test_rerun_2026-12-20`, the 2026-11-08 files unchanged.
+- Reproduction check: all 1,786 `predicted_sql` identical to 2026-11-08 (0 differences). The 2026-11-08 file re-scored locally with v2 (`rescore_ehrsql.py --allow-test`, output kept outside the repo) matches the new run in every scored field (0 differences in `correct`, `valid`, `error_type`, `unsafe_answer`, `unnecessary_abstention`). Freeze decision 3a not triggered.
+- Results (`test`, scorer v2): answerable EX **24/1,198 (2.0%)**; valid SQL 251/1,198 (21.0%); correct abstentions 232/588 (39.5%); unsafe answers 356; unnecessary abstentions 121. Errors: no such column 590, syntax 208, wrong result 227, no such table 22, timeout 2, other 4. (v1 numbers of the same predictions: 107/1,194; the difference is the scorer only.)
+- Compared with `valid` (reporting only): EX about the same (2.1%); refusal clearly weaker (unsafe 60.5% of impossible vs 38.7%). The two-step setup uses Prompt B as router, so its unsafe answers on `test` will also be 356.
+- Cost: latency median 7,249.4 ms, p95 12,519.4 ms; peak GPU memory 1,494.0 MB allocated / 2,416.0 MB reserved; wall time 12,725.1 s.
+- Next: adapter `test` run (T4 ×1), then Prompt C.
+- Files changed / result files: `results/2026-12-20_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20.json`, `results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20.jsonl`, `docs/LOG.md`.
+
 ---
 
 ## Open questions
@@ -439,3 +448,4 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-17 | research_metrics_valid_promptA_B_adapter_promptC | Qwen/Qwen2.5-Coder-1.5B-Instruct | A, B, C | QLoRA adapter (one row) | Rexe = EX | — | Report only. RS(0): A 10.2, B 21.2, C 32.2, adapter 48.6, always-ABSTAIN 32.3; F1ans: 84.0 / 87.2 / 83.5 / 80.8 |
 | 2026-12-18 | phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline | Qwen/Qwen2.5-Coder-1.5B-Instruct | B (router) → B + adapter | QLoRA adapter | 66.6% (506/760) | — | Offline combination of two scored runs; abstention 222/362, unsafe 140; gate vs Prompt B: ready_for_human_review (505/741, fixed 490, regressed 1); RS(0) 64.9 |
 | 2026-12-19 | phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B (router) → B + adapter | QLoRA adapter | 66.6% (506/760) | 80.7% (613/760) | Kaggle T4, commit 7b55938; abstention 222/362, unsafe 140; 0 differences vs offline; median latency 14.5 s; gate ready_for_human_review (regressed ID accepted) |
+| 2026-12-20 | stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20 | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | 2.0% (24/1,198) | 21.0% (251/1,198) | Phase 7 final exam, scorer v2; abstention 232/588, unsafe 356; all 1,786 predictions identical to 2026-11-08; median latency 7.2 s |

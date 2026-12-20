@@ -29,13 +29,15 @@ Do not change Stage A or Stage B code, configs, splits, results, or docs unless 
 change is necessary and the user approves it. Frozen settings (prompts, metrics,
 seeds, splits) stay frozen.
 
-## Current work (2026-12-19)
+## Current work (2026-12-20)
 
 - Branch: `phase4/context-model`. Check `git branch --show-current` and
   `git status` before assuming state.
 - Phase 5 (spec `docs/PHASE5_ROUTER_SPEC.md`, approved 2026-12-18): Prompt B
   decides answer or `ABSTAIN`; if it answers, the adapter writes the SQL.
-  Steps 1–3 done; step 4 is the Kaggle run on `valid`.
+  Done (Kaggle run on `valid` confirmed the offline result).
+- Phase 6 (freeze, `docs/PHASE6_FREEZE.md`) done; Phase 7 (final exam on
+  `test`) in progress.
 - Phase 3 (adapter) and Phase 4 (Prompt C, retrieval) `valid` exams and gates
   are done. `test` is used once, in Phase 7, never for gate decisions.
 
