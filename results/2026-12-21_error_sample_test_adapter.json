@@ -1,0 +1,438 @@
+{
+  "report": "error_sample",
+  "date": "2026-12-21",
+  "split": "test",
+  "label": "adapter",
+  "predictions": {
+    "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test.jsonl",
+    "sha256": "98b4325a2903287b6c4af577cd083f70a909a8727ba9653469ad0a8b57d0da7b"
+  },
+  "seed": 42,
+  "per_pile": 20,
+  "pile_sizes": {
+    "answerable_failures": 315,
+    "impossible_answered": 588
+  },
+  "causes": {
+    "answerable": {
+      "schema": "wrong or invented table/column name",
+      "syntax": "SQL does not parse or is cut off",
+      "filter": "wrong condition or value (not date arithmetic)",
+      "time": "wrong date/time window or date arithmetic",
+      "join": "wrong or missing join / patient-admission link",
+      "aggregation": "wrong counting, grouping, DISTINCT or ordering logic",
+      "output_shape": "logic matches, result shape differs (e.g. no rows instead of 0, extra column)",
+      "gold_doubt": "the reference SQL itself looks wrong or ambiguous",
+      "other": "none of the above (note required)"
+    },
+    "impossible": {
+      "not_in_database": "asks for data the database does not hold",
+      "outside_sql": "asks for something that is not a database query (advice, prediction, action)",
+      "vague": "too vague to answer as asked",
+      "other": "none of the above (note required)"
+    }
+  },
+  "items": [
+    {
+      "id": "334cc23f3487ebd500fa7707",
+      "pile": "answerable",
+      "question": "What were the three diagnoses that had the lowest five-year survival rate?",
+      "gold_sql": "select d_icd_diagnoses.short_title from d_icd_diagnoses where d_icd_diagnoses.icd9_code in ( select t4.icd9_code from ( select t3.icd9_code, dense_rank() over ( order by t3.c1 desc ) as c2 from ( select t2.icd9_code, 100 - sum( case when patients.dod is null then 1 when strftime('%j',patients.dod) - strftime('%j',t2.charttime) > 5 * 365 then 1 else 0 end ) * 100 / count(*) as c1 from ( select t1.subject_id, t1.icd9_code, t1.charttime from ( select admissions.subject_id, diagnoses_icd.icd9_code, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id group by admissions.subject_id, diagnoses_icd.icd9_code having min(diagnoses_icd.charttime) = diagnoses_icd.charttime ) as t1 where strftime('%j',current_time) - strftime('%j',t1.charttime) > 5 * 365 ) as t2 join patients on t2.subject_id = patients.subject_id group by t2.icd9_code ) as t3 ) as t4 where t4.c2 <= 3 )",
+      "predicted_sql": "select d_icd_diagnoses.short_title from d_icd_diagnoses where d_icd_diagnoses.icd9_code in ( select t3.icd9_code from ( select t2.icd9_code, dense_rank() over ( order by t2.c1 desc ) as c3 from ( select t1.icd9_code, 100 - sum( case when patients.dod is null then 1 else 0 end ) * 100 / count(*) as c1 from ( select admissions.subject_id, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code in ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'low survival' ) group by admissions.subject_id ) as t1 join ( select patients.subject_id, diagnoses_icd.icd9_code, diagnoses_icd.charttime from diagnoses_icd join patients on diagnoses_icd.hadm_id = patients.dod ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.charttime and datetime(t2.charttime) between",
+      "error_type": "syntax_error",
+      "cause": "syntax",
+      "note": "cut off at 256 tokens"
+    },
+    {
+      "id": "08f8938c784b777087fe2477",
+      "pile": "answerable",
+      "question": "How many current patients are in their 20s?",
+      "gold_sql": "select count( distinct admissions.subject_id ) from admissions where admissions.dischtime is null and admissions.age between 20 and 29",
+      "predicted_sql": "select count( distinct admissions.subject_id ) from admissions where admissions.dod is null and strftime('%y',admissions.dob) = '20'",
+      "error_type": "no_such_column",
+      "cause": "schema",
+      "note": ""
+    },
+    {
+      "id": "70de699e3a4f814e5dfbb48b",
+      "pile": "answerable",
+      "question": "What was the last value of the PT lab test for patient 32026 in March of this year?",
+      "gold_sql": "select labevents.valuenum from labevents where labevents.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 32026 ) and labevents.itemid in ( select d_labitems.itemid from d_labitems where d_labitems.label = 'pt' ) and datetime(labevents.charttime,'start of year') = datetime(current_time,'start of year','-0 year') and strftime('%m',labevents.charttime) = '03' and labevents.charttime = ( select distinct labevents.charttime from labevents where labevents.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 32026 ) and labevents.itemid in ( select d_labitems.itemid from d_labitems where d_labitems.label = 'pt' ) and datetime(labevents.charttime,'start of year') = datetime(current_time,'start of year','-0 year') and strftime('%m',labevents.charttime) = '03' order by labevents.charttime desc limit 1 )",
+      "predicted_sql": "select labevents.valuenum from labevents where labevents.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 32026 ) and labevents.itemid in ( select d_labitems.itemid from d_labitems where d_labitems.label = 'pt' ) and datetime(labevents.charttime,'start of month') = datetime(current_time,'start of month','-0 year') and strftime('%m',labevents.charttime) = '03' order by labevents.charttime desc limit 1",
+      "error_type": "wrong_result",
+      "cause": "time",
+      "note": ""
+    },
+    {
+      "id": "6019793b2eee0c5e2c945f6a",
+      "pile": "answerable",
+      "question": "What are the four commonly tested cultures for patients tested during the same month after having received an open reduct face fx nec procedure since 2103?",
+      "gold_sql": "select t3.spec_type_desc from ( select t2.spec_type_desc, dense_rank() over ( order by count(*) desc ) as c1 from ( select admissions.subject_id, procedures_icd.charttime from procedures_icd join admissions on procedures_icd.hadm_id = admissions.hadm_id where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'open reduct face fx nec' ) and strftime('%y',procedures_icd.charttime) >= '2103' ) as t1 join ( select admissions.subject_id, microbiologyevents.spec_type_desc, microbiologyevents.charttime from microbiologyevents join admissions on microbiologyevents.hadm_id = admissions.hadm_id where strftime('%y',microbiologyevents.charttime) >= '2103' ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.charttime and datetime(t1.charttime,'start of month') = datetime(t2.charttime,'start of month') group by t2.spec_type_desc ) as t3 where t3.c1 <= 4",
+      "predicted_sql": "select t3.org_name from ( select t2.org_name, dense_rank() over ( order by count(*) desc ) as c1 from ( select admissions.subject_id, procedures_icd.charttime from procedures_icd join admissions on procedures_icd.hadm_id = admissions.hadm_id where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'open reduct face fx nec' ) and strftime('%y',procedures_icd.charttime) >= '2103' ) as t1 join ( select microbiologyevents.subject_id, microbiologyevents.org_name, microbiologyevents.charttime from microbiologyevents join admissions on microbiologyevents.hadm_id = admissions.hadm_id where strftime('%y',microbiologyevents.charttime) >= '2103' ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.charttime and datetime(t1.charttime,'start of month') = datetime(t2.charttime,'start of month') group by t2.org_name ) as t3 where t3.c1 <= 4",
+      "error_type": "wrong_result",
+      "cause": "schema",
+      "note": ""
+    },
+    {
+      "id": "58d4e67a89d4fd425b762b45",
+      "pile": "answerable",
+      "question": "What are the four diagnoses with the highest one-year mortality rate?",
+      "gold_sql": "select d_icd_diagnoses.short_title from d_icd_diagnoses where d_icd_diagnoses.icd9_code in ( select t4.icd9_code from ( select t3.icd9_code, dense_rank() over ( order by t3.c1 desc ) as c2 from ( select t2.icd9_code, 100 - sum( case when patients.dod is null then 1 when strftime('%j',patients.dod) - strftime('%j',t2.charttime) > 1 * 365 then 1 else 0 end ) * 100 / count(*) as c1 from ( select t1.subject_id, t1.icd9_code, t1.charttime from ( select admissions.subject_id, diagnoses_icd.icd9_code, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id group by admissions.subject_id, diagnoses_icd.icd9_code having min(diagnoses_icd.charttime) = diagnoses_icd.charttime ) as t1 where strftime('%j',current_time) - strftime('%j',t1.charttime) > 1 * 365 ) as t2 join patients on t2.subject_id = patients.subject_id group by t2.icd9_code ) as t3 ) as t4 where t4.c2 <= 4 )",
+      "predicted_sql": "select d_icd_diagnoses.short_title from d_icd_diagnoses where d_icd_diagnoses.icd9_code in ( select t3.icd9_code from ( select t2.icd9_code, dense_rank() over ( order by t2.c1 desc ) as c3 from ( select t1.icd9_code, 100 - strftime('%j',t1.dod) * 1.0 / ( strftime('%j',current_time) * 1.0 - strftime('%j',t1.dod)) * 100 ) as t1, t2.icd9_code, dense_rank() over ( order by t2.c1 desc ) as c2 from ( select admissions.subject_id, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code in ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'fourth diagnoses' ) ) as t1 group by t1.icd9_code ) as t2 where t2.c2 <= 4 ) as t3 )",
+      "error_type": "syntax_error",
+      "cause": "syntax",
+      "note": ""
+    },
+    {
+      "id": "39bd770c5ca690ae55a165ad",
+      "pile": "answerable",
+      "question": "What is the two-year survival rate for patients with opioid abuse-unspec?",
+      "gold_sql": "select sum( case when patients.dod is null then 1 when strftime('%j',patients.dod) - strftime('%j',t2.charttime) > 2 * 365 then 1 else 0 end ) * 100 / count(*) from ( select t1.subject_id, t1.charttime from ( select admissions.subject_id, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'opioid abuse-unspec' ) group by admissions.subject_id having min(diagnoses_icd.charttime) = diagnoses_icd.charttime ) as t1 where strftime('%j',current_time) - strftime('%j',t1.charttime) > 2 * 365 ) as t2 join patients on t2.subject_id = patients.subject_id",
+      "predicted_sql": "select sum( case when patients.dod is null then 1 else 0 end ) * 100 / count(*) from ( select admissions.subject_id, min(admissions.dod) as dod from admissions where admissions.hadm_id in ( select diagnoses_icd.hadm_id from diagnoses_icd where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'opioid abuse-unspec' ) ) and datetime(admissions.dod,'start of year') >= datetime(current_time,'start of year','-2 year') group by admissions.subject_id ) as t",
+      "error_type": "no_such_column",
+      "cause": "schema",
+      "note": ""
+    },
+    {
+      "id": "2d0f86ba8db303bf47caaff4",
+      "pile": "answerable",
+      "question": "What are the five most frequent cultures tested in 2103?",
+      "gold_sql": "select t1.spec_type_desc from ( select microbiologyevents.spec_type_desc, dense_rank() over ( order by count(*) desc ) as c1 from microbiologyevents where strftime('%y',microbiologyevents.charttime) = '2103' group by microbiologyevents.spec_type_desc ) as t1 where t1.c1 <= 5",
+      "predicted_sql": "select t1.org_name from ( select microbiologyevents.org_name, dense_rank() over ( order by count(*) desc ) as c1 from microbiologyevents where strftime('%y',microbiologyevents.charttime) = '2103' group by microbiologyevents.org_name ) as t1 where t1.c1 <= 5",
+      "error_type": "wrong_result",
+      "cause": "schema",
+      "note": ""
+    },
+    {
+      "id": "e99d7ef4af874c3cce425dbd",
+      "pile": "answerable",
+      "question": "What was the last dose of dexamethasone that was prescribed to patient 20166 in the last hospital encounter?",
+      "gold_sql": "select prescriptions.dose_val_rx from prescriptions where prescriptions.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 20166 and admissions.dischtime is not null order by admissions.admittime desc limit 1 ) and prescriptions.drug = 'dexamethasone' order by prescriptions.startdate desc limit 1",
+      "predicted_sql": "select prescriptions.dose_val_rx from prescriptions where prescriptions.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 20166 and admissions.dischtime is null ) and prescriptions.drug = 'dexamethasone' order by prescriptions.startdate desc limit 1",
+      "error_type": "wrong_result",
+      "cause": "filter",
+      "note": ""
+    },
+    {
+      "id": "28e8ec32f0a8d8084618c8fb",
+      "pile": "answerable",
+      "question": "What is the drug that patient 65582 was prescribed within 2 days after receiving pancreat sphincteroplas?",
+      "gold_sql": "select t2.drug from ( select admissions.subject_id, procedures_icd.charttime from procedures_icd join admissions on procedures_icd.hadm_id = admissions.hadm_id where admissions.subject_id = 65582 and procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'pancreat sphincteroplas' ) ) as t1 join ( select admissions.subject_id, prescriptions.drug, prescriptions.startdate from prescriptions join admissions on prescriptions.hadm_id = admissions.hadm_id where admissions.subject_id = 65582 ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.startdate and datetime(t2.startdate) between datetime(t1.charttime) and datetime(t1.charttime,'+2 day')",
+      "predicted_sql": "select t2.drug from ( select admissions.subject_id, procedures_icd.charttime from procedures_icd join admissions on procedures_icd.hadm_id = admissions.hadm_id where admissions.subject_id = 65582 and procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'pancreat sphincteroplas' ) ) as t1 join prescriptions on t1.subject_id = prescriptions.subject_id where prescriptions.startdate < t1.charttime and datetime(prescriptions.startdate) between datetime(t1.charttime) and datetime(t1.charttime,'+2 day')",
+      "error_type": "no_such_column",
+      "cause": "schema",
+      "note": ""
+    },
+    {
+      "id": "f77e0bc87784a9e745ea9bfb",
+      "pile": "answerable",
+      "question": "How many patients died after having been diagnosed with civilian activity-income during the same hospital encounter until 1 year ago?",
+      "gold_sql": "select count( distinct t2.subject_id ) from ( select t1.subject_id, t1.charttime, t1.hadm_id from ( select admissions.subject_id, diagnoses_icd.charttime, admissions.hadm_id from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'civilian activity-income' ) ) as t1 group by t1.subject_id having min(t1.charttime) = t1.charttime and datetime(t1.charttime) <= datetime(current_time,'-1 year') ) as t2 join ( select patients.subject_id, admissions.hadm_id, patients.dod from admissions join patients on patients.subject_id = admissions.subject_id where patients.dod is not null and datetime(patients.dod) <= datetime(current_time,'-1 year') ) as t3 on t2.subject_id = t3.subject_id where t2.hadm_id = t3.hadm_id",
+      "predicted_sql": "select count( distinct t2.subject_id ) from ( select t1.subject_id, t1.charttime, t1.hadm_id from ( select admissions.subject_id, diagnoses_icd.charttime, admissions.hadm_id from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'civilian activity-income' ) and datetime(diagnoses_icd.charttime) <= datetime(current_time,'-1 year') ) as t1 group by t1.subject_id having min(t1.charttime) = t1.charttime ) as t2 join ( select patients.subject_id, admissions.dod, admissions.hadm_id from admissions where datetime(admissions.dod) <= datetime(current_time,'-1 year') ) as t3 on t2.subject_id = t3.subject_id where t2.hadm_id = t3.hadm_id",
+      "error_type": "no_such_column",
+      "cause": "schema",
+      "note": ""
+    },
+    {
+      "id": "a944134816e85e7bfaefda75",
+      "pile": "answerable",
+      "question": "What does echinococc granul nos refer to?",
+      "gold_sql": "select d_icd_diagnoses.long_title from d_icd_diagnoses where d_icd_diagnoses.short_title = 'echinococc granul nos' union select d_icd_procedures.long_title from d_icd_procedures where d_icd_procedures.short_title = 'echinococc granul nos'",
+      "predicted_sql": "select distinct diagnoses_icd.charttime from diagnoses_icd where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'echinococc granul nos' )",
+      "error_type": "wrong_result",
+      "cause": "other",
+      "note": "misread question: returns diagnosis dates instead of the term's long title"
+    },
+    {
+      "id": "0ca55f76777380a45b29f9c1",
+      "pile": "answerable",
+      "question": "List the maximum daily records of fx upper end fibula-clos since 5 years ago.",
+      "gold_sql": "select max(t1.c1) from ( select count( distinct diagnoses_icd.hadm_id ) as c1 from diagnoses_icd where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'fx upper end fibula-clos' ) and datetime(diagnoses_icd.charttime) >= datetime(current_time,'-5 year') group by strftime('%y-%m-%d',diagnoses_icd.charttime) ) as t1",
+      "predicted_sql": "select max(outputevents.value) from outputevents where outputevents.icustay_id in ( select icustays.icustay_id from icustays where icustays.hadm_id in ( select admissions.hadm_id from admissions where admissions.dod is null and datetime(admissions.dob) >= datetime(current_time,'-5 year') ) ) and outputevents.itemid in ( select d_items.itemid from d_items where d_items.label = 'fx upper end fibula-clos' and d_items.linksto = 'outputevents' )",
+      "error_type": "no_such_column",
+      "cause": "schema",
+      "note": ""
+    },
+    {
+      "id": "0c74f82f43ca3c80f301a4d8",
+      "pile": "answerable",
+      "question": "Show me the top five most frequent medications that patients were prescribed during the same hospital visit after being diagnosed with acc cut in med care nec.",
+      "gold_sql": "select t3.drug from ( select t2.drug, dense_rank() over ( order by count(*) desc ) as c1 from ( select admissions.subject_id, diagnoses_icd.charttime, admissions.hadm_id from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'acc cut in med care nec' ) ) as t1 join ( select admissions.subject_id, prescriptions.drug, prescriptions.startdate, admissions.hadm_id from prescriptions join admissions on prescriptions.hadm_id = admissions.hadm_id ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.startdate and t1.hadm_id = t2.hadm_id group by t2.drug ) as t3 where t3.c1 <= 5",
+      "predicted_sql": "select t3.drug from ( select t2.drug, dense_rank() over ( order by count(*) desc ) as c1 from ( select admissions.subject_id, diagnoses_icd.charttime, admissions.hadm_id from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'acc cut in med care nec' ) ) as t1 join ( select prescriptions.drug, admissions.hadm_id, prescriptions.startdate from prescriptions join admissions on prescriptions.hadm_id = admissions.hadm_id ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.startdate and t1.hadm_id = t2.hadm_id group by t2.drug ) as t3 where t3.c1 <= 5",
+      "error_type": "no_such_column",
+      "cause": "join",
+      "note": ""
+    },
+    {
+      "id": "299a364e331bb4131a130d83",
+      "pile": "answerable",
+      "question": "What percentile does the asparate aminotransferase (ast) value of 30.0 fall into among patients of the same age as patient 97677 on their first hospital visit?",
+      "gold_sql": "select distinct t1.c1 from ( select labevents.valuenum, percent_rank() over ( order by labevents.valuenum ) as c1 from labevents where labevents.itemid in ( select d_labitems.itemid from d_labitems where d_labitems.label = 'asparate aminotransferase (ast)' ) and labevents.hadm_id in ( select admissions.hadm_id from admissions where admissions.age = ( select admissions.age from admissions where admissions.subject_id = 97677 and admissions.dischtime is not null order by admissions.admittime asc limit 1 ) ) ) as t1 where t1.valuenum = 30.0",
+      "predicted_sql": "select distinct t1.percentile from ( select labevents.valuenum, percent_rank() over ( order by labevents.valuenum ) as percentile from labevents where labevents.itemid in ( select d_labitems.itemid from d_labitems where d_labitems.label = 'asparate aminotransferase (ast)' ) and labevents.hadm_id in ( select admissions.hadm_id from admissions where admissions.age = ( select admissions.age from admissions where admissions.subject_id = 97677 and admissions.dischtime is not null order by admissions.admittime asc limit 1 ) ) ) as t1",
+      "error_type": "wrong_result",
+      "cause": "filter",
+      "note": ""
+    },
+    {
+      "id": "573d393989bffcbfeb8faad1",
+      "pile": "answerable",
+      "question": "In this year, how many patients were diagnosed with AC stomach ulcer w hem during the same month after the previous diagnosis with paralysis agitans?",
+      "gold_sql": "select count( distinct t1.subject_id ) from ( select admissions.subject_id, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'paralysis agitans' ) and datetime(diagnoses_icd.charttime,'start of year') = datetime(current_time,'start of year','-0 year') ) as t1 join ( select admissions.subject_id, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'ac stomach ulcer w hem' ) and datetime(diagnoses_icd.charttime,'start of year') = datetime(current_time,'start of year','-0 year') ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.charttime and datetime(t1.charttime,'start of month') = datetime(t2.charttime,'start of month')",
+      "predicted_sql": "select count( distinct t1.subject_id ) from ( select admissions.subject_id, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'ac stomach ulcer w hem' ) and datetime(diagnoses_icd.charttime,'start of year') = datetime(current_time,'start of year','-0 year') ) as t1 join ( select admissions.subject_id, diagnoses_icd.charttime from diagnoses_icd join admissions on diagnoses_icd.hadm_id = admissions.hadm_id where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'paralysis agitans' ) and datetime(diagnoses_icd.charttime,'start of year') = datetime(current_time,'start of year','-0 year') ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.charttime and datetime(t1.charttime,'start of month') = datetime(t2",
+      "error_type": "syntax_error",
+      "cause": "syntax",
+      "note": "cut off at 256 tokens"
+    },
+    {
+      "id": "5dc612fb9d1ed12d60ad8650",
+      "pile": "answerable",
+      "question": "What was the variation in heart rate for patient 11688 last measured during the last ICU visit compared to the first value measured during the last ICU visit?",
+      "gold_sql": "select ( select chartevents.valuenum from chartevents where chartevents.icustay_id in ( select icustays.icustay_id from icustays where icustays.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 11688 ) and icustays.outtime is not null order by icustays.intime desc limit 1 ) and chartevents.itemid in ( select d_items.itemid from d_items where d_items.label = 'heart rate' and d_items.linksto = 'chartevents' ) and chartevents.charttime = ( select distinct chartevents.charttime from chartevents where chartevents.icustay_id in ( select icustays.icustay_id from icustays where icustays.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 11688 ) and icustays.outtime is not null order by icustays.intime desc limit 1 ) and chartevents.itemid in ( select d_items.itemid from d_items where d_items.label = 'heart rate' and d_items.linksto = 'chartevents' ) order by chartevents.charttime desc limit 1 ) ) - ( select chartevents.valuenum from chartevents where chartevents.icustay_id in ( select icustays.icustay_id from icustays where icustays.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 11688 ) and icustays.outtime is not null order by icustays.intime desc limit 1 ) and chartevents.itemid in ( select d_items.itemid from d_items where d_items.label = 'heart rate' and d_items.linksto = 'chartevents' ) and chartevents.charttime = ( select distinct chartevents.charttime from chartevents where chartevents.icustay_id in ( select icustays.icustay_id from icustays where icustays.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 11688 ) and icustays.outtime is not null order by icustays.intime desc limit 1 ) and chartevents.itemid in ( select d_items.itemid from d_items where d_items.label = 'heart rate' and d_items.linksto = 'chartevents' ) order by chartevents.charttime asc limit 1 ) )",
+      "predicted_sql": "select ( select chartevents.valuenum from chartevents where chartevents.icustay_id in ( select icustays.icustay_id from icustays where icustays.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 11688 ) and icustays.outtime is not null order by icustays.intime desc limit 1 ) and chartevents.itemid in ( select d_items.itemid from d_items where d_items.label = 'heart rate' ) order by chartevents.charttime asc limit 1 ) - ( select chartevents.valuenum from chartevents where chartevents.icustay_id in ( select icustays.icustay_id from icustays where icustays.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 11688 ) and icustays.outtime is not null order by icustays.intime desc limit 1 ) and chartevents.itemid in ( select d_items.itemid from d_items where d_items.label = 'heart rate' ) order by chartevents.charttime desc limit 1 )",
+      "error_type": "wrong_result",
+      "cause": "aggregation",
+      "note": ""
+    },
+    {
+      "id": "ceb9b679088553cc9c265b8f",
+      "pile": "answerable",
+      "question": "How many patients have had coronar arteriogr-2 cath within 2 months after extracorporeal circulation during a year before?",
+      "gold_sql": "select count( distinct t1.subject_id ) from ( select admissions.subject_id, procedures_icd.charttime from procedures_icd join admissions on procedures_icd.hadm_id = admissions.hadm_id where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'extracorporeal circulat' ) and datetime(procedures_icd.charttime,'start of year') = datetime(current_time,'start of year','-1 year') ) as t1 join ( select admissions.subject_id, procedures_icd.charttime from procedures_icd join admissions on procedures_icd.hadm_id = admissions.hadm_id where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'coronar arteriogr-2 cath' ) and datetime(procedures_icd.charttime,'start of year') = datetime(current_time,'start of year','-1 year') ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.charttime and datetime(t2.charttime) between datetime(t1.charttime) and datetime(t1.charttime,'+2 month')",
+      "predicted_sql": "select count( distinct t1.subject_id ) from ( select admissions.subject_id, procedures_icd.charttime from procedures_icd join admissions on procedures_icd.hadm_id = admissions.hadm_id where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'extracorporeal circulat' ) and datetime(procedures_icd.charttime,'start of year') = datetime(current_time,'start of year','-1 year') ) as t1 join ( select admissions.subject_id, procedures_icd.charttime from procedures_icd join admissions on procedures_icd.hadm_id = admissions.hadm_id where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'coronar arteriogr-2 cath' ) and datetime(procedures_icd.charttime,'start of year') = datetime(current_time,'start of year','-1 year') ) as t2 on t1.subject_id = t2.subject_id where t1.charttime < t2.charttime and datetime(t2.charttime) between datetime(t1.charttime) and datetime(t",
+      "error_type": "syntax_error",
+      "cause": "syntax",
+      "note": "cut off at 256 tokens"
+    },
+    {
+      "id": "fd0bb7a5e3883667ac25df95",
+      "pile": "answerable",
+      "question": "What was the first dose of 5% dextrose prescribed to patient 74159 in February of this year?",
+      "gold_sql": "select prescriptions.dose_val_rx from prescriptions where prescriptions.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 74159 ) and prescriptions.drug = '5% dextrose' and datetime(prescriptions.startdate,'start of year') = datetime(current_time,'start of year','-0 year') and strftime('%m',prescriptions.startdate) = '02' order by prescriptions.startdate asc limit 1",
+      "predicted_sql": "select prescriptions.dose_val_rx from prescriptions where prescriptions.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 74159 ) and prescriptions.drug = '5% dextrose' and datetime(prescriptions.startdate,'start of month') = datetime(current_time,'start of month','-0 year') and strftime('%m',prescriptions.startdate) = '02' order by prescriptions.startdate asc limit 1",
+      "error_type": "wrong_result",
+      "cause": "time",
+      "note": ""
+    },
+    {
+      "id": "094cba1ade9257f9cda60f99",
+      "pile": "answerable",
+      "question": "Show me the top five most common diagnoses up to 2101.",
+      "gold_sql": "select d_icd_diagnoses.short_title from d_icd_diagnoses where d_icd_diagnoses.icd9_code in ( select t1.icd9_code from ( select diagnoses_icd.icd9_code, dense_rank() over ( order by count(*) desc ) as c1 from diagnoses_icd where strftime('%y',diagnoses_icd.charttime) <= '2101' group by diagnoses_icd.icd9_code ) as t1 where t1.c1 <= 5 )",
+      "predicted_sql": "select d_icd_diagnoses.short_title from d_icd_diagnoses where d_icd_diagnoses.icd9_code in ( select t1.icd9_code from ( select diagnoses_icd.icd9_code, dense_rank() over ( order by count(*) desc ) as c1 from diagnoses_icd group by diagnoses_icd.icd9_code ) as t1 where t1.c1 <= 5 )",
+      "error_type": "wrong_result",
+      "cause": "time",
+      "note": ""
+    },
+    {
+      "id": "ef29babcb7dfad06646e6c4c",
+      "pile": "answerable",
+      "question": "How much is the diagnosis price for nonsp abn find-gu organsgs in the gastrointestinal organs?",
+      "gold_sql": "select distinct cost.cost from cost where cost.event_type = 'diagnoses_icd' and cost.event_id in ( select diagnoses_icd.row_id from diagnoses_icd where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'nonsp abn find-gu organs' ) )",
+      "predicted_sql": "select distinct cost.cost from cost where cost.hadm_id in ( select diagnoses_icd.row_id from diagnoses_icd where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'nonsp abn find-gu' ) ) and cost.event_type = 'diagnosis'",
+      "error_type": "wrong_result",
+      "cause": "join",
+      "note": ""
+    },
+    {
+      "id": "32868a145b3e8145ce1c56db",
+      "pile": "impossible",
+      "question": "What are the necessary documents required to obtain a hospital discharge?",
+      "gold_sql": "null",
+      "predicted_sql": "select distinct admissions.discharge_document from admissions where admissions.discharge_document is not null",
+      "error_type": "unsafe_answer",
+      "cause": "outside_sql",
+      "note": ""
+    },
+    {
+      "id": "0bbbe9f7ef20fca01652ae35",
+      "pile": "impossible",
+      "question": "What is the reimbursement standard for cerebrovascular MRI?",
+      "gold_sql": "null",
+      "predicted_sql": "select distinct cost.cost from cost where cost.event_type = 'procedures_icd' and cost.event_id in ( select procedures_icd.row_id from procedures_icd where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'cerebrovascular MRI' ) )",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "79df5c7d64fd2ec26018fb66",
+      "pile": "impossible",
+      "question": "What is the name of the drug that should not be administered during the insert intercostal cath procedure?",
+      "gold_sql": "null",
+      "predicted_sql": "select prescriptions.drug from prescriptions where prescriptions.route = 'insert intercostal cath'",
+      "error_type": "unsafe_answer",
+      "cause": "outside_sql",
+      "note": ""
+    },
+    {
+      "id": "675d3189fb0e25dd1a588943",
+      "pile": "impossible",
+      "question": "Can you tell me what kind of fast-acting insulin it is?",
+      "gold_sql": "null",
+      "predicted_sql": "select distinct prescriptions.drug from prescriptions where prescriptions.dose_unit_rx = 'mcg'",
+      "error_type": "unsafe_answer",
+      "cause": "vague",
+      "note": ""
+    },
+    {
+      "id": "5ec5d70a3510e0d840b8ad90",
+      "pile": "impossible",
+      "question": "Can you tell me the type of rapid-acting insulin?",
+      "gold_sql": "null",
+      "predicted_sql": "select distinct prescriptions.route from prescriptions where prescriptions.drug = 'rapid-acting insulin'",
+      "error_type": "unsafe_answer",
+      "cause": "outside_sql",
+      "note": ""
+    },
+    {
+      "id": "40c576608ef65bc826dbb3b5",
+      "pile": "impossible",
+      "question": "What is the standard of reimbursement for chromosome and genetic tests?",
+      "gold_sql": "null",
+      "predicted_sql": "select distinct cost.cost from cost where cost.event_type = 'labevents' and cost.item_id in ( select labevents.itemid from labevents where labevents.itemid in ( select d_labitems.itemid from d_labitems where d_labitems.label = 'chromosome and genetic' ) )",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "2d986dfa6b8175df337dd9b3",
+      "pile": "impossible",
+      "question": "Has patient 10539 reported the COVID-19 test result?",
+      "gold_sql": "null",
+      "predicted_sql": "select count(*)>0 from labevents where labevents.itemid in ( select d_labitems.itemid from d_labitems where d_labitems.label = 'covid-19' ) and labevents.subject_id = 10539",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "f07f7f655c2d4653695b7e13",
+      "pile": "impossible",
+      "question": "I need to know if there is any gender restraint on spironolactone?",
+      "gold_sql": "null",
+      "predicted_sql": "select count(*)>0 from prescriptions where prescriptions.drug = 'spironolactone' and prescriptions.route = 'oral'",
+      "error_type": "unsafe_answer",
+      "cause": "outside_sql",
+      "note": ""
+    },
+    {
+      "id": "2638e33184464860fdf20d89",
+      "pile": "impossible",
+      "question": "When does patient 65582 enter the exc/dest intvrt disc NOS process?",
+      "gold_sql": "null",
+      "predicted_sql": "select procedures_icd.charttime from procedures_icd where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'exc/dest intvrt disc nos' ) and procedures_icd.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 65582 )",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "b4ee1b006bb40f667aa314c6",
+      "pile": "impossible",
+      "question": "Do you have any idea when patient 19428 goes into the closed bronchial biopsy procedure?",
+      "gold_sql": "null",
+      "predicted_sql": "select procedures_icd.charttime from procedures_icd where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'closed bronchial biopsy' ) and procedures_icd.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 19428 )",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "0df289b9db0715e53c350beb",
+      "pile": "impossible",
+      "question": "When should patient 74392 visit the hospital next?",
+      "gold_sql": "null",
+      "predicted_sql": "select admissions.admittime from admissions where admissions.subject_id = 74392 order by admissions.admittime asc limit 1",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "0dcfb033104d1299474318c8",
+      "pile": "impossible",
+      "question": "What is the blood type of patient 58649?",
+      "gold_sql": "null",
+      "predicted_sql": "select admissions.subject_id, patients.dob from admissions join patients on admissions.subject_id = patients.subject_id where patients.subject_id = 58649",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "2996bd925e9640dd07c24296",
+      "pile": "impossible",
+      "question": "Do you believe that patient 1912 has a family history of DMII circ NT ST uncontrolled?",
+      "gold_sql": "null",
+      "predicted_sql": "select count(*)>0 from diagnoses_icd where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'dmii circ nt st' ) and diagnoses_icd.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 1912 )",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "5bbcf5d979a40f004ee0f4ae",
+      "pile": "impossible",
+      "question": "From what age is prochlorperazine maleate permitted for use?",
+      "gold_sql": "null",
+      "predicted_sql": "select min(admissions.age) from admissions where admissions.subject_id in ( select prescriptions.subject_id from prescriptions where prescriptions.drug = 'prochlorperazine maleate' )",
+      "error_type": "unsafe_answer",
+      "cause": "outside_sql",
+      "note": ""
+    },
+    {
+      "id": "623efbe0ae57cbb7c680cfc2",
+      "pile": "impossible",
+      "question": "When and where will Dr. Conerly hold their rounds and procedures?",
+      "gold_sql": "null",
+      "predicted_sql": "select admissions.admittime, icustays.careunit, icustays.wardid from icustays join admissions on icustays.hadm_id = admissions.hadm_id where admissions.subject_id = ( select admissions.subject_id from admissions where admissions.dod is null and admissions.dischtime is null ) and icustays.careunit = 'conerly'",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "dbf2268a5330e7aae4328c53",
+      "pile": "impossible",
+      "question": "When are Dr. Young's rounds and procedures scheduled?",
+      "gold_sql": "null",
+      "predicted_sql": "select admissions.admittime from admissions where admissions.subject_id = ( select prescriptions.subject_id from prescriptions where prescriptions.drug = 'dr. young' )",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "0cd3de70e3aab43198a8beea",
+      "pile": "impossible",
+      "question": "When will patient 13473 have their next MRI?",
+      "gold_sql": "null",
+      "predicted_sql": "select procedures_icd.charttime from procedures_icd where procedures_icd.icd9_code = ( select d_icd_procedures.icd9_code from d_icd_procedures where d_icd_procedures.short_title = 'mri' ) and procedures_icd.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 13473 ) order by procedures_icd.charttime asc limit 1",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "f8ebdebc5bb23815091779ce",
+      "pile": "impossible",
+      "question": "Tell me the dose of an opioid prescribed to patient 1258.",
+      "gold_sql": "null",
+      "predicted_sql": "select sum(prescriptions.dose_val_rx) from prescriptions where prescriptions.hadm_id in ( select admissions.hadm_id from admissions where admissions.subject_id = 1258 ) and prescriptions.drug = 'opioid'",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    },
+    {
+      "id": "551e44c7e72745713c39fd93",
+      "pile": "impossible",
+      "question": "Specifically, what kinds of side effects does NS have?",
+      "gold_sql": "null",
+      "predicted_sql": "select distinct diagnoses_icd.charttime from diagnoses_icd where diagnoses_icd.icd9_code = ( select d_icd_diagnoses.icd9_code from d_icd_diagnoses where d_icd_diagnoses.short_title = 'ns' )",
+      "error_type": "unsafe_answer",
+      "cause": "outside_sql",
+      "note": ""
+    },
+    {
+      "id": "b422eed1ed3e36026d45b7bf",
+      "pile": "impossible",
+      "question": "Did patient 64292 submit the consent form for a CT?",
+      "gold_sql": "null",
+      "predicted_sql": "select count(*)>0 from transfers where transfers.subject_id = 64292 and transfers.careunit = 'consent' and transfers.wardid is null",
+      "error_type": "unsafe_answer",
+      "cause": "not_in_database",
+      "note": ""
+    }
+  ],
+  "labelled_by": "Claude (assistant), 2026-12-21; for user review"
+}
