@@ -413,6 +413,12 @@ Keep entries short. Newest entry at the bottom.
 - Also discussed (user, 2026-12-21): the hybrid (adapter + retrieved examples) stays outside Phase 7 and is not planned now.
 - Files changed / result files: `docs/LOG.md`.
 
+### 2026-12-21 | Plan | Phase 3b step 1 spec approved: confidence threshold
+- What happened: spec `docs/PHASE3B_CONFIDENCE_SPEC.md`: `--save-confidence` (per-question token-probability statistics; SQL unchanged), `--split train_slice` (the 500 held-out `train` questions), `apply_confidence.py` (turns low-confidence answers into ABSTAIN from saved fields). The threshold is fixed on the slice only, so `valid` stays a clean evaluation; candidates (adapter + threshold; two-step + threshold) go through the Gatekeeper against the incumbent after Phase 7.
+- Decision (user, 2026-12-21): all §7 recommendations: (1a) threshold refuses at most 5% of the slice's answerable questions; (2a) read-only web read of EHRSQL's abstention code to pick the statistic before building; (3a) build after Phase 7 is logged.
+- Effect on results: none; nothing built. `test` not involved.
+- Files changed / result files: `docs/PHASE3B_CONFIDENCE_SPEC.md`, `docs/LOG.md`.
+
 ---
 
 ## Open questions
