@@ -400,6 +400,19 @@ Keep entries short. Newest entry at the bottom.
 - Next: adapter `test` run (T4 ×1), then Prompt C.
 - Files changed / result files: `results/2026-12-20_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20.json`, `results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20.jsonl`, `docs/LOG.md`.
 
+### 2026-12-21 | Phase 7 | Adapter `test` run (2 of 3)
+- What happened: Kaggle notebook (cells from chat), checkout of `214190d`; code check vs `da12101` passed; data and adapter checksums MATCH (`adapter_model.safetensors` `dfe7815f…`). Command: `run_ehrsql_baseline.py --prompt B --split test --load-in-4bit --adapter <dir>`; frozen settings, scorer v2. Accelerator again T4 ×2 (result JSON: 2 GPUs). Run date 2026-12-20. Download kept in `~/AFT_artifacts/phase7_adapter_test/`; 2 result files copied into `results/`. File check: 1,786 lines, same IDs, order, gold SQL and `is_impossible` as the Prompt B `test` file.
+- Results (`test`, scorer v2): answerable EX **883/1,198 (73.7%)**; valid SQL 1,071/1,198 (89.4%); correct abstentions 0/588; unsafe answers 588; unnecessary abstentions 0; no `ABSTAIN` output at all. Answerable failures: wrong result 188, no such column 62, syntax 61, no such table 2, other 2.
+- Reading: `test` EX matches `valid` (71.7%), so the adapter's gain carries over to unseen questions; schema errors drop from 590 + 208 (Prompt B) to 62 + 61; the adapter never refuses (train has 0 impossible questions).
+- Cost: latency median 10,717.2 ms, p95 29,398.8 ms; peak GPU memory 1,551.8 MB allocated / 2,492.0 MB reserved; wall time 21,842.2 s.
+- Order kept as frozen (freeze §7): Prompt C next; two-step combination and verdict after it.
+- Files changed / result files: `results/2026-12-20_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test.jsonl`, `docs/LOG.md`.
+
+### 2026-12-21 | Plan | Phase 3b order: confidence threshold first, then generated impossible questions
+- Decision (user, 2026-12-21): to make the adapter refuse impossible questions, after Phase 7: (1) first measure a confidence threshold on the adapter's own token probabilities (EHRSQL paper's method; no retraining; runner change + one `valid` run); (2) if that does not separate impossible from answerable questions, train with generated impossible questions labelled `ABSTAIN` (Phase 3b; survey E1). Rejected: training on `valid` impossible questions (development and gate set). Each step needs spec, approval, tests, LOG; `valid` only; Gatekeeper R5 applies.
+- Also discussed (user, 2026-12-21): the hybrid (adapter + retrieved examples) stays outside Phase 7 and is not planned now.
+- Files changed / result files: `docs/LOG.md`.
+
 ---
 
 ## Open questions
@@ -449,3 +462,4 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-18 | phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline | Qwen/Qwen2.5-Coder-1.5B-Instruct | B (router) → B + adapter | QLoRA adapter | 66.6% (506/760) | — | Offline combination of two scored runs; abstention 222/362, unsafe 140; gate vs Prompt B: ready_for_human_review (505/741, fixed 490, regressed 1); RS(0) 64.9 |
 | 2026-12-19 | phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B (router) → B + adapter | QLoRA adapter | 66.6% (506/760) | 80.7% (613/760) | Kaggle T4, commit 7b55938; abstention 222/362, unsafe 140; 0 differences vs offline; median latency 14.5 s; gate ready_for_human_review (regressed ID accepted) |
 | 2026-12-20 | stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20 | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | — | 2.0% (24/1,198) | 21.0% (251/1,198) | Phase 7 final exam, scorer v2; abstention 232/588, unsafe 356; all 1,786 predictions identical to 2026-11-08; median latency 7.2 s |
+| 2026-12-20 | stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter | 73.7% (883/1,198) | 89.4% (1,071/1,198) | Phase 7 final exam, scorer v2; abstention 0/588, unsafe 588; median latency 10.7 s |
