@@ -122,8 +122,10 @@ Per setup, full `test` split, counts beside percentages:
    peak GPU memory, prompt tokens (Prompt C). Training time: 30,227.5 s for
    the final Kaggle session (steps 500 → 1,058); Colab steps 0 → 500 were not
    timed, so the total stays "unknown, at least 8 h 24 min".
-5. Error analysis: 40 failures per setup (wrong SQL on answerable or SQL on
-   impossible), drawn at random with seed 42, sorted by cause. It runs after
+5. Error analysis: 40 failures per setup, drawn with seed 42 as 20 from wrong
+   or failing SQL on answerable questions and 20 from SQL on impossible
+   questions (changed 2026-12-21, LOG; was 40 from all failures), sorted by
+   cause (`finetuning/harness/error_sample.py`). It runs after
    the §4 result is logged, and no setting changes because of it.
 
 ## 7. Run order on Kaggle (cells in chat, one setup per session)
