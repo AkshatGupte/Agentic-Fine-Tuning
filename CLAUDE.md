@@ -20,36 +20,37 @@ Main metric: execution accuracy (EX).
 - **Stage A**: Spider pipeline test. Protocol: `docs/PROTOCOL.md`, tasks:
   `docs/TASKS.md`. Complete.
 - **Stage B**: EHRSQL MIMIC-III domain fine-tuning. Protocol:
-  `docs/STAGE_B_PROTOCOL.md`, tasks: `docs/STAGE_B_TASKS.md`. In progress:
-  adapter trained (8,459 records) and tested on `valid` (Phase 3); Phases 4–5
-  compare it with retrieval and a two-step setup.
+  `docs/STAGE_B_PROTOCOL.md`, tasks: `docs/STAGE_B_TASKS.md`. Phases 3–7 done:
+  adapter, retrieval (Prompt C) and two-step setup compared; final exam on
+  `test` won by the two-step setup (`docs/PHASE7_REPORT.md`). Next: Phase 3b
+  (teach the model to refuse impossible questions).
 - Run history and decisions: `docs/LOG.md`. Results: `results/`.
 
 Do not change Stage A or Stage B code, configs, splits, results, or docs unless a
 change is necessary and the user approves it. Frozen settings (prompts, metrics,
 seeds, splits) stay frozen.
 
-## Current work (2026-12-20)
+## Current work (2026-12-22)
 
-- Branch: `phase4/context-model`. Check `git branch --show-current` and
+- Phases 1–7 are merged into `main`. Phase 3b work starts on a new branch
+  `phase3b/confidence` from `main`. Check `git branch --show-current` and
   `git status` before assuming state.
-- Phase 5 (spec `docs/PHASE5_ROUTER_SPEC.md`, approved 2026-12-18): Prompt B
-  decides answer or `ABSTAIN`; if it answers, the adapter writes the SQL.
-  Done (Kaggle run on `valid` confirmed the offline result).
-- Phase 6 (freeze, `docs/PHASE6_FREEZE.md`) done; Phase 7 (final exam on
-  `test`) in progress.
-- Phase 3 (adapter) and Phase 4 (Prompt C, retrieval) `valid` exams and gates
-  are done. `test` is used once, in Phase 7, never for gate decisions.
+- Phase 7 (final exam on `test`) done: the two-step setup (Prompt B decides,
+  adapter writes) won under the frozen rule (`docs/PHASE6_FREEZE.md`,
+  `docs/PHASE7_REPORT.md`). `test` has now been used; it is never used for
+  gate decisions.
+- Next: Phase 3b step 1, confidence threshold (approved spec
+  `docs/PHASE3B_CONFIDENCE_SPEC.md`).
 
 ## Validation Agent and Gatekeeper (built)
 
-- Built on branch `feature/validation-agent` (M1 done 2026-12-08); further
-  validation work is Phase 8.
+- Built on branch `feature/validation-agent` (merged in PR #2; M1 done
+  2026-12-08); further validation work is Phase 8.
 - This branch is allowed to build the Validation component (survey component E2).
   This overrides the "no agents" scope line in `AGENTS.md` **for validation only**.
   Other agents (data generation, feedback loop) remain out of scope.
-- **Gatekeeper (approved 2026-12-09):** branch `feature/gatekeeper-agent` may
-  build the Gatekeeper (survey component E3) in
+- **Gatekeeper (approved 2026-12-09; built on `feature/gatekeeper-agent`,
+  merged in PR #3):** survey component E3, in
   `agentic_pipeline/agents/gatekeeper/`, following its approved
   `docs/SPEC.md`. It reads existing prediction files and gate sets; it never
   trains, runs models, or changes Stage A/B files.

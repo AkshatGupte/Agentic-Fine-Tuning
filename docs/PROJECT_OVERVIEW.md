@@ -256,12 +256,12 @@ An interactive diagram is in `walkthrough-validation-architecture.html`.
 - **Honesty:** no invented results; the survey framework is described as
   proposed until it is built and measured.
 
-## 8. Current status and next steps (2026-12-19)
+## 8. Current status and next steps (2026-12-22)
 
 | Part | Status | Next |
 |---|---|---|
 | Stage A (Spider) | Complete | — |
-| Stage B (EHRSQL) | Phases 3 (adapter) and 4 (Prompt C) done on `valid`; Phase 5 (two-step) at step 4, the Kaggle run | Phase 6: freeze configs; Phase 7: one final run on `test` |
+| Stage B (EHRSQL) | Phases 3–7 done; final exam on `test`: two-step setup 802/1,198 vs Prompt B 24/1,198, wins (`PHASE7_REPORT.md`) | Phase 3b: teach the model to refuse (confidence threshold first) |
 | Validation Agent (E2) | M1 done (2026-12-08) | M3 (meaning checks) is Phase 8 |
 | Gatekeeper (E3) | Built (55 tests); gates every candidate against Prompt B | — |
 | Data generation (E1), Feedback (E4) | Planned | Not started; each gets its own folder and branch when work starts |
