@@ -14,8 +14,8 @@ window.PROJECT_MAP = {
     title: "Agentic Fine-Tuning: Project Map",
     repo: "https://github.com/AkshatGupte/Agentic-Fine-Tuning",
     branch: "main",
-    checkedCommit: "cd13fdd",
-    checkedDate: "2026-12-09",
+    checkedCommit: "fa795c7",
+    checkedDate: "2026-12-22",
     sources: ["docs/LOG.md", "handoff/HANDOFF.md", "results/", "source code"],
   },
 
@@ -93,49 +93,59 @@ window.PROJECT_MAP = {
       name: "Stage B — EHRSQL hospital-records fine-tuning",
       layer: "built",
       status: "in_progress",
-      unverified: "train_ehrsql_qlora.py has unit tests but has never been run: no EHRSQL adapter exists yet.",
-      summary: "Same pipeline on one realistic domain (MIMIC-III hospital records), plus questions the database cannot answer.",
-      what: "Runs the Stage A pipeline on EHRSQL (MIMIC-III) and adds a safety rule: an impossible question must get exactly ABSTAIN.",
+      summary: "Same pipeline on one realistic domain (MIMIC-III hospital records), plus questions the database cannot answer. Final exam done; teaching the model to refuse is next.",
+      what: "Runs the Stage A pipeline on EHRSQL (MIMIC-III) with a safety rule: an impossible question must get exactly ABSTAIN. Four setups were compared and given one final exam on the untouched test split.",
       why: "Spider is generic. A real domain shows whether fine-tuning helps on one organization's own database, and whether the model refuses questions it cannot answer.",
       input: [
         "EHRSQL v1.5.0 MIMIC-III official splits: train 9,318 · valid 1,122 (362 impossible) · test 1,786 (588 impossible)",
         "mimic_iii.sqlite database",
+        "QLoRA adapter trained on 8,459 train records (500 held out as a tuning slice)",
       ],
       steps: [
         "Load the official split (common/datasets/ehrsql.py)",
-        "Build Prompt B (frozen 2026-11-05)",
-        "Model writes SQL or ABSTAIN",
+        "Build the prompt: Prompt B (frozen), or Prompt C = Prompt B + 5 similar training examples (BM25)",
+        "Model writes SQL or ABSTAIN: base model, adapter, or two-step (Prompt B decides, adapter writes)",
         "Clean the output, keeping the ABSTAIN contract",
+        "Scorer v2: apply EHRSQL's official SQL rewrite to gold and predicted SQL, then run both",
         "Score: answerable EX, valid SQL, correct abstention, unsafe answers",
-        "Exclude the 4 known broken gold queries per split (configs/ehrsql.yaml)",
       ],
       output: [
         "Result JSON per run in results/",
-        "Per-question lines: id, is_impossible, correct, valid, error_type, gold_failed, unsafe_answer, unnecessary_abstention",
+        "Per-question lines: id, is_impossible, correct, valid, error_type, unsafe_answer, unnecessary_abstention (+ route, router_sql for two-step)",
+        "Report-only files: research metrics, final-exam comparison, error samples",
       ],
       example: {
-        source: "results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid.jsonl, line 1",
-        input: "Question: “What is the method of administration for lidocaine 5% ointment?” (answerable)",
+        source: "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_test_offline.jsonl, line 1",
+        input: "Question: “What is the method of fluconazole intake?” (answerable, test split)",
         process: [
-          "Model wrote SQL using a table not in the schema (ICD9_CODE)",
-          "Gold SQL: select distinct prescriptions.route from prescriptions where prescriptions.drug = 'lidocaine 5% ointment'",
-          "Scorer runs the prediction: SQLite error",
+          "Step 1 — Prompt B (adapter off) writes SQL with invented joins, so the question is answered, not refused: route = writer",
+          "Step 2 — the adapter writes: select distinct prescriptions.route from prescriptions where prescriptions.drug = 'fluconazole'",
+          "Scorer v2 runs it and the gold SQL: same rows",
         ],
-        output: "correct: false · valid: false · error_type: \"no_such_table\" · unsafe_answer: false",
+        output: "correct: true · route: \"writer\" · unsafe_answer: false",
       },
       results: [
-        ["Prompt A, valid", "EX 9.1% (69/756) · unsafe 268"],
-        ["Prompt B, valid (frozen)", "EX 9.3% (70/756) · unsafe 140"],
-        ["Prompt B, test", "EX 9.0% (107/1,194) · unsafe 356"],
-        ["SFT data", "8,959 of 9,318 train records fit 2,048 tokens"],
+        ["Final exam (test, scorer v2)", "answerable EX · correct ABSTAIN / 588 · unsafe"],
+        ["Prompt B", "2.0% (24/1,198) · 232 · 356"],
+        ["Prompt C (k 5)", "24.0% (287/1,198) · 212 · 376"],
+        ["Adapter", "73.7% (883/1,198) · 0 · 588"],
+        ["Two-step (winner)", "66.9% (802/1,198) · 232 · 356 — beats Prompt B, p 1.2e-232"],
+        ["Same setups on valid", "2.1% · 25.0% · 71.7% · 66.6% (stable)"],
+        ["Cost (T4, median per question)", "Prompt B 7.2 s · Prompt C 7.3 s · adapter 10.7 s · two-step 17.2 s"],
       ],
       parts: [
         { name: "B0 Dataset chosen, protocol frozen", status: "completed", note: "2026-10-28" },
         { name: "B1 Loader + abstention scorer", status: "completed", note: "2026-10-28" },
         { name: "B2 Baselines; Prompt B frozen; test baseline", status: "completed", note: "2026-11-05 / 11-09" },
-        { name: "B3 SFT data (8,959 records)", status: "completed", note: "2026-11-10" },
-        { name: "B3 QLoRA trainer code", status: "completed", unverified: true, note: "written + unit-tested, never run" },
-        { name: "B3 Train adapter on Kaggle + gate it", status: "planned", note: "Phase 3 (next)" },
+        { name: "Scorer v2 (EHRSQL's official SQL rewrite)", status: "completed", note: "2026-12-12" },
+        { name: "Phase 3: adapter trained, valid exam, gate (reject, R5)", status: "completed", note: "2026-12-13" },
+        { name: "Phase 4: Prompt C retrieval, valid exam, gate (reject, R5)", status: "completed", note: "2026-12-13" },
+        { name: "Research metrics (EHRSQL-paper style)", status: "completed", note: "2026-12-17" },
+        { name: "Phase 5: two-step setup (ready_for_human_review, accepted)", status: "completed", note: "2026-12-20" },
+        { name: "Phase 6: freeze for the final exam", status: "completed", note: "2026-12-20" },
+        { name: "Phase 7: final exam on test (two-step wins)", status: "completed", note: "2026-12-21" },
+        { name: "Phase 3b step 1: confidence threshold (spec approved)", status: "planned", note: "next" },
+        { name: "Phase 3b step 2: train with generated impossible questions", status: "planned", note: "if step 1 fails" },
         { name: "B4 Optional 7B comparison", status: "planned", note: "optional" },
       ],
       connections: {
@@ -147,20 +157,30 @@ window.PROJECT_MAP = {
       },
       files: [
         ["common/datasets/ehrsql.py", "Load + validate the official split files"],
-        ["finetuning/harness/ehrsql_prompts.py", "Prompt A/B for EHRSQL"],
+        ["finetuning/harness/ehrsql_prompts.py", "Prompt A/B/C for EHRSQL"],
+        ["finetuning/harness/ehrsql_retrieval.py", "BM25 store of 8,459 training examples (Prompt C)"],
         ["finetuning/harness/ehrsql_output.py", "Clean model output, keep ABSTAIN"],
+        ["finetuning/harness/ehrsql_rewrite.py", "EHRSQL's official SQL rewrite (scorer v2)"],
         ["finetuning/harness/ehrsql_scorer.py", "EX + abstention scoring"],
-        ["finetuning/harness/run_ehrsql_baseline.py", "Run one baseline, save artifacts"],
-        ["finetuning/harness/check_ehrsql_gold.py", "Find broken gold queries"],
+        ["finetuning/harness/run_ehrsql_baseline.py", "Run one setup (prompt, adapter, two-step --router B)"],
+        ["finetuning/harness/rescore_ehrsql.py", "Re-score saved predictions with scorer v2"],
+        ["finetuning/harness/combine_router.py", "Build the two-step result from two saved runs"],
+        ["finetuning/harness/research_metrics.py", "EHRSQL-paper style scores (report only)"],
+        ["finetuning/harness/final_exam_compare.py", "Winning rule on test (imports the Gatekeeper's McNemar test)"],
+        ["finetuning/harness/error_sample.py", "Reproducible error-analysis samples"],
         ["finetuning/train/make_ehrsql_sft_data.py", "Build training records"],
-        ["finetuning/train/train_ehrsql_qlora.py", "Train the EHRSQL adapter (not run yet)"],
-        ["finetuning/configs/ehrsql.yaml", "Settings + known gold failures"],
+        ["finetuning/train/train_ehrsql_qlora.py", "Train the EHRSQL adapter"],
+        ["finetuning/configs/ehrsql.yaml", "Settings, scorer version"],
         ["docs/STAGE_B_PROTOCOL.md", "Stage B protocol"],
+        ["docs/PHASE6_FREEZE.md", "Rules fixed before the final exam"],
+        ["docs/PHASE7_REPORT.md", "Final exam report"],
+        ["docs/PHASE3B_CONFIDENCE_SPEC.md", "Next: confidence threshold (approved spec)"],
       ],
       flags: [
-        { kind: "todo", text: "Kaggle notebook cells must be updated to the new folder paths before the next Kaggle run (handoff §2)." },
+        { kind: "gap", text: "Refusal is the open problem: the adapter never writes ABSTAIN, and Prompt B lets 356 of 588 impossible test questions through. Phase 3b targets this." },
+        { kind: "todo", text: "The frozen 256-token output limit cuts off about 55 of the adapter's test answers; raising it needs its own spec." },
       ],
-      sources: ["LOG 2026-10-28 … 2026-11-10 (Stage B, B1–B3)", "docs/STAGE_B_TASKS.md"],
+      sources: ["LOG 2026-10-28 … 2026-12-21 (Stage B, Phases 3–7)", "docs/PHASE7_REPORT.md"],
     },
 
     {
@@ -222,7 +242,7 @@ window.PROJECT_MAP = {
         "Summary copy in results/YYYY-MM-DD_validation_*.json",
       ],
       example: {
-        source: "validation_reports/2026-12-08_ehrsql_valid_full_phase1, record ehrsql_valid_3cbeeac1a4b9e51d407aab16",
+        source: "results/2026-12-08_validation_ehrsql_valid_full_phase1.json, rejected_ids: ehrsql_valid_3cbeeac1a4b9e51d407aab16 (record details in the git-ignored validation_reports/ folder)",
         input: "Question: “Did patient 5828 have normal arterial BP [systolic] yesterday?” · gold SQL uses … between systolic_bp_lower and systolic_bp_upper …",
         process: ["Integrity: passed", "SQL parses", "Execution on mimic_iii.sqlite: no such column: systolic_bp_lower"],
         output: "status: rejected · error: UNKNOWN_COLUMN (one of Stage B's 4 known gold failures)",
@@ -236,8 +256,8 @@ window.PROJECT_MAP = {
       parts: [
         { name: "M1 Deterministic validation", status: "completed", note: "2026-12-08" },
         { name: "M2a SQLDriller label check", status: "dropped", note: "dropped 2026-12-08" },
-        { name: "M3 Meaning checks (local only)", status: "planned", note: "Phase 4" },
-        { name: "E2 evaluation experiment", status: "planned", note: "Phase 5" },
+        { name: "M3 Meaning checks (local only)", status: "planned", note: "Phase 8" },
+        { name: "E2 evaluation experiment", status: "planned", note: "Phase 9" },
       ],
       connections: {
         from: [
@@ -331,11 +351,15 @@ window.PROJECT_MAP = {
       results: [
         ["Spider 1.5B Prompt B → adapter", "reject (37 fixed / 36 regressed)"],
         ["Spider 7B Prompt B → adapter", "reject (24 / 23)"],
-        ["EHRSQL Prompt A → Prompt B", "reject (19 / 18; unsafe 268 → 140)"],
+        ["EHRSQL Prompt A → Prompt B (scorer v2)", "reject (2 / 6; unsafe 268 → 140)"],
+        ["EHRSQL Prompt B → adapter", "reject on R5 (525 / 1; unsafe 140 → 362)"],
+        ["EHRSQL Prompt B → Prompt C", "reject on R5 (179 / 5; unsafe 140 → 191)"],
+        ["EHRSQL Prompt B → two-step", "ready_for_human_review (490 / 1; unsafe 140 → 140); regressed question reviewed and accepted"],
       ],
       parts: [
-        { name: "Gate: rules R1–R5", status: "completed", note: "2026-12-09, 54 tests" },
-        { name: "Rollback and retry", status: "planned", note: "after Stage B3" },
+        { name: "Gate: rules R1–R5", status: "completed", note: "2026-12-09, 54 tests (55 today)" },
+        { name: "First candidate to pass all rules (two-step setup)", status: "completed", note: "2026-12-20" },
+        { name: "Rollback and retry", status: "planned", note: "no deployed model yet" },
         { name: "E3 evaluation across rounds", status: "planned", note: "needs several training rounds" },
         { name: "Protected set filled", status: "planned", note: "from analyst corrections (E4)" },
       ],
@@ -359,7 +383,7 @@ window.PROJECT_MAP = {
       flags: [
         { kind: "question", text: "Open question: should fewer unsafe answers count towards promotion? Today Prompt A → Prompt B (unsafe 268 → 140) is rejected." },
       ],
-      sources: ["LOG 2026-12-09 (Gatekeeper)", "agentic_pipeline/agents/gatekeeper/docs/SPEC.md"],
+      sources: ["LOG 2026-12-09 (Gatekeeper)", "LOG 2026-12-13 … 2026-12-20 (gates of Phases 3–5)", "agentic_pipeline/agents/gatekeeper/docs/SPEC.md"],
     },
 
     // ------------------------------------------------------------ PROPOSED (survey only)
@@ -384,7 +408,7 @@ window.PROJECT_MAP = {
       },
       files: [],
       flags: [],
-      sources: ["Survey §VI-B 1", "HANDOFF §4: not before phases 1–5"],
+      sources: ["Survey §VI-B 1", "LOG 2026-12-21: Phase 3b step 2 may generate impossible training questions (planned)"],
     },
     {
       id: "deployment",
@@ -498,7 +522,7 @@ window.PROJECT_MAP = {
   // `focus` = built features to highlight; `edges` = layout edge keys ("from>to").
   // Built/proposed for each edge is read from the features' connections.
   walkthrough: {
-    intro: "Follow 1,122 EHRSQL questions through the work already in place.",
+    intro: "Follow the EHRSQL questions through the work already in place.",
     steps: [
       {
         title: "Check every question",
@@ -519,41 +543,50 @@ window.PROJECT_MAP = {
         source: "results/2026-12-08_gate_set_ehrsql_valid.json",
       },
       {
-        title: "Run both prompts",
+        title: "Run the four setups",
         focus: ["stage-b"],
         edges: ["common>stage-b", "validation>stage-b"],
-        input: "The EHRSQL questions and either Prompt A or Prompt B. Runs on Kaggle.",
-        what: "The model writes SQL or abstains. Each answer is checked against the reference.",
-        output: "One file of answers for each prompt.",
+        input: "The 1,122 valid questions. Runs on Kaggle.",
+        what: "Prompt B, Prompt C (5 similar examples), the fine-tuned adapter, and the two-step setup (Prompt B decides, adapter writes) each answer every question; scorer v2 checks each answer.",
+        output: "Answerable EX on valid: Prompt B 16/760 · Prompt C 190/760 · adapter 545/760 · two-step 506/760.",
         note: "Training uses the original dataset, not the question review results. That connection is still only a proposal.",
-        source: "results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid.jsonl",
+        source: "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl",
       },
       {
-        title: "Compare the answers",
+        title: "Gate each candidate",
         focus: ["gatekeeper"],
         edges: ["gate-sets>gatekeeper", "stage-b>gatekeeper"],
-        input: "Answers from Prompt A and Prompt B, plus the fixed question set.",
-        what: "Compares answers one by one and checks whether the change is safe.",
-        output: "Decision: reject. Prompt B fixed 19 answers but got 18 previously correct answers wrong.",
-        source: "results/2026-12-09_gate_ehrsql_1.5b_promptA_vs_promptB.json",
+        input: "Each candidate's answers, Prompt B's answers, and the fixed question set.",
+        what: "Compares answers one by one with rules R1–R5. The adapter and Prompt C fix many answers but give more unsafe answers (R5).",
+        output: "Two-step: ready_for_human_review (490 fixed, 1 regressed, unsafe 140 → 140). The person reviewed the regressed question and accepted it.",
+        source: "results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json",
+      },
+      {
+        title: "Final exam on test",
+        focus: ["stage-b"],
+        edges: ["common>stage-b"],
+        input: "The untouched test split (1,786 questions), rules fixed beforehand in docs/PHASE6_FREEZE.md.",
+        what: "All four setups answer test once; a report-only script applies the winning rule (better EX by McNemar, no more unsafe answers).",
+        output: "Two-step wins: 802/1,198 vs Prompt B 24/1,198, p 1.2e-232, unsafe 356 = 356.",
+        source: "results/2026-12-21_final_compare_test_promptB_vs_routerB_adapter.json",
       },
       {
         title: "What happens next",
         focus: ["gatekeeper"],
         edges: ["gatekeeper>deployment", "feedback>gatekeeper"],
-        input: "The decision from step 4.",
-        what: "A person reads the result. Automatic release and user feedback are ideas for later; neither is built yet.",
+        input: "The final-exam result.",
+        what: "Teach the model to refuse impossible questions (Phase 3b). Release and user feedback are ideas for later; neither is built yet.",
         output: "The written decision is the last step that exists today.",
         note: "Dashed parts are planned, not built.",
-        source: "agentic_pipeline/agents/gatekeeper/docs/SPEC.md",
+        source: "docs/PHASE7_REPORT.md",
       },
     ],
   },
 
   // Project-wide discrepancies found while checking sources.
   flags: [
-    { kind: "docs", text: "docs/PROJECT_OVERVIEW.md §8 is out of date: it lists the Gatekeeper as not started." },
-    { kind: "docs", text: "CLAUDE.md still names the deleted branch feature/validation-agent." },
+    { kind: "docs", text: "docs/PROJECT_OVERVIEW.md §8 (dated 2026-12-19) still shows Phase 5 at step 4; Phases 5–7 are done." },
+    { kind: "docs", text: "CLAUDE.md still names deleted branches (feature/validation-agent, phase4/context-model) and says Phase 7 is in progress." },
   ],
 
   // History tab. Entries are GENERATED from docs/LOG.md into history.js
@@ -565,13 +598,20 @@ window.PROJECT_MAP = {
     { id: "stage-a", title: "Spider pipeline", status: "completed" },
     { id: "stage-b01", title: "EHRSQL data setup", status: "completed" },
     { id: "stage-b2", title: "EHRSQL baseline tests", status: "completed" },
-    { id: "stage-b3", title: "EHRSQL training prep", status: "in_progress" },
+    { id: "stage-b3", title: "EHRSQL training prep", status: "completed" },
     { id: "validation-start", title: "Question checker", status: "completed" },
     { id: "docs", title: "Project notes", status: "completed" },
     { id: "validation-m1", title: "Question checks on real data", status: "completed" },
     { id: "layout", title: "Code reorganization", status: "completed" },
     { id: "phase1", title: "EHRSQL questions reviewed", status: "completed" },
     { id: "phase2", title: "Model comparison tool", status: "completed" },
+    { id: "phase3", title: "Adapter trained and tested", status: "completed" },
+    { id: "phase4", title: "Retrieval prompt (Prompt C)", status: "completed" },
+    { id: "metrics", title: "Research metrics", status: "completed" },
+    { id: "phase5", title: "Two-step setup", status: "completed" },
+    { id: "phase6", title: "Freeze for the final exam", status: "completed" },
+    { id: "phase7", title: "Final exam on test", status: "completed" },
+    { id: "phase3b", title: "Teaching the model to refuse", status: "planned" },
   ],
   historyNotes: {
     "2026-10-22 | Step 1 | Project setup and local Spider smoke test":
@@ -622,5 +662,57 @@ window.PROJECT_MAP = {
       { milestone: "phase1", features: ["validation", "gate-sets"], arch: "First link between parts: Validation output became the frozen EHRSQL gate set." },
     "2026-12-09 | Gatekeeper | E3 built (spec, gate.py, run_gate.py) and run on existing predictions":
       { milestone: "phase2", features: ["gatekeeper", "gate-sets"], arch: "Second survey agent built: it reads Stage A/B predictions and the gate sets and gives the first real verdicts." },
+    "2026-12-09 | Plan | Phase 3 decisions and development plan update (Phases 4–9)":
+      { milestone: "phase3", features: ["stage-b", "gatekeeper"], arch: "Plan only: the adapter will be gated against Prompt B; Phases 4–9 laid out." },
+    "2026-12-09 | Stage B3 | Adapter evaluation, measurement and held-out slice built (step 3)":
+      { milestone: "phase3", features: ["stage-b"], arch: "Adapter evaluation and timing added to the runner; 500 training records held out as a tuning slice." },
+    "2026-12-10 | Plan | Fine-tuning agent placed after the Phase 3 gate (Phase 3b)":
+      { milestone: "phase3", features: ["stage-b"], arch: "Plan only: a fine-tuning agent (Phase 3b) comes after the adapter's gate." },
+    "2026-12-10 | Stage B3 | Prompt B `valid` failures sorted by cause (step 4b)":
+      { milestone: "phase3", features: ["stage-b"], arch: "No code change. Found that the scorer ran EHRSQL SQL without the dataset's own rewrite." },
+    "2026-12-12 | Stage B3 | Scorer v2: Prompt A/B `valid` re-scored, gate A → B re-run":
+      { milestone: "phase3", features: ["stage-b", "gatekeeper"], arch: "Scorer v2 applies EHRSQL's official SQL rewrite; no gold query fails any more; every result records its scorer version." },
+    "2026-12-13 | Plan | Phase 4 (context model) spec approved":
+      { milestone: "phase4", features: ["stage-b"], arch: "Plan only: retrieval of similar training examples as a no-training alternative." },
+    "2026-12-13 | Phase 4 | Context model: store, retrieval, Prompt C built; retrieval report (steps 1–3)":
+      { milestone: "phase4", features: ["stage-b"], arch: "BM25 store of 8,459 training examples and Prompt C added to the runner." },
+    "2026-12-13 | Stage B3 | Phase 3 training run: adapter trained (steps 0 → 1,058)":
+      { milestone: "phase3", features: ["stage-b"], arch: "First EHRSQL adapter trained on Kaggle (8,459 records); the trainer is now verified on real data." },
+    "2026-12-13 | Stage B3 | Adapter `valid` exam, Prompt B re-run, gate adapter vs Prompt B (Phase 3)":
+      { milestone: "phase3", features: ["stage-b", "gatekeeper"], arch: "Adapter reaches 545/760 but never refuses; the Gatekeeper rejects it on R5 (unsafe answers)." },
+    "2026-12-13 | Phase 4 | Prompt C `valid` exam and gate vs Prompt B (steps 4–5)":
+      { milestone: "phase4", features: ["stage-b", "gatekeeper"], arch: "Prompt C reaches 190/760 without training; rejected on R5." },
+    "2026-12-13 | Plan | Research-metrics report spec approved":
+      { milestone: "metrics", features: ["stage-b"], arch: "Plan only: EHRSQL-paper style scores, report only." },
+    "2026-12-17 | Report | Research metrics (EHRSQL-paper style) on `valid`":
+      { milestone: "metrics", features: ["stage-b"], arch: "Report-only script added; never a Gatekeeper input." },
+    "2026-12-18 | Plan | Phase 5 spec approved: Prompt B decides, adapter writes":
+      { milestone: "phase5", features: ["stage-b"], arch: "Plan only: combine Prompt B's refusing with the adapter's SQL writing." },
+    "2026-12-18 | Phase 5 | Offline two-step result (Prompt B decides, adapter writes) and gate (steps 1–2)":
+      { milestone: "phase5", features: ["stage-b", "gatekeeper"], arch: "Two-step result built from two saved runs; first candidate to pass all Gatekeeper rules." },
+    "2026-12-19 | Phase 5 | Two-step runner `--router B` (step 3)":
+      { milestone: "phase5", features: ["stage-b"], arch: "The runner can run the two-step setup with one model load (adapter off, then on)." },
+    "2026-12-20 | Phase 5 | Kaggle two-step run on `valid`, reproduction check and gate (steps 4–5)":
+      { milestone: "phase5", features: ["stage-b", "gatekeeper"], arch: "Real two-step run matches the offline result exactly; first latency figures." },
+    "2026-12-20 | Plan | Phase 6 (freeze) decisions":
+      { milestone: "phase6", features: ["stage-b"], arch: "Plan only: four setups and the winning rule fixed before any test answer." },
+    "2026-12-20 | Plan | Phase 6 freeze document written; open points decided":
+      { milestone: "phase6", features: ["stage-b"], arch: "Freeze document with checksums, settings, run order; Gatekeeper left unchanged." },
+    "2026-12-20 | Phase 6 | Final-exam comparison script built (`final_exam_compare.py`)":
+      { milestone: "phase6", features: ["stage-b", "gatekeeper"], arch: "Report-only script applies the winning rule on test, reusing the Gatekeeper's McNemar formula." },
+    "2026-12-20 | Phase 7 | Prompt B `test` run (1 of 3) and reproduction check":
+      { milestone: "phase7", features: ["stage-b"], arch: "Prompt B's test answers reproduced the November run exactly." },
+    "2026-12-21 | Phase 7 | Adapter `test` run (2 of 3)":
+      { milestone: "phase7", features: ["stage-b"], arch: "Adapter reaches 883/1,198 on test; still never refuses." },
+    "2026-12-21 | Plan | Phase 3b order: confidence threshold first, then generated impossible questions":
+      { milestone: "phase3b", features: ["stage-b", "data-generation"], arch: "Plan only: refusal fix order decided." },
+    "2026-12-21 | Plan | Phase 3b step 1 spec approved: confidence threshold":
+      { milestone: "phase3b", features: ["stage-b"], arch: "Plan only: threshold chosen on the held-out training slice, tested on valid." },
+    "2026-12-21 | Plan | Error-analysis sample: 20 + 20 per setup (freeze §6 point 5 changed)":
+      { milestone: "phase7", features: ["stage-b"], arch: "Report method changed before any sample was drawn; no effect on results." },
+    "2026-12-21 | Phase 7 | Prompt C `test` run (3 of 3), two-step result, winning rule, research metrics":
+      { milestone: "phase7", features: ["stage-b", "gatekeeper"], arch: "Final exam decided: two-step wins (802 vs 24, p 1.2e-232)." },
+    "2026-12-21 | Phase 7 | Error analysis on `test` (20 + 20 per setup)":
+      { milestone: "phase7", features: ["stage-b"], arch: "Report only: error causes; 256-token limit cuts off about 55 adapter answers." },
   },
 };

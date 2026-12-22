@@ -901,5 +901,1049 @@ window.PROJECT_HISTORY = [
     "exists": true
    }
   ]
+ },
+ {
+  "date": "2026-12-09",
+  "area": "Plan",
+  "title": "Phase 3 decisions and development plan update (Phases 4–9)",
+  "heading": "2026-12-09 | Plan | Phase 3 decisions and development plan update (Phases 4–9)",
+  "extra": [
+   {
+    "label": "Kaggle check (read-only cell, user, 2026-12-09)",
+    "text": "`ehrsql-mimic-iii-stage-b` holds `mimic_iii.sqlite`, `train/valid/test.json` (all 4 SHA-256 identical to the local official copies) plus `tables.json` (17,674 bytes; not used, the schema comes from `sqlite_master`). `dataset-json` holds `ehrsql_mimic_iii_prompt_b.jsonl` (62,168,544 bytes, 8,959 lines, fields `id`, `prompt`, `completion`), the SFT file from 2026-11-10. `stage-b-ehrsql-checkpoint-700` is an **unlogged partial QLoRA run**: base `Qwen/Qwen2.5-Coder-1.5B-Instruct`, r 16, alpha 32, dropout 0.05, 7 target modules, PEFT 0.21.2; `global_step` 700 of `max_steps` 1,120 (2 epochs; 560 steps per epoch fits 8,959 records at accumulation 16), epoch 1.25; logged training loss 0.845 at step 10 and 0.0012 at step 700. No run time is recorded in it. It was trained on the data that includes the new slice, so it is **not used**; training restarts from scratch on 8,459 records.",
+    "sub": []
+   },
+   {
+    "label": "Limit",
+    "text": "`train` has no impossible questions, so the slice cannot measure abstention; abstention is measured on `valid` at the gate.",
+    "sub": []
+   }
+  ],
+  "what": "Phase 3 (Stage B3) started on branch `stage-b/b3-adapter`. Section 0 checks matched the handoff (main `cd13fdd`; 146 + 54 tests pass; project-map PR not merged). The user then answered the Phase 3 open decisions and updated the development plan. Found on the user's Kaggle account (screenshot): the datasets `ehrsql-mimic-iii-stage-b` (5 files), `dataset-json` (1 file), `stage-a-sql-adapters`, and `stage-b-ehrsql-checkpoint-700` (204 MB, not in this log). Contents checked below.",
+  "decision": "",
+  "decision_label": "Decision / change (user, 2026-12-09)",
+  "why": "objective (user): pick the most practical setup for real-world use, judged on accuracy, stability, adaptability and cost together. Tuning on the slice keeps the `valid` gate fair for every config (the gate set covers 1,103 of 1,122 `valid` questions). Holding the slice out of the SFT file is cheap because no logged training has run.",
+  "effect": "none yet. No code, config, split or result changed. The SFT file must be rebuilt (or filtered) to 8,459 records; how is part of the step-2 spec.",
+  "files_text": "`docs/LOG.md`, `handoff/HANDOFF.md`, `docs/STAGE_B_TASKS.md`; no result file.",
+  "files": [
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   },
+   {
+    "path": "handoff/HANDOFF.md",
+    "exists": true
+   },
+   {
+    "path": "docs/STAGE_B_TASKS.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-09",
+  "area": "Stage B3",
+  "title": "Adapter evaluation, measurement and held-out slice built (step 3)",
+  "heading": "2026-12-09 | Stage B3 | Adapter evaluation, measurement and held-out slice built (step 3)",
+  "extra": [
+   {
+    "label": "Slice (real local run)",
+    "text": "8,959 SFT records; 9,090 `accepted` in `train`; pool 8,731; slice 500 (seed 42); 8,459 left for training. A second run gave identical IDs. File `results/2026-12-09_stageb3_ehrsql_train_slice.json`; its `git_commit` reads `e9a7ae7` because the script was committed afterwards (`0f8805d`).",
+    "sub": []
+   },
+   {
+    "label": "Filter (smoke run)",
+    "text": "a fake file with the real 8,959 IDs gave 8,459. The real filtered file and its checksums come from the Kaggle run (step 4).",
+    "sub": []
+   },
+   {
+    "label": "Unchanged behaviour",
+    "text": "without `--adapter`, the runner's prediction lines and result fields match the pre-Phase-3 runner (`cd13fdd`) on fake data, apart from the new `latency_ms` field and `measurement` block. Generation now runs one batch per call in the same slices (batch size 1), so answers are the same.",
+    "sub": []
+   },
+   {
+    "label": "Tests",
+    "text": "177 (Stage A/B + validation, was 146) and 55 (Gatekeeper, was 54), all passing.",
+    "sub": []
+   }
+  ],
+  "what": "built the approved spec `docs/STAGE_B3_SPEC.md` on `stage-b/b3-adapter` in four pieces, each with tests: (1) `finetuning/train/make_ehrsql_train_slice.py` picks the held-out slice; (2) `finetuning/train/filter_ehrsql_sft_data.py` removes it from the SFT file; (3) `--adapter` for `finetuning/harness/run_ehrsql_baseline.py` (refuses a missing `adapter_info.json` or a model/prompt mismatch before loading the model); (4) `finetuning/harness/measurement.py` (GPU, library versions, per-query latency median and p95, peak GPU memory), used by the runner and the trainer (`adapter_info.json` gets Trainer runtime, peak memory, resume point). Commits `0f8805d`, `b8a7918`, `fa140d0`, `87d0ec0`.",
+  "decision": "(a) the adapter is evaluated with the same 4-bit loader as Prompt B (library default, FP4; training uses NF4); known limitation: the adapter may score slightly lower than with NF4. 5 warm-up queries are left out of latency statistics. `latency_ms` is stored per prediction line. The local CPU smoke run of runner and trainer is replaced by a `--smoke` cell on Kaggle (no local torch); slice and filter were smoke-run locally.",
+  "decision_label": "Decisions (user, 2026-12-09)",
+  "effect": "none yet; no model was run.",
+  "files_text": "the four scripts and their tests, `finetuning/harness/run_ehrsql_baseline.py`, `finetuning/train/train_ehrsql_qlora.py`, `agentic_pipeline/agents/gatekeeper/tests/test_gate.py`, `docs/STAGE_B3_SPEC.md`; `results/2026-12-09_stageb3_ehrsql_train_slice.json`.",
+  "files": [
+   {
+    "path": "finetuning/harness/run_ehrsql_baseline.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/train/train_ehrsql_qlora.py",
+    "exists": true
+   },
+   {
+    "path": "agentic_pipeline/agents/gatekeeper/tests/test_gate.py",
+    "exists": true
+   },
+   {
+    "path": "docs/STAGE_B3_SPEC.md",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-09_stageb3_ehrsql_train_slice.json",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-10",
+  "area": "Stage B3",
+  "title": "Prompt B `valid` failures sorted by cause (step 4b)",
+  "heading": "2026-12-10 | Stage B3 | Prompt B `valid` failures sorted by cause (step 4b)",
+  "extra": [
+   {
+    "label": "Results (records with the cause, of 30; one record can have several)",
+    "text": "wrong table, column or join 25; current-time convention (dataset \"now\" and 21xx years; the model writes `CURRENT_DATE`, `DATE('now')`, 2004, 2023) 19; misunderstood term (hard-coded codes/itemids instead of label lookups, `age` vs birth date, \"leave the hospital\" read as death) 17; dialect/date functions (MySQL `DATE_SUB`/`INTERVAL`, all 6 syntax errors in the sample) 7; output format (list or count for a yes/no question) 5; other: unnecessary `ABSTAIN` 4. Most frequent single pattern: `DOB`/`DOD` read from `ADMISSIONS` (they are in `PATIENTS`), 10 of 30.",
+    "sub": []
+   },
+   {
+    "label": "The sample's error types match the pool",
+    "text": "`no_such_column` 16/30 vs 380/686, `syntax_error` 6/30 vs 139/686, unnecessary abstention 4/30 vs 61/686.",
+    "sub": []
+   }
+  ],
+  "what": "sampled 30 of Prompt B's 686 answerable `valid` failures (gold query OK, `correct` false) with `random.Random(42).sample(sorted(ids), 30)` and tagged each with every cause present, from the question, gold SQL, prediction and the SQLite error on the read-only database (one annotator, Claude; judgement). Done while the adapter trains; the plan had it before training. It changes nothing in training.",
+  "decision": "none. Diagnostic only; Prompt B unchanged; no glossary entry may come from it (user, 2026-12-09).",
+  "effect": "none.",
+  "files_text": "`results/2026-12-10_stageb3_promptB_valid_failure_sort.json` (IDs, causes, one-line note each, counts).",
+  "files": [
+   {
+    "path": "results/2026-12-10_stageb3_promptB_valid_failure_sort.json",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-10",
+  "area": "Plan",
+  "title": "Fine-tuning agent placed after the Phase 3 gate (Phase 3b)",
+  "heading": "2026-12-10 | Plan | Fine-tuning agent placed after the Phase 3 gate (Phase 3b)",
+  "extra": [],
+  "what": "the user asked about an agent for the survey's fine-tuning component (§VI-B 3: \"Accepted examples and the base model produce a candidate adapter or model\"; with E3 retry from checkpoints, §VI-B 5; E5 resource measurement, §VI-B 7).",
+  "decision": "new **Phase 3b, fine-tuning agent**, after the Phase 3 gate result and before Phase 4. Its one-page spec is written after that result, then approval, build, tests. It is a thin controller in `agentic_pipeline/agents/finetuning/` around the Stage B3 scripts (SFT build, slice filter, trainer, `--adapter` evaluation, Gatekeeper). Open for its spec: `CLAUDE.md` scope line; training data rule (survey: accepted examples; Phase 3: all 8,459); retry/rollback; how it runs on a notebook GPU.",
+  "decision_label": "Decision / change (user, 2026-12-10)",
+  "why": "one complete manual cycle (train → `valid` → gate) shows what to automate (start-up failure seen on Kaggle; run times unknown so far), and the gate result decides whether retry or promotion comes first.",
+  "effect": "none. Phases 4–9 keep their content and numbers.",
+  "files_text": "`docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-12",
+  "area": "Stage B3",
+  "title": "Scorer v2: Prompt A/B `valid` re-scored, gate A → B re-run",
+  "heading": "2026-12-12 | Stage B3 | Scorer v2: Prompt A/B `valid` re-scored, gate A → B re-run",
+  "extra": [
+   {
+    "label": "Results, v1 (logged) → v2",
+    "text": "",
+    "sub": [
+     "Prompt A: EX 69/756 → 20/760; valid SQL 167/760 → 166/760; abstention 94/362 and unsafe 268 unchanged; unnecessary abstentions 15 → 16.",
+     "Prompt B: EX 70/756 → 16/760; valid SQL 159/760, abstention 222/362, unsafe 140 unchanged; unnecessary abstentions 61 → 64.",
+     "Gate A → B (`valid` gate set): 69/741 → 70/741 (fixed 19, regressed 18, p 0.5) → 20/741 → 16/741 (fixed 2, regressed 6, p 0.96484375). Still reject; fails R1, R2; passes R3, R4, R5."
+    ]
+   },
+   {
+    "label": "Explained differences",
+    "text": "unnecessary abstentions rise only on the 4 v1 gold-failure IDs, now scored. Prompt A loses one valid query (`be3026877e5eb735a09710df`): the rewrite replaces `current_time` inside `CURRENT_TIMESTAMP` (inherited from EHRSQL; 4 Prompt A and 2 Prompt B predictions contain it). The scratch re-score of 2026-12-10 gave the same numbers.",
+    "sub": []
+   }
+  ],
+  "what": "EHRSQL's gold SQL is written for the authors' evaluator, which rewrites every query before running it (`post_process_sql`). Scorer v1 ran SQL unchanged: `current_time` became the scoring machine's clock (year 2000; data covers 2100–2105) and `%y` a 2-digit year, so most gold answers came out empty and empty predictions \"matched\". Scorer v2 (spec `docs/STAGE_B_SCORER_V2_SPEC.md`, approved 2026-12-10; code `4be525f`) applies EHRSQL's rewrite to gold and predicted SQL. Gold only: `valid` empty/NULL/0 results 455/760 → 32, gold failures 4 → 0; `test` 717/1,198 → 66, 4 → 0. Prompt A and B `valid` predictions re-scored locally with `rescore_ehrsql.py` (no model run; predicted SQL unchanged); gate re-run on the new files.",
+  "decision": "adopt EHRSQL's full rewrite; keep our comparison rule; EX out of 760 (`valid`) / 1,198 (`test`), replacing \"4 gold failures per split excluded\"; `test` re-scoring deferred to Phase 7 (107/1,194 stays a v1 number until then).",
+  "decision_label": "Decision / change (user, 2026-12-10)",
+  "effect": "every earlier Stage B EX number is a v1 number. Prompt B stays frozen (it was chosen mainly for abstention, which v2 does not change). Phase 3 gates use v2 files: incumbent = Prompt B v2.",
+  "files_text": "`docs/LOG.md`, `docs/STAGE_B_PROTOCOL.md` (§5, §8); `results/2026-12-12_stageb2_ehrsql_mimic_iii_prompt{A,B}_qwen2.5-coder-1.5b_valid_scorer_v2.json`, `results/predictions/stageb2_ehrsql_mimic_iii_prompt{A,B}_qwen2.5-coder-1.5b_valid_scorer_v2.jsonl`, `results/2026-12-12_gate_ehrsql_1.5b_promptA_vs_promptB_scorer_v2.json`.",
+  "files": [
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   },
+   {
+    "path": "docs/STAGE_B_PROTOCOL.md",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-12_stageb2_ehrsql_mimic_iii_prompt{A,B}_qwen2.5-coder-1.5b_valid_scorer_v2.json",
+    "exists": false
+   },
+   {
+    "path": "results/predictions/stageb2_ehrsql_mimic_iii_prompt{A,B}_qwen2.5-coder-1.5b_valid_scorer_v2.jsonl",
+    "exists": false
+   },
+   {
+    "path": "results/2026-12-12_gate_ehrsql_1.5b_promptA_vs_promptB_scorer_v2.json",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-13",
+  "area": "Plan",
+  "title": "Phase 4 (context model) spec approved",
+  "heading": "2026-12-13 | Plan | Phase 4 (context model) spec approved",
+  "extra": [],
+  "what": "while the adapter trains, the Phase 4 spec was drafted (`docs/PHASE4_CONTEXT_SPEC.md`): the base model with Prompt B's instruction and full schema, plus k retrieved training question/SQL pairs (\"Prompt C\"). Scratch measurement on train data only: store 8,459 records, 167 templates; all 500 slice templates are in the store; BM25 word-overlap retrieval puts a same-template example in the top k for 354/436/465/483 of 500 slice questions at k = 1/3/5/10; the identical gold SQL is in the top 5 for 48/500.",
+  "decision": "all recommendations: (1) BM25 word overlap, no download; (2) k = 5, fixed from slice recall, no GPU tuning; (3) full schema as in Prompt B; (4) no glossary in v1; (5) branch `phase4/context-model` from `stage-b/b3-adapter`.",
+  "decision_label": "Decision / change (user, 2026-12-13)",
+  "why": "retrieval needs no training and the store can change without retraining (adaptability, cost); one change at a time against Prompt B; no download needed.",
+  "effect": "none yet; nothing built or run.",
+  "files_text": "`docs/PHASE4_CONTEXT_SPEC.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/PHASE4_CONTEXT_SPEC.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-13",
+  "area": "Phase 4",
+  "title": "Context model: store, retrieval, Prompt C built; retrieval report (steps 1–3)",
+  "heading": "2026-12-13 | Phase 4 | Context model: store, retrieval, Prompt C built; retrieval report (steps 1–3)",
+  "extra": [
+   {
+    "label": "Retrieval report (`results/2026-12-13_phase4_retrieval_report.json`, k frozen at 5 before it ran; `q_tag` and gold SQL used only to measure)",
+    "text": "",
+    "sub": [
+     "Slice (500): a same-template example in the top 1/3/5/10 for 354/436/465/483; identical gold SQL in the top 5 for 48; retrieval 8.0 ms median, 11.9 ms p95 per question.",
+     "`valid` gate answerable questions (741, reporting only): top 1/3/5/10 = 433/585/635/686; identical gold SQL in the top 5 for 92 (their IDs are in the file, for the step 5 split \"answer could be looked up\" vs not); 8.1 ms median, 14.7 ms p95."
+    ]
+   },
+   {
+    "label": "Unchanged",
+    "text": "Prompt A/B text (tested against fingerprints of commit `deda628`) and their prediction lines; Stage B settings.",
+    "sub": []
+   },
+   {
+    "label": "Dry run on real `valid` (retrieval only, no model)",
+    "text": "1,122 questions in 7.9 s; Prompt C about 8,650 characters median (max 12,422) vs about 6,150 for Prompt B. Token counts come from the Kaggle run.",
+    "sub": []
+   },
+   {
+    "label": "Note",
+    "text": "the report's `git_commit` reads `9e38856`; `retrieval_report.py` was committed afterwards (same as the slice file on 2026-12-09).",
+    "sub": []
+   },
+   {
+    "label": "Tests",
+    "text": "215 (Stage A/B + validation, was 192) and 55 (Gatekeeper), all passing.",
+    "sub": []
+   }
+  ],
+  "what": "built the approved spec `docs/PHASE4_CONTEXT_SPEC.md` on branch `phase4/context-model`. (1) `finetuning/harness/ehrsql_retrieval.py`: store of 8,459 train question/SQL pairs (SFT IDs minus the slice; 0 `valid` and 0 `test` IDs), BM25 on question text only (k1 1.2, b 0.75), ties by ID. (2) Prompt C in `ehrsql_prompts.py` (Prompt B's instruction and schema unchanged + `### Examples` with k retrieved pairs, best first) and `run_ehrsql_baseline.py --prompt C [--store-k, default 5]`: result JSON gets a `context` block (method, k, store size, input checksums, prompt length in tokens), each prediction line gets `retrieved_ids`; Prompt C with an adapter is refused (Phase 5). Commit `9e38856`. (3) `finetuning/harness/retrieval_report.py` (local, no model).",
+  "effect": "none yet; no model has run with Prompt C.",
+  "files_text": "`finetuning/harness/ehrsql_retrieval.py`, `finetuning/harness/ehrsql_prompts.py`, `finetuning/harness/run_ehrsql_baseline.py`, `finetuning/harness/retrieval_report.py`, their tests; `results/2026-12-13_phase4_retrieval_report.json`.",
+  "files": [
+   {
+    "path": "finetuning/harness/ehrsql_retrieval.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/ehrsql_prompts.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/run_ehrsql_baseline.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/retrieval_report.py",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-13_phase4_retrieval_report.json",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-13",
+  "area": "Stage B3",
+  "title": "Phase 3 training run: adapter trained (steps 0 → 1,058)",
+  "heading": "2026-12-13 | Stage B3 | Phase 3 training run: adapter trained (steps 0 → 1,058)",
+  "extra": [
+   {
+    "label": "Checks in the final run",
+    "text": "SFT input checksum `MATCH` (`eaad1940…`); filter input 8,959 / slice 500 / output 8,459, output `adc4dd6e…` (same in all sessions); checkpoint `global_step` 500, `max_steps` 1,058, files present.",
+    "sub": []
+   },
+   {
+    "label": "Measurement (`adapter_info.json`)",
+    "text": "Tesla T4 ×1; `train_runtime_s` 30,227.5 (8 h 24 min, final session only); Kaggle notebook total 8 h 27 min (Kaggle page, user); Colab session times for steps 0 → 500 **not recorded**, so total training time is unknown. Peak GPU memory allocated 6,263.9 MB, reserved 14,694.0 MB; `resumed_from` checkpoint-500; `n_training_examples` 8,459; `git_commit` `deda628`. Versions: python 3.13.16, torch 2.11.0+cu130, transformers 5.20.2, peft 0.21.2, bitsandbytes 0.51.0, accelerate 1.15.0.",
+    "sub": []
+   },
+   {
+    "label": "Training loss (final session)",
+    "text": "logged values 0.0003–0.002, session mean 0.0009429. Near-zero loss means the training SQL is reproduced; it says nothing about `valid` accuracy.",
+    "sub": []
+   },
+   {
+    "label": "Adapter",
+    "text": "`adapter_model.safetensors` SHA-256 `dfe7815f…`; r 16, alpha 32, dropout 0.05, 7 target modules, PEFT 0.21.2. Weights kept outside the repo (`~/AFT_artifacts/`), never committed.",
+    "sub": []
+   }
+  ],
+  "what": "QLoRA adapter trained on the 8,459-record SFT file (8,959 minus the 500-record slice) with the frozen settings (`finetuning/configs/train_ehrsql_qlora.yaml`). Steps 0 → 500 on Colab over several sessions (timeouts); checkpoint-500 uploaded as Kaggle dataset `aft-checkpoint-500`. An interactive Kaggle session reached step 600; it was not used. The final run (Kaggle notebook `stageb3-train`, Save & Run All) resumed from checkpoint-500 and ran steps 500 → 1,058.",
+  "effect": "none by itself; see the `valid` exam entry below.",
+  "files_text": "`docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-13",
+  "area": "Stage B3",
+  "title": "Adapter `valid` exam, Prompt B re-run, gate adapter vs Prompt B (Phase 3)",
+  "heading": "2026-12-13 | Stage B3 | Adapter `valid` exam, Prompt B re-run, gate adapter vs Prompt B (Phase 3)",
+  "extra": [
+   {
+    "label": "Reproduction check",
+    "text": "Prompt B re-run vs the v2 re-score of 2026-12-12: all 1,122 `predicted_sql` identical (0 differences); `correct`, `valid`, `unsafe_answer`, `unnecessary_abstention`, `error_type` identical; 16/760. Library versions changed since 2026-10-31 did not change the output. Incumbent kept as the v2 file.",
+    "sub": []
+   },
+   {
+    "label": "Results (`valid`, scorer v2)",
+    "text": "adapter answerable EX **545/760 (71.7%)**, valid SQL 668/760 (87.9%), abstention 0/362, unsafe answers 362, unnecessary abstentions 0. Prompt B re-run: 16/760 (2.1%), valid SQL 159/760, abstention 222/362, unsafe 140, unnecessary abstentions 64.",
+    "sub": []
+   },
+   {
+    "label": "Cost (T4, batch 1, 4-bit FP4 loader)",
+    "text": "latency median 9,377 ms / p95 26,426 ms (adapter) vs 6,274 / 10,942 ms (Prompt B); peak GPU memory reserved 2,632 vs 2,554 MB; wall time 12,488.9 s vs 6,835.5 s.",
+    "sub": []
+   },
+   {
+    "label": "Gate (`results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_adapter_valid.json`)",
+    "text": "gate-set EX 16/741 → 540/741; fixed 525, regressed 1 (0.13%), p 2.4e-156; unsafe 140 → 362 (222 new). **Reject**: passes R1–R4, fails R5. Not `ready_for_human_review`, so no regression review.",
+    "sub": []
+   },
+   {
+    "label": "Lookup split (local, from the retrieval report's 92 gate IDs whose exact gold SQL is in the store's top 5 for that question)",
+    "text": "adapter 71/92 on those, 469/649 on the rest.",
+    "sub": []
+   }
+  ],
+  "what": "Kaggle Notebook 2 (clones `phase4/context-model` at `9e38856`; T4; same environment as training) ran the adapter on `valid`, a Prompt B re-run, and Prompt C (next entry) in one session. Results imported locally; Prompt B re-run saved under `…_valid_rerun_2026-12-13` so the 2026-10-31 files stay unchanged.",
+  "why": "`train` has 0 impossible questions, so the adapter never saw `ABSTAIN` as an answer (risk noted in the Phase 4 spec). Rules unchanged.",
+  "effect": "fine-tuning raises answerable EX from 2.1% to 71.7% on `valid`; the incumbent stays Prompt B because of R5. Known limitation: evaluation uses the frozen FP4 loader, training used NF4.",
+  "files_text": "`results/2026-12-13_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid.jsonl`, `results/2026-12-13_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_rerun_2026-12-13.json`, `results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_rerun_2026-12-13.jsonl`, `results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_adapter_valid.json`.",
+  "files": [
+   {
+    "path": "results/2026-12-13_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-13_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_rerun_2026-12-13.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_rerun_2026-12-13.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_adapter_valid.json",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-13",
+  "area": "Phase 4",
+  "title": "Prompt C `valid` exam and gate vs Prompt B (steps 4–5)",
+  "heading": "2026-12-13 | Phase 4 | Prompt C `valid` exam and gate vs Prompt B (steps 4–5)",
+  "extra": [
+   {
+    "label": "Results (`valid`, scorer v2)",
+    "text": "answerable EX **190/760 (25.0%)**, valid SQL 383/760 (50.4%), abstention 171/362 (47.2%), unsafe answers 191, unnecessary abstentions 79.",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "prompt length 1,907–3,415 tokens, median 2,391; latency median 6,719 ms / p95 16,870 ms; peak GPU memory allocated 2,638.8 MB, reserved 7,990 MB; wall time 8,379.8 s. No training.",
+    "sub": []
+   },
+   {
+    "label": "Gate (`results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_promptC_k5_valid.json`)",
+    "text": "gate-set EX 16/741 → 190/741; fixed 179, regressed 5 (0.67%), p 7.0e-47; unsafe 140 → 191 (61 new). **Reject**: passes R1–R4, fails R5. No human review.",
+    "sub": []
+   },
+   {
+    "label": "Lookup split (same 92 IDs)",
+    "text": "35/92 correct where the exact gold SQL was among the 5 examples, 155/649 (23.9%) on the rest, so most of the gain does not come from copying.",
+    "sub": []
+   }
+  ],
+  "what": "Prompt C (Prompt B + 5 BM25-retrieved train question/SQL pairs, store 8,459) ran on `valid` in Notebook 2, same session and environment as the adapter and the Prompt B re-run. Every prediction line has 5 `retrieved_ids`.",
+  "effect": "retrieval without training raises answerable EX from 2.1% to 25.0% and keeps about half of Prompt B's correct abstentions (171 vs 222); the adapter is far more accurate (71.7%) but never abstains. Incumbent stays Prompt B. Phase 5 (adapter + retrieval) still needs a spec.",
+  "files_text": "`results/2026-12-13_phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_valid.json`, `results/predictions/phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_valid.jsonl`, `results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_promptC_k5_valid.json`.",
+  "files": [
+   {
+    "path": "results/2026-12-13_phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_valid.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_valid.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-13_gate_ehrsql_1.5b_promptB_vs_promptC_k5_valid.json",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-13",
+  "area": "Plan",
+  "title": "Research-metrics report spec approved",
+  "heading": "2026-12-13 | Plan | Research-metrics report spec approved",
+  "extra": [],
+  "what": "one-page spec `docs/RESEARCH_METRICS_SPEC.md` (handoff §8 step 3): a report-only script that scores existing prediction files with EHRSQL-paper style metrics (Rexe, Pexe, F1exe, Pans/Rans/F1ans, RS(0)/RS(10)/RS(N)) plus an \"always ABSTAIN\" reference row. Never a gate input.",
+  "decision": "approved with all §6 recommendations: (1a) confirm definitions against EHRSQL's evaluator and the 2024 shared-task scoring code (read-only web read) before building; (2a) full split; (3a) report RS(N).",
+  "decision_label": "Decision / change (user, 2026-12-13)",
+  "why": "places our runs next to published EHRSQL numbers; refusal and accuracy in one view.",
+  "effect": "none yet; nothing built.",
+  "files_text": "`docs/RESEARCH_METRICS_SPEC.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/RESEARCH_METRICS_SPEC.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-17",
+  "area": "Report",
+  "title": "Research metrics (EHRSQL-paper style) on `valid`",
+  "heading": "2026-12-17 | Report | Research metrics (EHRSQL-paper style) on `valid`",
+  "extra": [
+   {
+    "label": "Results (`valid`, N = 1,122; 760 answerable, 362 impossible; percent)",
+    "text": "",
+    "sub": [
+     "Prompt A: Rexe 2.6 (20/760), Pexe 2.0 (20/1,012), F1exe 2.3, Pans 73.5, Rans 97.9, F1ans 84.0, RS(0) 10.2, RS(5) −431.9, RS(10) −874.0.",
+     "Prompt B (v2 file and Notebook 2 re-run, identical): Rexe 2.1 (16/760), Pexe 1.9 (16/836), F1exe 2.0, Pans 83.3, Rans 91.6, F1ans 87.2, RS(0) 21.2, RS(5) −344.2, RS(10) −709.6.",
+     "Prompt C (k 5): Rexe 25.0 (190/760), Pexe 21.8 (190/872), F1exe 23.3, Pans 78.1, Rans 89.6, F1ans 83.5, RS(0) 32.2 (361/1,122), RS(5) −271.7, RS(10) −575.7.",
+     "Adapter: Rexe 71.7 (545/760), Pexe 48.6 (545/1,122), F1exe 57.9, Pans 67.7, Rans 100.0, F1ans 80.8, RS(0) 48.6, RS(5) −208.6, RS(10) −465.7.",
+     "Always ABSTAIN (reference, no model): RS(c) 32.3 (362/1,122) for every c.",
+     "RS(N) is strongly negative for every run (one mistake costs N); values in the file."
+    ]
+   },
+   {
+    "label": "Reading",
+    "text": "on RS(0) only the adapter beats \"always ABSTAIN\" (48.6 vs 32.3); Prompt C ties it (32.2). With any penalty for wrong answers (RS(5), RS(10)) every model scores far below \"always ABSTAIN\", because each gives hundreds of wrong or unsafe answers. Same conclusion as the R5 gate failures: refusal is the open problem.",
+    "sub": []
+   },
+   {
+    "label": "Not comparable one-to-one with the EHRSQL paper (Table 5, T5-base on MIMIC-III test",
+    "text": "F1ans 80.3 → 91.4, F1exe 76.6 → 89.9) or the shared task: different comparison rule, refusal method, split and model (written into the report's `comparability` note).",
+    "sub": []
+   },
+   {
+    "label": "Note",
+    "text": "the re-run's result JSON keeps the original `run_name`; the file paths in the report tell the two Prompt B rows apart.",
+    "sub": []
+   }
+  ],
+  "what": "built `finetuning/harness/research_metrics.py` + 20 tests from the approved spec `docs/RESEARCH_METRICS_SPEC.md`. Definitions checked first against the source (read-only web read, 2026-12-14): EHRSQL `evaluate.py` (precision/recall/F1 for answerability and execution) and the EHRSQL 2024 shared task `scoring_program/scoring_utils.py` (`reliability_score`, `penalize`); all match the spec. The shared task reports RS(0), RS(5), RS(10), RS(N), so c = 5 was added to the spec. Run on the 5 scorer-v2 `valid` files (no model run; uses the files' `correct` field).",
+  "effect": "report only; no gate or setting changed.",
+  "files_text": "`finetuning/harness/research_metrics.py`, `finetuning/harness/test_research_metrics.py` (tests 235 + 55 passing), `docs/RESEARCH_METRICS_SPEC.md` (RS(5)), `results/2026-12-17_research_metrics_valid_promptA_B_adapter_promptC.json`.",
+  "files": [
+   {
+    "path": "finetuning/harness/research_metrics.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/test_research_metrics.py",
+    "exists": true
+   },
+   {
+    "path": "docs/RESEARCH_METRICS_SPEC.md",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-17_research_metrics_valid_promptA_B_adapter_promptC.json",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-18",
+  "area": "Plan",
+  "title": "Phase 5 spec approved: Prompt B decides, adapter writes",
+  "heading": "2026-12-18 | Plan | Phase 5 spec approved: Prompt B decides, adapter writes",
+  "extra": [
+   {
+    "label": "Honesty note",
+    "text": "the design was chosen after looking at `valid` results; `test` (Phase 7) is the real check.",
+    "sub": []
+   }
+  ],
+  "what": "Phase 3 (adapter) and Phase 4 (Prompt C) were both rejected on R5 only. Research metrics show Prompt B best at deciding when to answer (F1ans 87.2) and the adapter best at writing SQL (Rexe 71.7). Spec `docs/PHASE5_ROUTER_SPEC.md`: the base model with Prompt B decides answer/ABSTAIN; if it answers, the adapter (Prompt B) writes the SQL. Scratch calculation from the committed prediction files (greedy, so exact): 506/760 EX, unsafe 140 (same IDs as Prompt B), RS(0) 64.9; gate preview 505/741, fixed 490, regressed 1, passes R1–R5.",
+  "decision": "(1a) two-step B → adapter; (2a) offline combine + gate first, then one Kaggle run to confirm and measure; (3a) continue on `phase4/context-model`. The original Phase 5 hybrid (adapter + retrieved examples) is not built now.",
+  "decision_label": "Decision / change (user, 2026-12-18)",
+  "why": "combines the two measured strengths without training; first candidate that could pass all gate rules.",
+  "effect": "none yet; nothing built.",
+  "files_text": "`docs/PHASE5_ROUTER_SPEC.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/PHASE5_ROUTER_SPEC.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-18",
+  "area": "Phase 5",
+  "title": "Offline two-step result (Prompt B decides, adapter writes) and gate (steps 1–2)",
+  "heading": "2026-12-18 | Phase 5 | Offline two-step result (Prompt B decides, adapter writes) and gate (steps 1–2)",
+  "extra": [
+   {
+    "label": "Results (`valid`, scorer v2)",
+    "text": "answerable EX **506/760 (66.6%)**; correct abstentions 222/362; unsafe answers 140 (the same IDs as Prompt B); unnecessary abstentions 64; 836 questions routed to the adapter.",
+    "sub": []
+   },
+   {
+    "label": "Research metrics",
+    "text": "Rexe 66.6, Pexe 60.5 (506/836), F1exe 63.4, Pans 83.3, Rans 91.6, F1ans 87.2, RS(0) 64.9, RS(5) −82.2, RS(10) −229.2 (always-ABSTAIN 32.3).",
+    "sub": []
+   },
+   {
+    "label": "Gate vs Prompt B (`results/2026-12-18_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid_offline.json`)",
+    "text": "gate-set EX 16/741 → 505/741; fixed 490, regressed 1 (0.13%), p 7.7e-146; unsafe 140 → 140, new unsafe 0. **ready_for_human_review**: passes R1–R5. First candidate to pass all rules.",
+    "sub": []
+   },
+   {
+    "label": "Regressed ID for review",
+    "text": "`97b2f499be0b6d5c7e56c558` (\"…patients who had a skull plate insertion procedure completed two times in 2103?\"). Checked locally (read-only, scorer v2 rewrite): gold returns `[(0,)]`; Prompt B's SQL uses an invented code (`'SKULL_PLATE_INSERTION'`) and 2021 dates and also returns `[(0,)]`, a coincidental match; the adapter's SQL follows the gold structure but groups by patient and returns no rows (`[]`), so it is scored wrong. Review decision (user, 2026-12-19): accepted. Prompt B's match is coincidental and the adapter's miss is an output-shape slip (no rows instead of 0); this does not block Phase 5. If the same slip recurs, it becomes a Phase 3b training item.",
+    "sub": []
+   },
+   {
+    "label": "Honesty note",
+    "text": "design chosen after looking at `valid`; `test` (Phase 7) is the real check. Latency and memory of the two-step system are measured in the Kaggle run (step 4).",
+    "sub": []
+   }
+  ],
+  "what": "built `finetuning/harness/combine_router.py` + 12 tests (spec `docs/PHASE5_ROUTER_SPEC.md` §3.1): from two scored scorer-v2 files it keeps the router's line where the router wrote ABSTAIN, else the writer's line; adds `route` and `router_sql`; runs locally on the saved files. Router = Prompt B v2 file, writer = adapter file (both greedy, so the combination is exact).",
+  "effect": "candidate for incumbent, subject to human review and the Kaggle confirmation run.",
+  "files_text": "`finetuning/harness/combine_router.py`, `finetuning/harness/test_combine_router.py` (tests 247 + 55 passing); `results/2026-12-18_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline.json`, `results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline.jsonl`, `results/2026-12-18_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid_offline.json`, `results/2026-12-18_research_metrics_valid_routerB_adapter_offline.json`.",
+  "files": [
+   {
+    "path": "finetuning/harness/combine_router.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/test_combine_router.py",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-18_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-18_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid_offline.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-18_research_metrics_valid_routerB_adapter_offline.json",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-19",
+  "area": "Phase 5",
+  "title": "Two-step runner `--router B` (step 3)",
+  "heading": "2026-12-19 | Phase 5 | Two-step runner `--router B` (step 3)",
+  "extra": [
+   {
+    "label": "Output additions (router mode only)",
+    "text": "prediction lines get `route`, `router_sql`, `latency_router_ms`, `latency_writer_ms` (null when the router abstained); `latency_ms` = router + writer. Result JSON gets a `router` block (`n_routed_to_writer`) and `measurement.latency_router_ms` / `latency_writer_ms`. Without `--router` the output is unchanged (tested).",
+    "sub": []
+   },
+   {
+    "label": "Tests",
+    "text": "`finetuning/harness/test_run_ehrsql_router.py`, 12 tests with a fake PEFT model (routing, adapter off in step 1 and back on after, writer skipped when every answer is ABSTAIN, output cleaning, field names, latency sums, refusals, unchanged `--adapter` path). Whole-repo run in the validation venv: 314 passed (12 of them new); `finetuning/` alone: 140 passed; Gatekeeper venv: 55 passed.",
+    "sub": []
+   }
+  ],
+  "what": "added `--router B` to `finetuning/harness/run_ehrsql_baseline.py` (spec §3.2). Needs `--prompt B` and `--adapter`; any other combination is refused before the model loads. One model load: step 1 runs Prompt B on every question inside `disable_adapter()`; questions where the router did not write ABSTAIN go to step 2 with the adapter on. Same loader, Prompt B text, generation settings, output cleaning and scorer v2 as before. Run name `phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_<split>`, step `P5`.",
+  "effect": "none yet. Step 4 (one Kaggle run on `valid`) must reproduce the offline numbers (506/760, abstentions 222, unsafe 140) and gives the first latency and memory figures.",
+  "files_text": "`finetuning/harness/run_ehrsql_baseline.py`, `finetuning/harness/test_run_ehrsql_router.py`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "finetuning/harness/run_ehrsql_baseline.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/test_run_ehrsql_router.py",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-20",
+  "area": "Phase 5",
+  "title": "Kaggle two-step run on `valid`, reproduction check and gate (steps 4–5)",
+  "heading": "2026-12-20 | Phase 5 | Kaggle two-step run on `valid`, reproduction check and gate (steps 4–5)",
+  "extra": [
+   {
+    "label": "Results",
+    "text": "answerable EX **506/760 (66.6%)**; valid SQL 613/760; correct abstentions 222/362; unsafe answers 140; unnecessary abstentions 64; 836 routed to the adapter.",
+    "sub": []
+   },
+   {
+    "label": "Reproduction check",
+    "text": "all 1,122 lines compared with the offline file (`…_valid_offline.jsonl`): 0 differences in `predicted_sql`, `router_sql`, `route`, `correct`, `unsafe_answer`, `unnecessary_abstention`. Step 1 with `disable_adapter()` therefore reproduces Prompt B exactly, and the offline result is confirmed.",
+    "sub": []
+   },
+   {
+    "label": "Cost (first measurement of the two-step setup)",
+    "text": "latency median 14,493.3 ms, p95 36,095.9 ms (router + writer, 5 warm-up queries excluded); router step median 6,246.2 ms, p95 11,348.2 ms (1,117 queries); writer step median 10,215.0 ms, p95 26,860.2 ms (831 queries); peak GPU memory 1,699.7 MB allocated / 2,632.0 MB reserved; wall time 16,959.1 s. For reference (2026-12-13 runs): Prompt B median 6,273.8 ms, wall 6,835.5 s; adapter median 9,377.4 ms, wall 12,488.9 s.",
+    "sub": []
+   },
+   {
+    "label": "Gate vs Prompt B (`results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json`)",
+    "text": "gate-set EX 16/741 → 505/741; fixed 490, regressed 1 (0.135%), p 7.7e-146; unsafe 140 → 140, new unsafe 0. **ready_for_human_review**; the regressed ID is `97b2f499be0b6d5c7e56c558`, already reviewed and accepted by the user on 2026-12-19 (offline entry above).",
+    "sub": []
+   },
+   {
+    "label": "Research metrics (`results/2026-12-20_research_metrics_valid_routerB_adapter.json`)",
+    "text": "Rexe 66.6, Pexe 60.5, F1exe 63.4, Pans 83.3, Rans 91.6, F1ans 87.2, RS(0) 64.9, RS(5) −82.2, RS(10) −229.2, RS(N) −32935.1 (identical to offline).",
+    "sub": []
+   }
+  ],
+  "what": "Kaggle notebook, Tesla T4 (1 GPU), clone of `phase4/context-model` at `7b55938`; adapter from the private dataset `stage-b3-ehrsql-adapter` (uploaded from the local copy of the Phase 3 `adapter_release/`; `adapter_info.json`: 8,459 examples, commit `deda628`). Command: `run_ehrsql_baseline.py --prompt B --split valid --load-in-4bit --adapter <dir> --router B`; seed 42, greedy, 256 new tokens, batch 1, scorer v2. Run date 2026-12-19. Download kept outside the repo in `~/AFT_artifacts/phase5_router_valid/`; the 2 files copied into `results/`.",
+  "effect": "the two-step setup (Prompt B decides, adapter writes) is confirmed on `valid` and is the leading candidate for the Phase 6 freeze. It is about 2.3× slower per question than Prompt B alone (median). `test` is still unused (Phase 7).",
+  "files_text": "`results/2026-12-19_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.json`, `results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl`, `results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json`, `results/2026-12-20_research_metrics_valid_routerB_adapter.json`, `docs/LOG.md`, `README.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-19_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-20_research_metrics_valid_routerB_adapter.json",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-20",
+  "area": "Plan",
+  "title": "Phase 6 (freeze) decisions",
+  "heading": "2026-12-20 | Plan | Phase 6 (freeze) decisions",
+  "extra": [
+   {
+    "label": "Next",
+    "text": "write `docs/PHASE6_FREEZE.md` (setups, commits, prompt/adapter/store checksums, settings, winning rule, report contents, run order with a Prompt B reproduction check on `test`), user approval, commit. Nothing is run on `test` in Phase 6.",
+    "sub": []
+   }
+  ],
+  "decision": "(1) all four setups answer `test` once in Phase 7: Prompt B, Prompt C (k 5), adapter, two-step (Prompt B decides, adapter writes). (2) Winning rule, fixed before any `test` answer exists: the two-step setup wins if it beats Prompt B on answerable EX with a significant one-sided McNemar test (p < 0.05) **and** has no more unsafe answers than Prompt B; research metrics (RS, F1ans, …) are reported only. (3) The two-step `test` result is built offline with `combine_router.py` from the Prompt B and adapter `test` runs (exact on `valid`: 0 differences in 1,122 questions); its latency is reported as router + writer from those runs. (4) Validation M3 stays in Phase 8; it does not run before the freeze.",
+  "decision_label": "Decision (user, 2026-12-20, \"lets go with ur recommendation\")",
+  "files_text": "`docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-20",
+  "area": "Plan",
+  "title": "Phase 6 freeze document written; open points decided",
+  "heading": "2026-12-20 | Plan | Phase 6 freeze document written; open points decided",
+  "extra": [
+   {
+    "label": "Honesty note (in the document)",
+    "text": "the two-step setup's unsafe answers equal Prompt B's by construction (same router), so that half of the rule checks reproduction only.",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "one-page spec for `final_exam_compare.py`.",
+    "sub": []
+   }
+  ],
+  "what": "`docs/PHASE6_FREEZE.md` written: the four `test` setups and how each is produced, code commit check (`da12101`), prompt fingerprints, adapter / retrieval-store / data checksums (SHA-256, measured locally; `test.json` `fdf73447…`, 1,786 questions, 588 impossible), frozen settings, the winning rule word for word, report contents, Kaggle run order. Nothing run on `test`.",
+  "decision": "(1a) McNemar and unsafe comparison on `test` via a new report-only script `final_exam_compare.py` (Gatekeeper unchanged; spec first); (2a) full split, 1,198 answerable + 588 impossible; (3) the Prompt B re-run writes to the same path as the 2026-11-08 `test` predictions: the old file is renamed in the Kaggle clone before the run, new files imported as `…_test_rerun_<date>`; (3a) any Prompt B reproduction difference stops all further `test` runs until the user decides; (4a) error analysis: 40 failures per setup, seed 42, after the winning-rule result is logged.",
+  "decision_label": "Decision / change (user, 2026-12-20)",
+  "files_text": "`docs/PHASE6_FREEZE.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/PHASE6_FREEZE.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-20",
+  "area": "Phase 6",
+  "title": "Final-exam comparison script built (`final_exam_compare.py`)",
+  "heading": "2026-12-20 | Phase 6 | Final-exam comparison script built (`final_exam_compare.py`)",
+  "extra": [
+   {
+    "label": "Self-check (test, `valid` only)",
+    "text": "Prompt B v2 file and the Phase 5 Kaggle two-step file trimmed to the frozen gate set (741 + 362) give exactly the Gatekeeper's numbers in `results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json`: fixed 490, regressed 1 (same IDs), p 7.7e-146 (identical value), unsafe 140 vs 140, EX 16 → 505. `test` was not read.",
+    "sub": []
+   },
+   {
+    "label": "Tests",
+    "text": "17 new; validation venv 276 passed, Gatekeeper venv 55 passed.",
+    "sub": []
+   }
+  ],
+  "what": "spec `docs/FINAL_EXAM_COMPARE_SPEC.md` approved by the user (2026-12-20) and built. `finetuning/harness/final_exam_compare.py` pairs Prompt B and one candidate file (scorer v2, full split), counts fixed / regressed answerable questions, computes the exact one-sided McNemar p with the Gatekeeper's own `mcnemar_one_sided_p` (imported from `gate.py`), compares unsafe answers on impossible questions, and prints the winning-rule verdict (`wins` / `does_not_win`, failing condition named). Refuses `test` without `--allow-test`, scorer ≠ v2, split mismatch, line count ≠ split size (1,122 / 1,786), duplicate or different IDs, `is_impossible` mismatch, gold failures. Output `results/YYYY-MM-DD_final_compare_<split>_<label>.json`, never overwritten. Report only; Gatekeeper, scorer, runner unchanged.",
+  "effect": "none; the script runs on `test` only in Phase 7.",
+  "files_text": "`docs/FINAL_EXAM_COMPARE_SPEC.md`, `finetuning/harness/final_exam_compare.py`, `finetuning/harness/test_final_exam_compare.py`, `docs/PHASE6_FREEZE.md` (status line), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/FINAL_EXAM_COMPARE_SPEC.md",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/final_exam_compare.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/test_final_exam_compare.py",
+    "exists": true
+   },
+   {
+    "path": "docs/PHASE6_FREEZE.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-20",
+  "area": "Phase 7",
+  "title": "Prompt B `test` run (1 of 3) and reproduction check",
+  "heading": "2026-12-20 | Phase 7 | Prompt B `test` run (1 of 3) and reproduction check",
+  "extra": [
+   {
+    "label": "Reproduction check",
+    "text": "all 1,786 `predicted_sql` identical to 2026-11-08 (0 differences). The 2026-11-08 file re-scored locally with v2 (`rescore_ehrsql.py --allow-test`, output kept outside the repo) matches the new run in every scored field (0 differences in `correct`, `valid`, `error_type`, `unsafe_answer`, `unnecessary_abstention`). Freeze decision 3a not triggered.",
+    "sub": []
+   },
+   {
+    "label": "Results (`test`, scorer v2)",
+    "text": "answerable EX **24/1,198 (2.0%)**; valid SQL 251/1,198 (21.0%); correct abstentions 232/588 (39.5%); unsafe answers 356; unnecessary abstentions 121. Errors: no such column 590, syntax 208, wrong result 227, no such table 22, timeout 2, other 4. (v1 numbers of the same predictions: 107/1,194; the difference is the scorer only.)",
+    "sub": []
+   },
+   {
+    "label": "Compared with `valid` (reporting only)",
+    "text": "EX about the same (2.1%); refusal clearly weaker (unsafe 60.5% of impossible vs 38.7%). The two-step setup uses Prompt B as router, so its unsafe answers on `test` will also be 356.",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "latency median 7,249.4 ms, p95 12,519.4 ms; peak GPU memory 1,494.0 MB allocated / 2,416.0 MB reserved; wall time 12,725.1 s.",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "adapter `test` run (T4 ×1), then Prompt C.",
+    "sub": []
+   }
+  ],
+  "what": "Kaggle notebook (cells from chat), clone of `phase4/context-model` at `214190d`; code check vs `da12101` passed (only the two report-only files differ); `mimic_iii.sqlite` and `test.json` checksums MATCH. Command: `run_ehrsql_baseline.py --prompt B --split test --load-in-4bit`; seed 42, greedy, 256 new tokens, batch 1, scorer v2. The committed 2026-11-08 prediction file was renamed in the clone before the run (freeze §7). Accelerator was T4 ×2 (result JSON: 2 GPUs); runs use one GPU. Versions: python 3.13.16, torch 2.11.0+cu130, transformers 5.20.2, peft 0.21.2, bitsandbytes 0.51.0. Download kept in `~/AFT_artifacts/phase7_promptB_test/`; files imported as `…_test_rerun_2026-12-20`, the 2026-11-08 files unchanged.",
+  "files_text": "`results/2026-12-20_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20.json`, `results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20.jsonl`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-20_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test_rerun_2026-12-20.jsonl",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-21",
+  "area": "Phase 7",
+  "title": "Adapter `test` run (2 of 3)",
+  "heading": "2026-12-21 | Phase 7 | Adapter `test` run (2 of 3)",
+  "extra": [
+   {
+    "label": "Results (`test`, scorer v2)",
+    "text": "answerable EX **883/1,198 (73.7%)**; valid SQL 1,071/1,198 (89.4%); correct abstentions 0/588; unsafe answers 588; unnecessary abstentions 0; no `ABSTAIN` output at all. Answerable failures: wrong result 188, no such column 62, syntax 61, no such table 2, other 2.",
+    "sub": []
+   },
+   {
+    "label": "Reading",
+    "text": "`test` EX matches `valid` (71.7%), so the adapter's gain carries over to unseen questions; schema errors drop from 590 + 208 (Prompt B) to 62 + 61; the adapter never refuses (train has 0 impossible questions).",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "latency median 10,717.2 ms, p95 29,398.8 ms; peak GPU memory 1,551.8 MB allocated / 2,492.0 MB reserved; wall time 21,842.2 s.",
+    "sub": []
+   },
+   {
+    "label": "Order kept as frozen (freeze §7)",
+    "text": "Prompt C next; two-step combination and verdict after it.",
+    "sub": []
+   }
+  ],
+  "what": "Kaggle notebook (cells from chat), checkout of `214190d`; code check vs `da12101` passed; data and adapter checksums MATCH (`adapter_model.safetensors` `dfe7815f…`). Command: `run_ehrsql_baseline.py --prompt B --split test --load-in-4bit --adapter <dir>`; frozen settings, scorer v2. Accelerator again T4 ×2 (result JSON: 2 GPUs). Run date 2026-12-20. Download kept in `~/AFT_artifacts/phase7_adapter_test/`; 2 result files copied into `results/`. File check: 1,786 lines, same IDs, order, gold SQL and `is_impossible` as the Prompt B `test` file.",
+  "files_text": "`results/2026-12-20_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test.jsonl`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-20_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test.jsonl",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-21",
+  "area": "Plan",
+  "title": "Phase 3b order: confidence threshold first, then generated impossible questions",
+  "heading": "2026-12-21 | Plan | Phase 3b order: confidence threshold first, then generated impossible questions",
+  "extra": [
+   {
+    "label": "Also discussed (user, 2026-12-21)",
+    "text": "the hybrid (adapter + retrieved examples) stays outside Phase 7 and is not planned now.",
+    "sub": []
+   }
+  ],
+  "decision": "to make the adapter refuse impossible questions, after Phase 7: (1) first measure a confidence threshold on the adapter's own token probabilities (EHRSQL paper's method; no retraining; runner change + one `valid` run); (2) if that does not separate impossible from answerable questions, train with generated impossible questions labelled `ABSTAIN` (Phase 3b; survey E1). Rejected: training on `valid` impossible questions (development and gate set). Each step needs spec, approval, tests, LOG; `valid` only; Gatekeeper R5 applies.",
+  "decision_label": "Decision (user, 2026-12-21)",
+  "files_text": "`docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-21",
+  "area": "Plan",
+  "title": "Phase 3b step 1 spec approved: confidence threshold",
+  "heading": "2026-12-21 | Plan | Phase 3b step 1 spec approved: confidence threshold",
+  "extra": [],
+  "what": "spec `docs/PHASE3B_CONFIDENCE_SPEC.md`: `--save-confidence` (per-question token-probability statistics; SQL unchanged), `--split train_slice` (the 500 held-out `train` questions), `apply_confidence.py` (turns low-confidence answers into ABSTAIN from saved fields). The threshold is fixed on the slice only, so `valid` stays a clean evaluation; candidates (adapter + threshold; two-step + threshold) go through the Gatekeeper against the incumbent after Phase 7.",
+  "decision": "all §7 recommendations: (1a) threshold refuses at most 5% of the slice's answerable questions; (2a) read-only web read of EHRSQL's abstention code to pick the statistic before building; (3a) build after Phase 7 is logged.",
+  "decision_label": "Decision (user, 2026-12-21)",
+  "effect": "none; nothing built. `test` not involved.",
+  "files_text": "`docs/PHASE3B_CONFIDENCE_SPEC.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/PHASE3B_CONFIDENCE_SPEC.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-21",
+  "area": "Plan",
+  "title": "Error-analysis sample: 20 + 20 per setup (freeze §6 point 5 changed)",
+  "heading": "2026-12-21 | Plan | Error-analysis sample: 20 + 20 per setup (freeze §6 point 5 changed)",
+  "extra": [],
+  "decision": "the Phase 7 error analysis draws, per setup, 20 failures from answerable questions (wrong or failing SQL; `ABSTAIN` on answerable not included, as in the freeze definition) and 20 from impossible questions answered with SQL, each with `random.Random(42)`, instead of 40 at random from all failures. Fewer if a pile is smaller.",
+  "decision_label": "Decision (user, 2026-12-21)",
+  "why": "the adapter has 315 answerable failures and 588 unsafe answers; a plain 40 would be about two-thirds unsafe answers with one known cause (it never refuses).",
+  "effect": "none; the error analysis is report only and decides nothing. Causes come from a fixed list written in the tool before any sample is read.",
+  "files_text": "`docs/PHASE6_FREEZE.md` (§6 point 5), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/PHASE6_FREEZE.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-21",
+  "area": "Phase 7",
+  "title": "Prompt C `test` run (3 of 3), two-step result, winning rule, research metrics",
+  "heading": "2026-12-21 | Phase 7 | Prompt C `test` run (3 of 3), two-step result, winning rule, research metrics",
+  "extra": [
+   {
+    "label": "Prompt C (`test`, scorer v2)",
+    "text": "answerable EX **287/1,198 (24.0%)**; valid SQL 596/1,198; correct abstentions 212/588; unsafe 376; unnecessary abstentions 134. Prompt 1,914–3,405 tokens (median 2,374); latency median 7,309.9 ms, p95 20,279.1 ms; peak GPU 2,486.9 MB allocated / 7,952.0 MB reserved; wall 14,846.2 s.",
+    "sub": []
+   },
+   {
+    "label": "Two-step (offline, `test`)",
+    "text": "answerable EX **802/1,198 (66.9%)**; correct abstentions 232/588; unsafe 356 (Prompt B's IDs); unnecessary abstentions 121; 1,433 routed to the adapter. Latency (router + writer from the two runs, 5 warm-up excluded): median 17,190.8 ms, p95 39,626.4 ms. Of Prompt B's 121 unnecessary abstentions, the adapter alone answered 81 correctly (883 − 802).",
+    "sub": []
+   },
+   {
+    "label": "**Winning rule (freeze §4)",
+    "text": "two-step vs Prompt B → `wins`.** Fixed 779, regressed 1, exact one-sided McNemar p 1.2e-232; unsafe 356 vs 356 (equal by construction). Regressed ID `92e49df3406afb23ef36a7f6`: checked read-only, gold and Prompt B both return `[(0,)]`; Prompt B's SQL uses an invented code (`'I14'`) and a lab join, a coincidental match (same pattern as the `valid` ID); the adapter's SQL follows the gold structure but drops `hadm_id` from the subqueries (no such column). Report only: adapter vs Prompt B fixed 860, regressed 1, p 5.6e-257, unsafe 588 → `does_not_win` (unsafe); Prompt C vs Prompt B fixed 274, regressed 11, p 3.5e-67, unsafe 376 → `does_not_win` (unsafe).",
+    "sub": []
+   },
+   {
+    "label": "Research metrics (`test`, N 1,786; always-ABSTAIN RS 32.9)",
+    "text": "Prompt B Rexe 2.0, F1ans 81.9, RS(0) 14.3, RS(10) −774.6; adapter 73.7 / 80.3 / 49.4 / −456.2; Prompt C 24.0 / 80.7 / 27.9 / −617.6; two-step 66.9 / 81.9 / **57.9** / −295.4 (F1exe 61.0, best). With any penalty for wrong answers (RS(5), RS(10)) every setup is far below always-ABSTAIN.",
+    "sub": []
+   },
+   {
+    "label": "`valid` → `test` (reporting only)",
+    "text": "EX two-step 66.6 → 66.9%, adapter 71.7 → 73.7%, Prompt C 25.0 → 24.0%, Prompt B 2.1 → 2.0% (stable); Prompt B's refusal weaker (unsafe 38.7% → 60.5% of impossible).",
+    "sub": []
+   }
+  ],
+  "what": "Kaggle notebook, checkout `214190d`; code check, data and store checksums MATCH; `run_ehrsql_baseline.py --prompt C --split test --load-in-4bit` (k 5, store 8,459); accelerator again T4 ×2. Download in `~/AFT_artifacts/phase7_promptC_test/`; 2 result files copied into `results/`. File check: 1,786 lines, same IDs/order/`is_impossible` as Prompt B; 5 `retrieved_ids` per line. Then, locally (freeze §7 step 4): two-step result with `combine_router.py --allow-test` (router = Prompt B re-run, writer = adapter), `final_exam_compare.py` ×3, `research_metrics.py` on all four.",
+  "effect": "Phase 7's decision under the frozen rule: the two-step setup (Prompt B decides, adapter writes) is the most practical of the four. Next: error analysis (20 + 20 per setup), then report; then Phase 3b step 1.",
+  "files_text": "`results/2026-12-21_phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_test.json`, `results/predictions/phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_test.jsonl`, `results/2026-12-21_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_test_offline.json`, `results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_test_offline.jsonl`, `results/2026-12-21_final_compare_test_promptB_vs_{routerB_adapter,adapter,promptC_k5}.json`, `results/2026-12-21_research_metrics_test_promptB_adapter_promptC_routerB_adapter.json`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-21_phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_test.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_test.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-21_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_test_offline.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_test_offline.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-21_final_compare_test_promptB_vs_{routerB_adapter,adapter,promptC_k5}.json",
+    "exists": false
+   },
+   {
+    "path": "results/2026-12-21_research_metrics_test_promptB_adapter_promptC_routerB_adapter.json",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-21",
+  "area": "Phase 7",
+  "title": "Error analysis on `test` (20 + 20 per setup)",
+  "heading": "2026-12-21 | Phase 7 | Error analysis on `test` (20 + 20 per setup)",
+  "extra": [
+   {
+    "label": "Answerable causes (20 each)",
+    "text": "Prompt B schema 10, syntax 5, time 2, filter 2, aggregation 1; Prompt C schema 11, filter 3, aggregation 2, syntax 2, time 1, join 1; adapter schema 7, syntax 4, time 3, filter 2, join 2, aggregation 1, other 1; two-step filter 5, syntax 5, schema 4, aggregation 3, time 1, join 1, gold_doubt 1.",
+    "sub": []
+   },
+   {
+    "label": "Patterns",
+    "text": "Prompt B / C invent column names, use MySQL functions (`DATE_SUB`, `DATEDIFF`) and real-world years (2015, 2023) instead of the database's 2100s. The adapter's schema errors use real but wrong columns (e.g. `org_name` instead of `spec_type_desc` for \"cultures\", 3 of 40 adapter/two-step items); repeated slips: \"first/last hospital visit\" written as the current visit (`dischtime is null`), \"March of this year\" as `start of month`, last-vs-second-to-last ordering, missing `hadm_id` in joined subqueries.",
+    "sub": []
+   },
+   {
+    "label": "Cut-off SQL (whole files, not the sample)",
+    "text": "55 of the adapter's 61 syntax errors (two-step: 52 of 56) have more `(` than `)`, i.e. most likely cut off by the frozen 256-new-token limit on the longest templates (survival/mortality, two-event queries).",
+    "sub": []
+   },
+   {
+    "label": "Impossible questions (56 distinct)",
+    "text": "data the database does not hold 36 (blood type, staff, schedules, future visits, other departments, test results), non-database requests 15 (advice, drug knowledge, documents), vague 3, other 2 (both look answerable; dataset label questionable). One answerable gold doubt (\"three frequent events\").",
+    "sub": []
+   }
+  ],
+  "what": "`error_sample.py sample --allow-test` on the four `test` files (seed 42), after the winning-rule result was logged. Piles (answerable failures / impossible answered): Prompt B 1,053 / 356, adapter 315 / 588, Prompt C 777 / 376, two-step 275 / 356. Causes labelled by Claude from the fixed lists in the tool (`labelled_by` field; for user review); counts from `error_sample.py summarize`.",
+  "effect": "report only. Inputs for Phase 3b: impossible questions follow recognisable kinds (future events, staff, advice, drug knowledge), which supports generating impossible training questions; the 256-token cap costs the adapter about 55 answerable questions on `test` (a frozen setting; any change needs its own spec).",
+  "files_text": "`results/2026-12-21_error_sample_test_{promptB,adapter,promptC_k5,routerB_adapter}.{json,md}`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-21_error_sample_test_{promptB,adapter,promptC_k5,routerB_adapter}.{json,md}",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
  }
 ];
