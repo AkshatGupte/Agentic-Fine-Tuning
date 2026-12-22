@@ -585,8 +585,6 @@ window.PROJECT_MAP = {
 
   // Project-wide discrepancies found while checking sources.
   flags: [
-    { kind: "docs", text: "docs/PROJECT_OVERVIEW.md §8 (dated 2026-12-19) still shows Phase 5 at step 4; Phases 5–7 are done." },
-    { kind: "docs", text: "CLAUDE.md still names deleted branches (feature/validation-agent, phase4/context-model) and says Phase 7 is in progress." },
   ],
 
   // History tab. Entries are GENERATED from docs/LOG.md into history.js
