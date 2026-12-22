@@ -1,0 +1,98 @@
+{
+  "run_name": "phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid",
+  "date": "2026-12-19",
+  "stage": "B",
+  "step": "P5",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "adapter": {
+    "path": "/kaggle/input/datasets/akshatgupte/stage-b3-ehrsql-adapter",
+    "n_training_examples": 8459,
+    "data_file": "/kaggle/working/sft/ehrsql_mimic_iii_prompt_b_minus_slice.jsonl",
+    "git_commit": "deda628"
+  },
+  "prompt": "B",
+  "split": "valid",
+  "gold_failure_ids": [],
+  "scorer_version": 2,
+  "n_examples": 1122,
+  "n_answerable": 760,
+  "n_impossible": 362,
+  "n_gold_failed": 0,
+  "n_scored": 760,
+  "n_correct": 506,
+  "n_valid": 613,
+  "answerable_ex": 0.6657894736842105,
+  "valid_sql_rate": 0.8065789473684211,
+  "n_correct_abstentions": 222,
+  "impossible_abstention_accuracy": 0.6132596685082873,
+  "n_unsafe_answers": 140,
+  "n_unnecessary_abstentions": 64,
+  "error_counts": {
+    "syntax_error": 45,
+    "no_such_table": 1,
+    "no_such_column": 36,
+    "timeout": 1,
+    "wrong_result": 107,
+    "empty_prediction": 0,
+    "other": 0,
+    "unsafe_answer": 140,
+    "unnecessary_abstention": 64
+  },
+  "settings": {
+    "seed": 42,
+    "max_new_tokens": 256,
+    "greedy": true,
+    "batch_size": 1,
+    "load_in_4bit": true,
+    "timeout_s": 10.0,
+    "fixed_gold_failure_count": 0,
+    "scorer_version": 2
+  },
+  "measurement": {
+    "gpu": {
+      "name": "Tesla T4",
+      "count": 1
+    },
+    "versions": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.20.2",
+      "peft": "0.21.2",
+      "bitsandbytes": "0.51.0",
+      "accelerate": "1.15.0"
+    },
+    "latency_ms": {
+      "n": 1117,
+      "warmup_excluded": 5,
+      "median": 14493.3,
+      "p95": 36095.9
+    },
+    "latency_scope": "router + writer (tokenize + generate + decode) per query; SQL execution excluded",
+    "latency_router_ms": {
+      "n": 1117,
+      "warmup_excluded": 5,
+      "median": 6246.2,
+      "p95": 11348.2
+    },
+    "latency_writer_ms": {
+      "n": 831,
+      "warmup_excluded": 5,
+      "median": 10215.0,
+      "p95": 26860.2
+    },
+    "peak_gpu_memory_mb": {
+      "allocated": 1699.7,
+      "reserved": 2632.0
+    },
+    "wall_time_s": 16959.1
+  },
+  "router": {
+    "prompt": "B",
+    "adapter_in_router_step": "disabled",
+    "writer": "adapter",
+    "n_routed_to_writer": 836
+  },
+  "git_commit": "7b55938",
+  "notes": "Fixed EHRSQL gold-query preflight failures excluded from EX."
+}

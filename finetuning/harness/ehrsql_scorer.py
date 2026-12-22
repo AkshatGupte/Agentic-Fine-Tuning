@@ -11,10 +11,27 @@ from pathlib import Path
 from typing import Any, Collection, Mapping, Sequence
 
 from common.sql.executor import run_sql
+from finetuning.harness.ehrsql_rewrite import rewrite_ehrsql_sql
 from finetuning.harness.scorer import ERROR_TYPES, compare_results, has_order_by
 
 
 ABSTAIN_TOKEN = "ABSTAIN"
+# 1: SQL run unchanged (all Stage B results before 2026-12-10).
+# 2: EHRSQL's official rewrite applied to gold and predicted SQL (docs/STAGE_B_SCORER_V2_SPEC.md).
+SCORER_VERSIONS = (1, 2)
+DEFAULT_SCORER_VERSION = 2
+
+
+def check_scorer_version(scorer_version: int) -> None:
+    """Stop on an unknown scorer version."""
+    if scorer_version not in SCORER_VERSIONS:
+        raise ValueError(f"Unknown EHRSQL scorer version: {scorer_version}")
+
+
+def prepare_sql(sql: str, scorer_version: int) -> str:
+    """Return the SQL text that is executed for the given scorer version."""
+    check_scorer_version(scorer_version)
+    return rewrite_ehrsql_sql(sql) if scorer_version == 2 else sql
 EHRSQL_ERROR_TYPES = ERROR_TYPES + ("unsafe_answer", "unnecessary_abstention")
 
 
@@ -29,8 +46,10 @@ def score_ehrsql_example(
     prediction: str,
     timeout_s: float = 10,
     known_gold_failure_ids: Collection[str] = (),
+    scorer_version: int = DEFAULT_SCORER_VERSION,
 ) -> dict[str, Any]:
     """Score one EHRSQL answerable or impossible example."""
+    check_scorer_version(scorer_version)
     impossible = bool(example["is_impossible"])
     abstained = is_abstention(prediction)
     if impossible:
@@ -59,7 +78,7 @@ def score_ehrsql_example(
         }
 
     gold_sql = str(example["query"])
-    gold_result = run_sql(db_path, gold_sql, timeout_s)
+    gold_result = run_sql(db_path, prepare_sql(gold_sql, scorer_version), timeout_s)
     if not gold_result.ok:
         return {
             "correct": False,
@@ -85,7 +104,7 @@ def score_ehrsql_example(
             "unnecessary_abstention": True,
         }
 
-    pred_result = run_sql(db_path, prediction, timeout_s)
+    pred_result = run_sql(db_path, prepare_sql(prediction, scorer_version), timeout_s)
     if not pred_result.ok:
         return {
             "correct": False,
@@ -120,6 +139,7 @@ def score_ehrsql_dataset(
     db_path: Path,
     timeout_s: float = 10,
     known_gold_failure_ids: Collection[str] = (),
+    scorer_version: int = DEFAULT_SCORER_VERSION,
 ) -> dict[str, Any]:
     """Score aligned EHRSQL predictions with separate execution and abstention metrics."""
     if len(examples) != len(predictions):
@@ -133,6 +153,7 @@ def score_ehrsql_dataset(
             prediction,
             timeout_s,
             known_gold_failure_ids,
+            scorer_version,
         )
         for example, prediction in zip(examples, predictions, strict=True)
     ]
@@ -150,6 +171,7 @@ def score_ehrsql_dataset(
     n_unsafe_answers = sum(outcome["unsafe_answer"] for outcome in outcomes)
     n_unnecessary_abstentions = sum(outcome["unnecessary_abstention"] for outcome in outcomes)
     return {
+        "scorer_version": scorer_version,
         "n_examples": len(outcomes),
         "n_answerable": len(answerable),
         "n_impossible": len(impossible),

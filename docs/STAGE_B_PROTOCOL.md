@@ -64,12 +64,20 @@ bad input and stop the run.
 If a gold query fails or times out, mark it `gold_failed`, exclude it from
 execution accuracy, and report it separately.
 
-The EHRSQL MIMIC-III gold preflights identified four gold queries with missing
-columns in each evaluation split. Their split-specific IDs are fixed in
-`finetuning/configs/ehrsql.yaml` and must be excluded identically from every comparable
-run: validation has 756 EX-scored answerable examples (760 minus 4), and test
-has 1,194 (1,198 minus 4). Run `finetuning/harness/check_ehrsql_gold.py` before a new
-environment or dataset version is used.
+**Scorer v2 (since 2026-12-10, `docs/STAGE_B_SCORER_V2_SPEC.md`):** before
+execution, gold and predicted SQL pass through EHRSQL's official rewrite
+(`finetuning/harness/ehrsql_rewrite.py`: `current_time` →
+`'2105-12-31 23:59:00'`, vital-sign range placeholders, `%y` → `%Y`, and the
+other steps listed in the spec). Under v2 no gold query fails in either split,
+so EX is counted out of all answerable examples: 760 (validation) and 1,198
+(test). Every result JSON records `scorer_version`. Run
+`finetuning/harness/check_ehrsql_gold.py` before a new environment or dataset
+version is used.
+
+Scorer v1 (until 2026-12-10) ran SQL unchanged and excluded four gold queries
+per split with missing columns (validation 756, test 1,194); their IDs stay in
+`finetuning/configs/ehrsql.yaml`, marked v1, for history. The test baseline
+107/1,194 is a v1 number; it is re-scored with v2 in Phase 7 only.
 
 ## 6. Answerable and impossible questions
 
@@ -110,11 +118,14 @@ accuracy into an unlabelled single number.
 - Compare prompt candidates only on the full validation split using aggregate
   metrics.
 - Frozen prompt: **B**. On the corrected full validation comparison it achieved
-  answerable EX of 70/756 (9.3%), versus 69/756 (9.1%) for Prompt A, while
-  correctly abstaining on 222/362 (61.3%) impossible questions versus 94/362
-  (26.0%) and producing 140 unsafe answers versus 268. Use Prompt B unchanged
-  for the base-model test baseline, SFT construction, and all adapter/test
-  evaluations.
+  answerable EX of 70/756 (9.3%, scorer v1), versus 69/756 (9.1%, scorer v1)
+  for Prompt A, while correctly abstaining on 222/362 (61.3%) impossible
+  questions versus 94/362 (26.0%) and producing 140 unsafe answers versus 268.
+  Use Prompt B unchanged for the base-model test baseline, SFT construction,
+  and all adapter/test evaluations.
+- Re-scored with scorer v2 (2026-12-12, same predictions): Prompt B 16/760
+  (2.1%), Prompt A 20/760 (2.6%); abstention and unsafe answers unchanged.
+  Prompt B stays frozen: it was chosen mainly for abstention.
 - Do not inspect individual validation errors to iteratively tune the prompt.
 
 ## 9. Training protocol

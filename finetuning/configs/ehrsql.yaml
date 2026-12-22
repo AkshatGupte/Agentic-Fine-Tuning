@@ -16,9 +16,18 @@ generation:
   greedy: true
 
 evaluation:
-  # Confirmed by gold-only preflights on the supplied EHRSQL MIMIC-III SQLite
-  # database. Use the list for the matching split in every comparable run.
+  # Scorer v2 (2026-12-10, docs/STAGE_B_SCORER_V2_SPEC.md): EHRSQL's official
+  # SQL rewrite is applied to gold and predicted SQL before execution. Under v2
+  # every answerable gold query runs (measured locally on valid and test), so
+  # no IDs are excluded: EX denominators are 760 (valid) and 1,198 (test).
+  scorer_version: 2
   gold_failure_ids_by_split:
+    valid: []
+    test: []
+  # Scorer v1 (all Stage B results before 2026-12-10): SQL run unchanged. These
+  # four gold queries per split failed on missing `*_lower` vital-range columns.
+  # Kept to reproduce v1 results only.
+  gold_failure_ids_by_split_v1:
     valid:
       - 3cbeeac1a4b9e51d407aab16
       - 0c3e17b2b0a445c0748d5896

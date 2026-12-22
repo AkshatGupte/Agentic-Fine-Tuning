@@ -20,18 +20,31 @@ Main metric: execution accuracy (EX).
 - **Stage A**: Spider pipeline test. Protocol: `docs/PROTOCOL.md`, tasks:
   `docs/TASKS.md`. Complete.
 - **Stage B**: EHRSQL MIMIC-III domain fine-tuning. Protocol:
-  `docs/STAGE_B_PROTOCOL.md`, tasks: `docs/STAGE_B_TASKS.md`. In progress
-  (SFT data prepared, QLoRA trainer added); still being refined.
+  `docs/STAGE_B_PROTOCOL.md`, tasks: `docs/STAGE_B_TASKS.md`. In progress:
+  adapter trained (8,459 records) and tested on `valid` (Phase 3); Phases 4–5
+  compare it with retrieval and a two-step setup.
 - Run history and decisions: `docs/LOG.md`. Results: `results/`.
 
 Do not change Stage A or Stage B code, configs, splits, results, or docs unless a
 change is necessary and the user approves it. Frozen settings (prompts, metrics,
 seeds, splits) stay frozen.
 
-## Current work: Validation Agent
+## Current work (2026-12-20)
 
-- Branch: `feature/validation-agent`. Check `git branch --show-current` and
+- Branch: `phase4/context-model`. Check `git branch --show-current` and
   `git status` before assuming state.
+- Phase 5 (spec `docs/PHASE5_ROUTER_SPEC.md`, approved 2026-12-18): Prompt B
+  decides answer or `ABSTAIN`; if it answers, the adapter writes the SQL.
+  Done (Kaggle run on `valid` confirmed the offline result).
+- Phase 6 (freeze, `docs/PHASE6_FREEZE.md`) done; Phase 7 (final exam on
+  `test`) in progress.
+- Phase 3 (adapter) and Phase 4 (Prompt C, retrieval) `valid` exams and gates
+  are done. `test` is used once, in Phase 7, never for gate decisions.
+
+## Validation Agent and Gatekeeper (built)
+
+- Built on branch `feature/validation-agent` (M1 done 2026-12-08); further
+  validation work is Phase 8.
 - This branch is allowed to build the Validation component (survey component E2).
   This overrides the "no agents" scope line in `AGENTS.md` **for validation only**.
   Other agents (data generation, feedback loop) remain out of scope.

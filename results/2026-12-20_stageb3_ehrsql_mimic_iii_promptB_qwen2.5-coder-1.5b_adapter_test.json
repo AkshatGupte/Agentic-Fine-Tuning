@@ -1,0 +1,80 @@
+{
+  "run_name": "stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test",
+  "date": "2026-12-20",
+  "stage": "B",
+  "step": "B3",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "adapter": {
+    "path": "/kaggle/input/datasets/akshatgupte/stage-b3-ehrsql-adapter",
+    "n_training_examples": 8459,
+    "data_file": "/kaggle/working/sft/ehrsql_mimic_iii_prompt_b_minus_slice.jsonl",
+    "git_commit": "deda628"
+  },
+  "prompt": "B",
+  "split": "test",
+  "gold_failure_ids": [],
+  "scorer_version": 2,
+  "n_examples": 1786,
+  "n_answerable": 1198,
+  "n_impossible": 588,
+  "n_gold_failed": 0,
+  "n_scored": 1198,
+  "n_correct": 883,
+  "n_valid": 1071,
+  "answerable_ex": 0.7370617696160268,
+  "valid_sql_rate": 0.8939899833055092,
+  "n_correct_abstentions": 0,
+  "impossible_abstention_accuracy": 0.0,
+  "n_unsafe_answers": 588,
+  "n_unnecessary_abstentions": 0,
+  "error_counts": {
+    "syntax_error": 61,
+    "no_such_table": 2,
+    "no_such_column": 62,
+    "timeout": 0,
+    "wrong_result": 188,
+    "empty_prediction": 0,
+    "other": 2,
+    "unsafe_answer": 588,
+    "unnecessary_abstention": 0
+  },
+  "settings": {
+    "seed": 42,
+    "max_new_tokens": 256,
+    "greedy": true,
+    "batch_size": 1,
+    "load_in_4bit": true,
+    "timeout_s": 10.0,
+    "fixed_gold_failure_count": 0,
+    "scorer_version": 2
+  },
+  "measurement": {
+    "gpu": {
+      "name": "Tesla T4",
+      "count": 2
+    },
+    "versions": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.20.2",
+      "peft": "0.21.2",
+      "bitsandbytes": "0.51.0",
+      "accelerate": "1.15.0"
+    },
+    "latency_ms": {
+      "n": 1781,
+      "warmup_excluded": 5,
+      "median": 10717.2,
+      "p95": 29398.8
+    },
+    "latency_scope": "tokenize + generate + decode per query; SQL execution excluded",
+    "peak_gpu_memory_mb": {
+      "allocated": 1551.8,
+      "reserved": 2492.0
+    },
+    "wall_time_s": 21842.2
+  },
+  "git_commit": "214190d",
+  "notes": "Fixed EHRSQL gold-query preflight failures excluded from EX."
+}

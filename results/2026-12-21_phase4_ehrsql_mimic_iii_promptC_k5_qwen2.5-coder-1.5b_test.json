@@ -1,0 +1,99 @@
+{
+  "run_name": "phase4_ehrsql_mimic_iii_promptC_k5_qwen2.5-coder-1.5b_test",
+  "date": "2026-12-21",
+  "stage": "B",
+  "step": "P4",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "adapter": null,
+  "prompt": "C",
+  "split": "test",
+  "gold_failure_ids": [],
+  "scorer_version": 2,
+  "n_examples": 1786,
+  "n_answerable": 1198,
+  "n_impossible": 588,
+  "n_gold_failed": 0,
+  "n_scored": 1198,
+  "n_correct": 287,
+  "n_valid": 596,
+  "answerable_ex": 0.2395659432387312,
+  "valid_sql_rate": 0.4974958263772955,
+  "n_correct_abstentions": 212,
+  "impossible_abstention_accuracy": 0.36054421768707484,
+  "n_unsafe_answers": 376,
+  "n_unnecessary_abstentions": 134,
+  "error_counts": {
+    "syntax_error": 185,
+    "no_such_table": 11,
+    "no_such_column": 232,
+    "timeout": 17,
+    "wrong_result": 309,
+    "empty_prediction": 0,
+    "other": 23,
+    "unsafe_answer": 376,
+    "unnecessary_abstention": 134
+  },
+  "settings": {
+    "seed": 42,
+    "max_new_tokens": 256,
+    "greedy": true,
+    "batch_size": 1,
+    "load_in_4bit": true,
+    "timeout_s": 10.0,
+    "fixed_gold_failure_count": 0,
+    "scorer_version": 2
+  },
+  "measurement": {
+    "gpu": {
+      "name": "Tesla T4",
+      "count": 2
+    },
+    "versions": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.20.2",
+      "peft": "0.21.2",
+      "bitsandbytes": "0.51.0",
+      "accelerate": "1.15.0"
+    },
+    "latency_ms": {
+      "n": 1781,
+      "warmup_excluded": 5,
+      "median": 7309.9,
+      "p95": 20279.1
+    },
+    "latency_scope": "tokenize + generate + decode per query; SQL execution excluded",
+    "peak_gpu_memory_mb": {
+      "allocated": 2486.9,
+      "reserved": 7952.0
+    },
+    "wall_time_s": 14846.2
+  },
+  "context": {
+    "method": "bm25_question_text",
+    "k": 5,
+    "bm25": {
+      "k1": 1.2,
+      "b": 0.75
+    },
+    "store_size": 8459,
+    "example_order": "best match first",
+    "sft_report": {
+      "path": "results/2026-11-10_stageb3_ehrsql_mimic_iii_sft_prep.json",
+      "sha256": "c2095a2c917e1ef268d4c57201249b4e3fc05b21b7042bec6c764fdf7c33a996"
+    },
+    "slice": {
+      "path": "results/2026-12-09_stageb3_ehrsql_train_slice.json",
+      "sha256": "cf5bb647b6f51e93bd1751fb0cbdab9665b92d028e1d49e69ac35e1bd0b0a32e"
+    },
+    "prompt_tokens": {
+      "min": 1914,
+      "median": 2374,
+      "max": 3405,
+      "n": 1786
+    }
+  },
+  "git_commit": "214190d",
+  "notes": "Fixed EHRSQL gold-query preflight failures excluded from EX."
+}
