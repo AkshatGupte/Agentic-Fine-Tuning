@@ -1,44 +1,44 @@
-# Project Handoff (2026-12-20) — Phase 5 done; Phase 6 (freeze) decisions made, document not written
+# Project Handoff (2026-12-22) — Phases 1–7 done and on `main`; next: Phase 3b step 1 (confidence threshold)
 
 Start here in a new session. Project-level state and plan. Validation Agent
 details: `handoff/VALIDATION_HANDOFF.md`. Gatekeeper rules:
 `agentic_pipeline/agents/gatekeeper/docs/SPEC.md`. Full history: `docs/LOG.md`.
-Earlier versions of this file are in Git history (last: `a5081b8`).
+Earlier versions of this file are in Git history (last: `2dc44fa`).
 
 **Where we left off:**
-1. **Phase 5 is complete** (spec `docs/PHASE5_ROUTER_SPEC.md`). The two-step
-   setup (Prompt B with the adapter off decides answer or `ABSTAIN`; if it
-   answers, the adapter writes the SQL) ran on Kaggle and matched the offline
-   combination on all 1,122 `valid` questions. Gate vs Prompt B:
-   `ready_for_human_review`; the one regressed ID was reviewed and accepted.
-2. **Phase 6 decisions are made** (LOG 2026-12-20, §3 below). The freeze
-   document `docs/PHASE6_FREEZE.md` is **not written yet**. That is the next step.
-3. Uncommitted: the Phase 6 decision entry in `docs/LOG.md` and this file.
-4. One stale line in `CLAUDE.md` ("step 4 is the Kaggle run on `valid`");
-   the user has not yet approved the fix (proposed: "Phase 5 done; next is
-   Phase 6, the freeze").
+1. **Phase 7 (final exam on `test`) is complete** and merged into `main`
+   (PR #7, `fa795c7`). Verdict under the frozen rule: the **two-step setup
+   wins** (Prompt B decides answer or `ABSTAIN`; the adapter writes the SQL):
+   802/1,198 answerable EX vs Prompt B 24/1,198, fixed 779, regressed 1,
+   one-sided McNemar p 1.2e-232, unsafe 356 = 356. Report:
+   `docs/PHASE7_REPORT.md`.
+2. **Project map updated** for Phases 3–7 and merged (PR #8, `83d446b`).
+   `CLAUDE.md` and `docs/PROJECT_OVERVIEW.md` §8 are current.
+3. **Next session's work: Phase 3b step 1, the confidence threshold.** Spec
+   approved 2026-12-21 (`docs/PHASE3B_CONFIDENCE_SPEC.md`, all §7 options a).
+   Nothing built yet. Branch `phase3b/confidence` does not exist yet (create
+   it from `main` as the first step; the user approved this branch).
+4. Working tree clean on `main`; nothing uncommitted.
 
 ## 0. First actions in the new session
 
-1. Read, in order: `CLAUDE.md`, this file, `docs/PHASE5_ROUTER_SPEC.md`,
-   `docs/RESEARCH_METRICS_SPEC.md`, `docs/STAGE_B_PROTOCOL.md`,
-   `docs/STAGE_B_SCORER_V2_SPEC.md`, `agentic_pipeline/agents/gatekeeper/docs/SPEC.md`,
-   and the `docs/LOG.md` entries from 2026-12-13 onward.
+1. Read, in order: `CLAUDE.md`, this file, `docs/PHASE3B_CONFIDENCE_SPEC.md`,
+   `docs/PHASE7_REPORT.md`, `docs/STAGE_B_PROTOCOL.md`,
+   `agentic_pipeline/agents/gatekeeper/docs/SPEC.md`, and the `docs/LOG.md`
+   entries from 2026-12-20 onward.
 2. Check state (fish):
    ```fish
    cd ~/Projects/Agentic-Fine-Tuning
-   git switch phase4/context-model; git fetch origin; git status -sb
-   git log --oneline -3     # top: da12101 (Phase 5 steps 4-5), unless the handoff commit was made
-   git -C ~/Projects/aft-map-friend status -sb   # docs/project-map, ahead 1 (5be8ed1) unless pushed
+   git switch main; git fetch --prune origin; git status -sb
+   git log --oneline -1          # 83d446b (Merge PR #8), unless newer
+   git branch -a                 # main, docs/project-map (+ remotes) only
    ```
 3. Tests:
    ```fish
-   .venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests finetuning -q   # 259 passed
+   .venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests finetuning -q   # 282 passed
    .venv-gatekeeper/bin/python -m pytest agentic_pipeline/agents/gatekeeper/tests -q             # 55 passed
    ```
-   (`.venv-validation/bin/python -m pytest -q` from the root collects
-   everything, Gatekeeper included: 314 passed. 3 warnings come from the
-   installed analyzer library.)
+   (3 warnings come from the installed analyzer library.)
 4. Report any mismatch, then go to §8.
 
 ## 1. Project in one paragraph
@@ -49,111 +49,135 @@ Text-to-SQL*. Loop: data generation (E1) → validation (E2) → fine-tuning →
 gatekeeper (E3) → deployed model → analyst feedback (E4); E5 = API
 orchestration with local training and serving. Built: Stage A (Spider),
 Stage B (EHRSQL baselines, scorer v2, QLoRA adapter, Prompt C retrieval,
-two-step router), Validation Agent (E2, M1), frozen gate sets, Gatekeeper
-(E3, gate only), research-metrics report. Planned: E1, E4, E5, fine-tuning
-agent (Phase 3b). Never describe the framework as implemented or evaluated
-beyond what is built. **Objective of Phases 3–7 (user):** pick the most
-practical setup for real-world use, judged on accuracy, stability,
-adaptability and cost together.
+two-step router, final exam), Validation Agent (E2, M1), frozen gate sets,
+Gatekeeper (E3, gate only), research-metrics report, final-exam comparison
+script, error-analysis sampler, project map. Planned: Phase 3b (refusal),
+E1, E4, E5, Validation M3. Never describe the framework as implemented or
+evaluated beyond what is built. **Objective (user):** pick the most practical
+setup for real-world use, judged on accuracy, stability, adaptability and
+cost together.
 
-## 2. Repository state (2026-12-20)
+## 2. Repository state (2026-12-22)
 
 | Branch | Local | GitHub | Content |
 |---|---|---|---|
-| `main` | behind | `b6a2aaa` | PR #6 merged: up to `1cd0d8b` (Phase 3 + 4 results) |
-| `phase4/context-model` | `da12101` + uncommitted LOG entry and this file | `da12101` (pushed) | research metrics `fd0d76e`; Phase 5 `24d0672`, `7b55938`, `da12101`; docs `0639d39`, `39b6db9` |
-| `stage-b/b3-adapter` | `deda628` | `deda628` | Phase 3 + scorer v2 re-score + Phase 4 spec |
-| `docs/project-map` | `5be8ed1` | `7d931a5` | friend's UI + our detail page; worktree `~/Projects/aft-map-friend`; **not pushed** |
+| `main` | `83d446b` | `83d446b` | everything: PRs #1–#8 (Phases 1–7, project map, docs) |
+| `docs/project-map` | `97e0e1b` | `97e0e1b` | map branch, fully merged; worktree `~/Projects/aft-map-friend`; keep for future map updates |
 
-- Commits after `1cd0d8b` reach `main` only when the user opens a PR from
-  `phase4/context-model`.
+Deleted after merging: `phase4/context-model`, `stage-b/b3-adapter`,
+`feature/validation-agent`, `feature/gatekeeper-agent`, `refactor/repo-layout`.
+
+- **Project map: maintained by the user now** (no friend sign-off needed).
+  Update it at the end of a phase, following `docs/project-map/UPDATING.md`:
+  merge `main` into `docs/project-map` in the worktree, run
+  `build_history.py`, add one `historyNotes` entry per new LOG heading, update
+  affected components, run `check_map.py` until 0 problems.
 - Environments: `.venv-validation/` (Python 3.11; validation + Stage A/B
   tests), `.venv-gatekeeper/` (PyYAML, pytest). No torch/transformers/peft
   locally; model runs happen on Kaggle. Code that needs a model is tested
-  with fakes.
+  with fakes. Node is not installed.
 - Gatekeeper is run as a module:
   `.venv-gatekeeper/bin/python -m agentic_pipeline.agents.gatekeeper.run_gate ...`
 - Local data: `data/raw/ehrsql/dataset/ehrsql/mimic_iii/` (sqlite + splits),
-  `data/raw/spider/` (git-ignored).
+  `data/raw/spider/` (git-ignored). `validation_reports/` is git-ignored.
 - Outside the repo, `~/AFT_artifacts/`: `stageb3_train_output/` (adapter
   `adapter_release/ehrsql_mimic_iii_prompt_b_adapter/`, 73.9 MB weights),
-  `notebook2_valid_exams.zip`, `phase5_router_valid/` (Kaggle download),
-  `presentation/` (exam deck, done). Never commit model weights.
-- Kaggle (user's account): private dataset **`stage-b3-ehrsql-adapter`**
-  (the 3 adapter files; mounted at
-  `/kaggle/input/datasets/akshatgupte/stage-b3-ehrsql-adapter`) and
-  `ehrsql-mimic-iii-stage-b` (database + splits). Phase 5 notebook cells
-  (clone branch, pip `bitsandbytes peft pyyaml`, find paths with `rglob`,
-  smoke, full run, zip) worked; reuse that shape for Phase 7.
+  `phase5_router_valid/`, `phase7_promptB_test/`, `phase7_adapter_test/`,
+  `phase7_promptC_test/` (Kaggle downloads), `presentation/`. Never commit
+  model weights.
+- Kaggle (user's account): private datasets **`stage-b3-ehrsql-adapter`**
+  (3 adapter files; mounted under `/kaggle/input/datasets/akshatgupte/...`)
+  and `ehrsql-mimic-iii-stage-b` (database + splits). Notebook shape that
+  worked in Phase 7 (reuse it): clone with `GITHUB_TOKEN` secret and pin a
+  commit → code check (`git diff --name-only <commit> HEAD -- finetuning
+  common`) → `pip install -q bitsandbytes peft pyyaml` + print versions →
+  find paths with `rglob` + SHA-256 checks → smoke on `valid` with `--smoke`
+  into `/kaggle/working/smoke` → full run via `subprocess.run(check=True)`
+  with a log file → zip. Use **Save Version → Save & Run All**; only one GPU
+  notebook at a time on this account. Select **GPU T4 ×1** (the Phase 7 runs
+  were on ×2 by mistake; timings carry that note).
 
 ## 3. Decisions in force
 
 | Topic | Decision | Where |
 |---|---|---|
 | Stage B frozen settings | Prompt B; Qwen2.5-Coder-1.5B-Instruct; greedy, 256 new tokens; seed 42; 10 s SQL timeout; batch 1; `--load-in-4bit` | `docs/STAGE_B_PROTOCOL.md` |
-| Scorer v2 | EHRSQL's official rewrite on gold and predicted SQL; 0 gold failures on `valid` and `test`; EX out of 760 (`valid`) / 1,198 (`test`) | `docs/STAGE_B_SCORER_V2_SPEC.md`, `finetuning/configs/ehrsql.yaml` |
-| QLoRA adapter | 8,459 records (8,959 SFT minus 500 slice); r 16, alpha 32, lr 2e-4, 2 epochs; commit `deda628` | `docs/STAGE_B3_SPEC.md` |
+| Scorer v2 | EHRSQL's official rewrite on gold and predicted SQL; 0 gold failures; EX out of 760 (`valid`) / 1,198 (`test`) | `docs/STAGE_B_SCORER_V2_SPEC.md` |
+| QLoRA adapter | 8,459 records (8,959 SFT minus 500-record held-out slice); r 16, alpha 32, lr 2e-4, 2 epochs; `adapter_model.safetensors` SHA-256 `dfe7815f…` | `docs/STAGE_B3_SPEC.md` |
 | Phase 4 | BM25 on question text, k 5, store 8,459; Prompt C = Prompt B + k examples | `docs/PHASE4_CONTEXT_SPEC.md` |
 | Research metrics | Rexe, Pexe, F1exe, Pans, Rans, F1ans, RS(0/5/10/N); report only, never a gate input | `docs/RESEARCH_METRICS_SPEC.md` |
-| Phase 5 | Two-step B → adapter; offline combine + gate, then one Kaggle run (done) | `docs/PHASE5_ROUTER_SPEC.md` |
-| Regressed ID `97b2f499be0b6d5c7e56c558` | accepted (user, 2026-12-19): Prompt B's 0 = 0 match is coincidental; adapter returns no rows instead of 0 (output-shape slip; Phase 3b item if it recurs) | LOG |
-| Gate | R1 ≥ +1 pp; R2 one-sided McNemar p < 0.05; R3 regressed ≤ 5%; R4 protected set (empty); R5 unsafe ≤ incumbent. Gate set `results/2026-12-08_gate_set_ehrsql_valid.json` (741 + 362) frozen | Gatekeeper SPEC |
-| **Phase 6 (user, 2026-12-20)** | (1) all four setups go to `test`: Prompt B, Prompt C, adapter, two-step. (2) Winning rule: two-step beats Prompt B on answerable EX with one-sided McNemar p < 0.05 **and** unsafe answers ≤ Prompt B's; research metrics reported only. (3) Two-step `test` result built offline with `combine_router.py --allow-test` from the Prompt B and adapter `test` runs; latency = router + writer from those runs. (4) Validation M3 stays in Phase 8 | LOG 2026-12-20 |
-| `test` | Used once, in Phase 7, never for gate decisions. `rescore_ehrsql.py`, `research_metrics.py`, `combine_router.py` refuse `test` without `--allow-test`; the Gatekeeper refuses `test` | LOG |
+| Gate | R1 ≥ +1 pp; R2 one-sided McNemar p < 0.05; R3 regressed ≤ 5%; R4 protected set (empty); R5 unsafe ≤ incumbent. Gate set `results/2026-12-08_gate_set_ehrsql_valid.json` (741 + 362) | Gatekeeper SPEC |
+| Freeze + final exam | Four setups, winning rule fixed before `test`; `test` now used once (Phase 7); never use it for gate or design decisions | `docs/PHASE6_FREEZE.md`, `docs/PHASE7_REPORT.md` |
+| **Incumbent after Phase 7** | Two-step setup won the final exam. Whether it formally replaces Prompt B as the Gatekeeper incumbent for Phase 3b gates has **not been asked yet**: ask the user before the first Phase 3b gate (spec §4 says "Prompt B, or the two-step setup if it wins and you accept it") | spec §4 |
+| **Phase 3b order** (user, 2026-12-21) | (1) confidence threshold, no retraining; (2) only if (1) fails: train with generated impossible questions labelled `ABSTAIN`. Never train on `valid` impossible questions | LOG 2026-12-21 |
+| **Phase 3b step 1 spec** (user, 2026-12-21) | X = 5% (threshold may refuse at most 5% of the slice's answerable questions); read-only web read of EHRSQL's abstention code first to pick the statistic; build after Phase 7 (now) | `docs/PHASE3B_CONFIDENCE_SPEC.md` |
+| Hybrid (adapter + retrieved examples) | Not planned (user, 2026-12-21) | LOG |
 
-## 4. Phase 5 results (`valid`, scorer v2)
+## 4. Final exam results (`test`, scorer v2, 1,786 questions)
 
-| Setup | Answerable EX | Correct ABSTAIN | Unsafe | RS(0) | Gate vs Prompt B |
-|---|---|---|---|---|---|
-| Prompt A | 20/760 (2.6%) | 94/362 | 268 | 10.2 | — |
-| Prompt B (incumbent) | 16/760 (2.1%) | 222/362 | 140 | 21.2 | — |
-| Prompt C (k 5) | 190/760 (25.0%) | 171/362 | 191 | 32.2 | reject (R5) |
-| Adapter | 545/760 (71.7%) | 0/362 | 362 | 48.6 | reject (R5) |
-| **Two-step (Kaggle, `7b55938`)** | **506/760 (66.6%)** | **222/362** | **140** | **64.9** | **ready_for_human_review**, accepted |
+| Setup | Answerable EX | Correct ABSTAIN (of 588) | Unsafe | RS(0) | Median latency | `valid` EX |
+|---|---|---|---|---|---|---|
+| Prompt B | 24 (2.0%) | 232 | 356 | 14.3 | 7.2 s | 2.1% |
+| Prompt C (k 5) | 287 (24.0%) | 212 | 376 | 27.9 | 7.3 s | 25.0% |
+| Adapter | 883 (73.7%) | 0 | 588 | 49.4 | 10.7 s | 71.7% |
+| **Two-step** | **802 (66.9%)** | 232 | 356 | **57.9** | 17.2 s | 66.6% |
+| Always ABSTAIN | 0 | 588 | 0 | 32.9 | — | — |
 
-- Two-step details: unnecessary abstentions 64; 836 routed to the adapter;
-  gate-set EX 16/741 → 505/741, fixed 490, regressed 1, p 7.7e-146, new
-  unsafe 0. RS(5) −82.2, RS(10) −229.2 (always-ABSTAIN 32.3): 190 wrong SQL on
-  answerable + 140 SQL on impossible = 330 penalised answers.
-- Cost (Kaggle T4): median latency 14.5 s (router 6.2 s, writer 10.2 s),
-  p95 36.1 s; wall 16,959.1 s; peak GPU 1,699.7 MB allocated. Prompt B alone
-  median 6.3 s (wall 6,835.5 s); adapter alone 9.4 s (wall 12,488.9 s).
-- Weak points for later: Prompt B's refusal step (lets 140 impossible
-  through, turns away 64 answerable); speed.
-- Result files: `results/2026-12-19_phase5_…_valid.json` + predictions,
-  `results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json`,
-  `results/2026-12-20_research_metrics_valid_routerB_adapter.json`; offline
-  versions dated 2026-12-18.
+- RS(5) and RS(10) are negative for every setup (two-step −118.8 / −295.4):
+  refusal is the open problem. Prompt B lets 60.5% of impossible `test`
+  questions through (38.7% on `valid`); the adapter never writes `ABSTAIN`
+  (train has 0 impossible questions).
+- Error analysis (`results/2026-12-21_error_sample_test_*.md`): adapter
+  mistakes repeat ("first/last visit" as current visit, "March of this year"
+  as `start of month`, `org_name` vs `spec_type_desc`, missing `hadm_id` in
+  joins); **55 of the adapter's 61 syntax errors are SQL cut off by the
+  256-token limit**; impossible questions fall into kinds (data not in the
+  database 36/56, non-database requests 15/56, vague 3/56).
 
-## 5. What the Phase 6 freeze document must contain
+## 5. What gets built next: Phase 3b step 1 (from the approved spec)
 
-`docs/PHASE6_FREEZE.md` (write, show the user, commit only on "commit"):
-1. Setups for `test` and how each is produced: Prompt B, Prompt C (`--prompt
-   C`, k 5), adapter (`--adapter`), two-step (offline combine of the Prompt B
-   and adapter `test` files).
-2. Code commit to clone; prompt text checksums (the tests in
-   `test_run_ehrsql_context.py` hold SHA-256 of Prompt A/B output); adapter
-   `adapter_model.safetensors` SHA-256 (starts `dfe7815f…`); retrieval store
-   inputs (`results/2026-11-10_stageb3_ehrsql_mimic_iii_sft_prep.json`,
-   `results/2026-12-09_stageb3_ehrsql_train_slice.json`) with checksums;
-   data file checksums (sqlite `a5d6041a…`; record the `test.json` checksum).
-3. Settings: seed 42, greedy, 256 new tokens, 4-bit, batch 1, 10 s timeout,
-   scorer v2, `test` gold failures under v2: none (`ehrsql.yaml`).
-4. The winning rule (§3, Phase 6 row), word for word.
-5. **Open point to settle in the document:** how the McNemar test and the
-   unsafe comparison are computed on `test`. The Gatekeeper refuses `test`
-   by design; options are a report-only calculation (e.g. in a small script
-   or `research_metrics.py`) or an explicit `--allow-test` in the Gatekeeper.
-   Either is a code change → one-page spec, approval, tests, LOG.
-6. Report contents: EX, valid SQL, abstention, unsafe, unnecessary
-   abstentions, research metrics, latency, GPU memory, training time; error
-   analysis of 30–50 failures per setup.
-7. Run order on Kaggle: Prompt B `test` first, with a reproduction check of
-   its `predicted_sql` against `results/2026-11-08_stageb2_…_promptB_…_test.json`'s
-   prediction file (run under v1; re-score it to v2 with `rescore_ehrsql.py
-   --allow-test`); then adapter; then Prompt C. `test` has 1,786 questions
-   (588 impossible); run times on `test` are not measured yet (do not
-   estimate them as facts).
+Idea: the adapter writes SQL for every question; while writing, each token
+has a probability. If impossible questions get clearly lower confidence than
+answerable ones, a threshold turns low-confidence answers into `ABSTAIN`
+without retraining (the EHRSQL paper's way of abstaining).
+
+1. **Source check first** (spec 7.2a): read-only web read of EHRSQL's
+   abstention code (`github.com/glee4810/EHRSQL`, the abstention / threshold
+   part of its T5 code and `evaluate.py`) to learn which statistic it uses
+   (e.g. maximum token entropy). Report the finding; nothing is downloaded
+   into the repo. Same practice as the research-metrics definition check.
+2. **`run_ehrsql_baseline.py --save-confidence`**: generation with
+   `output_scores=True, return_dict_in_generate=True` (in
+   `finetuning/harness/generate.py`, `generate_sql`, around line 57);
+   greedy, so SQL must be unchanged (test with fake model). Each prediction
+   line gets `confidence: {min_token_prob, mean_token_logprob,
+   max_token_entropy, n_tokens}` on generated tokens before cleaning. Without
+   the flag, output byte-identical (test). Must work with `--adapter` and with
+   `--router B` (confidence of the writer step).
+3. **`run_ehrsql_baseline.py --split train_slice`**: runs the 500 IDs in
+   `results/2026-12-09_stageb3_ehrsql_train_slice.json` (key `slice_ids`)
+   from `train.json`; all answerable; scored with scorer v2. Never in the
+   adapter's training data or the retrieval store.
+4. **`finetuning/harness/apply_confidence.py`** (local, stdlib): input a scored
+   prediction file with `confidence`, a statistic and a threshold; output a
+   new prediction file + result JSON where low-confidence lines become
+   `ABSTAIN` (answerable: `correct` false, `unnecessary_abstention` true;
+   impossible: `unsafe_answer` false). Also a mode that computes the
+   threshold from the slice file at X = 5%. Refuses `test` without
+   `--allow-test` (and `test` should not be used at all in Phase 3b).
+5. Tests: fake models, tiny files; existing 282 + 55 keep passing. LOG entry.
+6. Kaggle (cells in chat): adapter on `train_slice` and on `valid` with
+   `--save-confidence` (one session each, T4 ×1). Run times not measured.
+7. Local: threshold from the slice → apply on `valid` → candidates
+   (A) adapter + threshold, (B) two-step + threshold on the writer →
+   Gatekeeper vs the incumbent (ask the user which, §3) → research metrics →
+   LOG → report how well confidence separates answerable from impossible.
+8. If confidence does not separate them: report, then propose a spec for
+   Phase 3b step 2 (generated impossible questions; error analysis gives the
+   kinds to generate).
+
+Spec §8 time estimates: source check ~15 min; build steps 2–3 ~1.5 h;
+step 4 ~45 min; analysis ~30 min.
 
 ## 6. Plan
 
@@ -161,30 +185,30 @@ adaptability and cost together.
 |---|---|---|
 | 1–2 | Validate EHRSQL, gate set; Gatekeeper | done |
 | 3 | Adapter: train, `valid` exam, gate | done (reject, R5) |
-| 3b | Fine-tuning agent spec; adapter that learns ABSTAIN and empty-count 0 | later; needs spec (Stage B code change) |
 | 4 | Context model (Prompt C) | done (reject, R5) |
-| 5 | Two-step router | **done** (ready_for_human_review, accepted) |
-| **6** | Freeze: write `docs/PHASE6_FREEZE.md` | **decisions made; document next** |
-| 7 | Final exam on `test` (all four setups once) | after Phase 6 |
+| 5 | Two-step router | done (ready_for_human_review, accepted) |
+| 6 | Freeze | done |
+| 7 | Final exam on `test` | **done: two-step wins** |
+| **3b** | **Refusal: step 1 confidence threshold; step 2 generated impossible questions** | **step 1 spec approved; build next** |
+| — | Optional: raise the 256-token limit (needs spec; ~55 adapter answers on `test` cut off) | not decided |
 | 8–9 | Validation M3; E2 evaluation | later |
 
 ## 7. Other pending items
 
-- `CLAUDE.md` stale line (§ "Current work"): needs user approval to change.
-- Project map: user pushes `docs/project-map` (tell the friend first);
-  update `data.js` for Phases 3–5 once those commits reach `main`
-  (`docs/project-map/UPDATING.md`).
-- User actions: push the next commits; open a PR from
-  `phase4/context-model` to `main` when wanted.
+- Ask the user which incumbent Phase 3b gates use (Prompt B or two-step).
+- Optional spec: raise `max_new_tokens` above 256 (frozen setting).
+- Project map: update after Phase 3b step 1 (user maintains it).
 
 ## 8. Next steps (in order; each: report and wait)
 
 | # | Step | Who / time |
 |---|---|---|
-| 1 | Commit the Phase 6 LOG entry + this handoff (if not already done) | user says "commit" |
-| 2 | Write `docs/PHASE6_FREEZE.md` (§5), including the proposal for the `test` McNemar calculation; show the user | local, ~45 min |
-| 3 | If a code change is needed for step 2's point 5: one-page spec → approval → build + tests + LOG | local, ~1–1.5 h |
-| 4 | User approves the freeze → commit → Phase 7 Kaggle cells in chat | user |
+| 1 | `git switch -c phase3b/confidence` from `main` | agent, 1 min |
+| 2 | EHRSQL source check (read-only web read); report the statistic | agent, ~15 min |
+| 3 | Build `--save-confidence`, `--split train_slice` + fake-model tests | agent, ~1.5 h |
+| 4 | Build `apply_confidence.py` + tests; LOG; commit on "commit" | agent, ~45 min |
+| 5 | Kaggle cells (slice, then `valid`) in chat | user runs; GPU time unknown |
+| 6 | Threshold → `valid` → gate → metrics → LOG → report | agent, ~30 min |
 
 ## 9. Working with this user
 
@@ -192,27 +216,30 @@ adaptability and cost together.
 - Output style `/i-have-adhd` **always**, every turn, every session
   (`~/.claude/skills/i-have-adhd/SKILL.md`; read it if the skill cannot be
   invoked): lead with the result or next action, short sections and tables,
-  restate status ("Phase 6, …"), one next action at the end, plain words.
+  restate status ("Phase 3b, step 2 of 6 …"), one next action at the end,
+  plain words.
 - Explain in plain words with analogies (gate set = fixed exam; regression =
   a question the old model got right and the new one gets wrong; two-step =
-  receptionist decides, specialist answers; freeze = rules announced before
-  the match).
+  receptionist decides, specialist answers; confidence threshold = the
+  specialist also notes how sure they felt, and unsure answers are held back).
 - Answer directly. Never use "it's not X, it's Y" framing, before/after
-  contrast framing, or "no X, no Y" negated lists (user, repeated 2026-12-18).
+  contrast framing, or "no X, no Y" negated lists.
 - Update this handoff **only** when the user is about to switch sessions.
 - Notebook cells go **in chat**, never into `docs/KAGGLE.md`.
 - Before running anything that writes files, say what will run. Ask before
-  downloading, installing, committing or pushing. The user pushes and opens
-  PRs. When the user says "commit", commit.
-- Do not create new branches unless asked.
+  downloading, installing, committing or pushing. When the user says
+  "commit", commit. The user usually pushes and merges PRs; push or open a PR
+  only when asked.
+- Do not create new branches unless asked (`phase3b/confidence` is approved).
+  Never commit directly to `main`; doc fixes go through a branch + PR.
 - One step at a time: finish, report, wait. Never invent numbers (including
-  run times). `test` is used once, in Phase 7, never for gate decisions.
+  run times). `test` is used; never use it again for decisions.
 - Stage B settings stay frozen; any Stage B code change needs a one-page
   spec, approval, tests and a LOG entry. Decisions already approved are not
   reopened.
-- Downloaded files: unzip into a new empty folder outside the repo (the
-  Phase 5 zip was first unzipped inside the repo as `results (1)/` and moved
-  to `~/AFT_artifacts/phase5_router_valid/`); read them before using; copy
-  only result files into `results/`.
+- Downloaded files: the user unzips Kaggle output into the repo folder by
+  habit; move it to a new folder under `~/AFT_artifacts/` before anything
+  else, read it with `python3 -I` from outside that folder, and copy only
+  result files into `results/`.
 - Exam work runs in a separate session (prompt:
   `~/AFT_artifacts/presentation/EXAM_SESSION_PROMPT.md`).
