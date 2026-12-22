@@ -1,0 +1,75 @@
+{
+  "run_name": "stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_test",
+  "date": "2026-12-20",
+  "stage": "B",
+  "step": "B2",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "adapter": null,
+  "prompt": "B",
+  "split": "test",
+  "gold_failure_ids": [],
+  "scorer_version": 2,
+  "n_examples": 1786,
+  "n_answerable": 1198,
+  "n_impossible": 588,
+  "n_gold_failed": 0,
+  "n_scored": 1198,
+  "n_correct": 24,
+  "n_valid": 251,
+  "answerable_ex": 0.02003338898163606,
+  "valid_sql_rate": 0.20951585976627712,
+  "n_correct_abstentions": 232,
+  "impossible_abstention_accuracy": 0.3945578231292517,
+  "n_unsafe_answers": 356,
+  "n_unnecessary_abstentions": 121,
+  "error_counts": {
+    "syntax_error": 208,
+    "no_such_table": 22,
+    "no_such_column": 590,
+    "timeout": 2,
+    "wrong_result": 227,
+    "empty_prediction": 0,
+    "other": 4,
+    "unsafe_answer": 356,
+    "unnecessary_abstention": 121
+  },
+  "settings": {
+    "seed": 42,
+    "max_new_tokens": 256,
+    "greedy": true,
+    "batch_size": 1,
+    "load_in_4bit": true,
+    "timeout_s": 10.0,
+    "fixed_gold_failure_count": 0,
+    "scorer_version": 2
+  },
+  "measurement": {
+    "gpu": {
+      "name": "Tesla T4",
+      "count": 2
+    },
+    "versions": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.20.2",
+      "peft": "0.21.2",
+      "bitsandbytes": "0.51.0",
+      "accelerate": "1.15.0"
+    },
+    "latency_ms": {
+      "n": 1781,
+      "warmup_excluded": 5,
+      "median": 7249.4,
+      "p95": 12519.4
+    },
+    "latency_scope": "tokenize + generate + decode per query; SQL execution excluded",
+    "peak_gpu_memory_mb": {
+      "allocated": 1494.0,
+      "reserved": 2416.0
+    },
+    "wall_time_s": 12725.1
+  },
+  "git_commit": "214190d",
+  "notes": "Fixed EHRSQL gold-query preflight failures excluded from EX."
+}

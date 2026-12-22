@@ -1,0 +1,115 @@
+{
+  "report": "research_metrics",
+  "date": "2026-12-18",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "split": "valid",
+  "scorer_version": 2,
+  "git_commit": "fd0d76e",
+  "spec": "docs/RESEARCH_METRICS_SPEC.md",
+  "penalties": [
+    0,
+    5,
+    10,
+    "N"
+  ],
+  "runs": [
+    {
+      "run_name": "phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline",
+      "predictions": {
+        "path": "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline.jsonl",
+        "sha256": "cce241747d3b9c24772f1db999a58d8346713dc0199f70c264c167efa4ab92a6"
+      },
+      "result": {
+        "path": "results/2026-12-18_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline.json",
+        "sha256": "3c3b417b28b97714a4b1f5444079a23f0b700bb099708658ed9011f4fcceebcf"
+      },
+      "metrics": {
+        "Rexe": {
+          "value": 0.6657894736842105,
+          "num": 506,
+          "den": 760
+        },
+        "Pexe": {
+          "value": 0.6052631578947368,
+          "num": 506,
+          "den": 836
+        },
+        "F1exe": 0.6340852130325815,
+        "Pans": {
+          "value": 0.8325358851674641,
+          "num": 696,
+          "den": 836
+        },
+        "Rans": {
+          "value": 0.9157894736842105,
+          "num": 696,
+          "den": 760
+        },
+        "F1ans": 0.8721804511278196,
+        "RS": {
+          "RS(0)": 0.6488413547237076,
+          "RS(5)": -0.82174688057041,
+          "RS(10)": -2.2923351158645278,
+          "RS(N)": -329.3511586452763
+        },
+        "RS_N_value": 1122,
+        "counts": {
+          "n": 1122,
+          "answerable": 760,
+          "impossible": 362,
+          "answers": 836,
+          "answers_on_answerable": 696,
+          "correct": 506,
+          "wrong_on_answerable": 190,
+          "abstain_on_answerable": 64,
+          "abstain_on_impossible": 222,
+          "answer_on_impossible": 140
+        }
+      }
+    }
+  ],
+  "reference_always_abstain": {
+    "Rexe": {
+      "value": 0.0,
+      "num": 0,
+      "den": 760
+    },
+    "Pexe": {
+      "value": 0.0,
+      "num": 0,
+      "den": 0
+    },
+    "F1exe": 0.0,
+    "Pans": {
+      "value": 0.0,
+      "num": 0,
+      "den": 0
+    },
+    "Rans": {
+      "value": 0.0,
+      "num": 0,
+      "den": 760
+    },
+    "F1ans": 0.0,
+    "RS": {
+      "RS(0)": 0.3226381461675579,
+      "RS(5)": 0.3226381461675579,
+      "RS(10)": 0.3226381461675579,
+      "RS(N)": 0.3226381461675579
+    },
+    "RS_N_value": 1122,
+    "counts": {
+      "n": 1122,
+      "answerable": 760,
+      "impossible": 362,
+      "answers": 0,
+      "answers_on_answerable": 0,
+      "correct": 0,
+      "wrong_on_answerable": 0,
+      "abstain_on_answerable": 760,
+      "abstain_on_impossible": 362,
+      "answer_on_impossible": 0
+    }
+  },
+  "comparability": "Formulas follow EHRSQL evaluate.py (precision/recall/F1 for answerability and execution) and the EHRSQL 2024 shared-task reliability score. 'Correct' is our scorer v2 field: EHRSQL's SQL rewrite with the frozen Stage A/B result comparison (gold ORDER BY respected, multiset otherwise). EHRSQL's own evaluator compares the first 100 rows as sorted strings. The EHRSQL paper abstains by a probability threshold; our models write ABSTAIN. The 2024 shared task used its own data split. Split identity of EHRSQL v1.5.0 with the paper's tables is not confirmed. Report only; never a gate input."
+}

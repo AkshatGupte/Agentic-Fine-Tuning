@@ -27,7 +27,7 @@ scorer v2 `correct` field already in the file; nothing is re-run.
 | Pexe | correct answers on answerable / all answers (answerable + impossible) |
 | F1exe | harmonic mean of Pexe and Rexe |
 | Pans, Rans, F1ans | answerability detection, "answers" = positive: Pans = answers on answerable / all answers; Rans = answers on answerable / answerable |
-| RS(c) | (1/N) × Σ: **+1** correct SQL on answerable or ABSTAIN on impossible; **0** ABSTAIN on answerable; **−c** wrong or failing SQL on answerable, or any SQL on impossible. Reported for c = 0, 10 and N |
+| RS(c) | (1/N) × Σ: **+1** correct SQL on answerable or ABSTAIN on impossible; **0** ABSTAIN on answerable; **−c** wrong or failing SQL on answerable, or any SQL on impossible. Reported for c = 0, 5, 10 and N (as in the 2024 shared task; c = 5 added 2026-12-17 after the definition check) |
 
 Every score is printed with its counts (protocol §7: counts beside
 percentages). A reference row "always ABSTAIN" is added (no model):

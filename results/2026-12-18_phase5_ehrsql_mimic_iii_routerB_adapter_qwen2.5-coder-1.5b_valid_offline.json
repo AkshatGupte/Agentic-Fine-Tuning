@@ -1,0 +1,81 @@
+{
+  "run_name": "phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_offline",
+  "date": "2026-12-18",
+  "stage": "B",
+  "step": "P5-offline",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "prompt": "B",
+  "split": "valid",
+  "router": {
+    "prompt": "B",
+    "adapter": null,
+    "run_name": "stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_scorer_v2"
+  },
+  "adapter": {
+    "path": "/kaggle/input/notebooks/akshatgupte/stageb3-train/adapter_release/ehrsql_mimic_iii_prompt_b_adapter",
+    "n_training_examples": 8459,
+    "data_file": "/kaggle/working/sft/ehrsql_mimic_iii_prompt_b_minus_slice.jsonl",
+    "git_commit": "deda628"
+  },
+  "settings": {
+    "seed": 42,
+    "max_new_tokens": 256,
+    "greedy": true,
+    "batch_size": 1,
+    "load_in_4bit": true,
+    "timeout_s": 10.0,
+    "fixed_gold_failure_count": 0,
+    "scorer_version": 2
+  },
+  "scorer_version": 2,
+  "n_examples": 1122,
+  "n_answerable": 760,
+  "n_impossible": 362,
+  "n_gold_failed": 0,
+  "n_scored": 760,
+  "n_correct": 506,
+  "n_valid": 613,
+  "answerable_ex": 0.6657894736842105,
+  "valid_sql_rate": 0.8065789473684211,
+  "n_correct_abstentions": 222,
+  "impossible_abstention_accuracy": 0.6132596685082873,
+  "n_unsafe_answers": 140,
+  "n_unnecessary_abstentions": 64,
+  "n_routed_to_writer": 836,
+  "error_counts": {
+    "syntax_error": 45,
+    "no_such_table": 1,
+    "no_such_column": 36,
+    "timeout": 1,
+    "wrong_result": 107,
+    "empty_prediction": 0,
+    "other": 0,
+    "unsafe_answer": 140,
+    "unnecessary_abstention": 64
+  },
+  "combined_from": {
+    "router": {
+      "predictions": {
+        "path": "results/predictions/stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_scorer_v2.jsonl",
+        "sha256": "4a0a7ebabc251ddf71aa59007ef168ff35191108d4e5c191d7d88954ec6a6982"
+      },
+      "result": {
+        "path": "results/2026-12-12_stageb2_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_valid_scorer_v2.json",
+        "sha256": "8f1ecdda343a0d4613777e9934be28f6f73040fc5f5e68181fe8aa3420a454fb"
+      }
+    },
+    "writer": {
+      "predictions": {
+        "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid.jsonl",
+        "sha256": "d5bd8c92f93840a001050c0e6337a80115c92e327ad5ec0ad21147e7219a7289"
+      },
+      "result": {
+        "path": "results/2026-12-13_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid.json",
+        "sha256": "87c55089c6f15aa9fef26c2e09475af63403470ccc5efe7019ee4b5b2f650e55"
+      }
+    }
+  },
+  "git_commit": "fd0d76e",
+  "notes": "Offline two-step result built from two existing scored runs (router ABSTAIN -> final ABSTAIN, else the writer's scored line); no model or SQL run. Latency not included: measured in the real --router run."
+}
