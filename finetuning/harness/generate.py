@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 from typing import Any, Sequence
 
 
@@ -76,6 +77,90 @@ def generate_sql(
         completion_ids = generated_ids[:, inputs["input_ids"].shape[1] :]
         completions.extend(tokenizer.batch_decode(completion_ids, skip_special_tokens=True))
     return completions
+
+
+CONFIDENCE_KEYS = ("min_token_prob", "mean_token_logprob", "max_token_entropy", "n_tokens")
+
+
+def end_token_ids(model: Any, tokenizer: Any) -> set[int]:
+    """Token ids that end a completion: the model's generation-config EOS ids plus the tokenizer's EOS id."""
+    ids: set[int] = set()
+    generation_config = getattr(model, "generation_config", None)
+    for value in (getattr(generation_config, "eos_token_id", None), getattr(tokenizer, "eos_token_id", None)):
+        if value is None:
+            continue
+        ids.update(int(item) for item in (value if isinstance(value, (list, tuple)) else [value]))
+    return ids
+
+
+def kept_token_count(token_ids: Sequence[int], end_ids: set[int]) -> int:
+    """Number of generated tokens up to and including the first end token (all of them if none ends it).
+
+    Same span as EHRSQL's ``T5/generate.py``: anything after the first end token is padding.
+    """
+    for position, token_id in enumerate(token_ids):
+        if int(token_id) in end_ids:
+            return position + 1
+    return len(token_ids)
+
+
+def summarize_confidence(token_logprobs: Sequence[float], token_entropies: Sequence[float]) -> dict[str, Any]:
+    """Phase 3b confidence of one completion from its chosen-token log-probabilities and step entropies (nats)."""
+    if len(token_logprobs) != len(token_entropies):
+        raise ValueError("token_logprobs and token_entropies must have the same length.")
+    n_tokens = len(token_logprobs)
+    if n_tokens == 0:
+        return {"min_token_prob": None, "mean_token_logprob": None, "max_token_entropy": None, "n_tokens": 0}
+    return {
+        "min_token_prob": math.exp(min(token_logprobs)),
+        "mean_token_logprob": sum(token_logprobs) / n_tokens,
+        "max_token_entropy": max(token_entropies),
+        "n_tokens": n_tokens,
+    }
+
+
+def generate_sql_with_confidence(
+    prompts: Sequence[str], model: Any, tokenizer: Any, batch_size: int = 1, max_new_tokens: int = 256
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """``generate_sql`` plus each completion's token confidence (Phase 3b, ``docs/PHASE3B_CONFIDENCE_SPEC.md``).
+
+    Same greedy call with ``output_scores=True, return_dict_in_generate=True``; the generated ids, and so the
+    text, are the ones ``generate_sql`` returns. Per step, the scores ``generate`` used to pick the token are
+    turned into a distribution over the whole vocabulary: entropy in nats, and the log-probability of the
+    chosen token. Tokens counted: generated ones up to and including the first end token, before cleaning.
+    """
+    import torch
+
+    completions: list[str] = []
+    confidences: list[dict[str, Any]] = []
+    end_ids = end_token_ids(model, tokenizer)
+    chat_prompts = _chat_prompts(prompts, tokenizer)
+    for start in range(0, len(chat_prompts), batch_size):
+        batch = chat_prompts[start : start + batch_size]
+        inputs = tokenizer(batch, return_tensors="pt", padding=True)
+        inputs = {name: value.to(model.device) for name, value in inputs.items()}
+        with torch.inference_mode():
+            output = model.generate(
+                **inputs,
+                do_sample=False,
+                max_new_tokens=max_new_tokens,
+                pad_token_id=tokenizer.pad_token_id,
+                output_scores=True,
+                return_dict_in_generate=True,
+            )
+            completion_ids = output.sequences[:, inputs["input_ids"].shape[1] :]
+            step_logprobs, step_entropies = [], []
+            for step, scores in enumerate(output.scores):
+                log_probs = torch.log_softmax(scores.float(), dim=-1)
+                step_entropies.append(torch.special.entr(log_probs.exp()).sum(dim=-1))
+                step_logprobs.append(log_probs.gather(-1, completion_ids[:, step : step + 1]).squeeze(-1))
+            logprob_rows = torch.stack(step_logprobs, dim=1).tolist() if step_logprobs else [[] for _ in batch]
+            entropy_rows = torch.stack(step_entropies, dim=1).tolist() if step_entropies else [[] for _ in batch]
+        completions.extend(tokenizer.batch_decode(completion_ids, skip_special_tokens=True))
+        for ids, logprobs, entropies in zip(completion_ids.tolist(), logprob_rows, entropy_rows, strict=True):
+            kept = kept_token_count(ids, end_ids)
+            confidences.append(summarize_confidence(logprobs[:kept], entropies[:kept]))
+    return completions, confidences
 
 
 def build_parser() -> argparse.ArgumentParser:

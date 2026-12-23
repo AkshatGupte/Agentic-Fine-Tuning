@@ -444,6 +444,23 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: report only. Inputs for Phase 3b: impossible questions follow recognisable kinds (future events, staff, advice, drug knowledge), which supports generating impossible training questions; the 256-token cap costs the adapter about 55 answerable questions on `test` (a frozen setting; any change needs its own spec).
 - Files changed / result files: `results/2026-12-21_error_sample_test_{promptB,adapter,promptC_k5,routerB_adapter}.{json,md}`, `docs/LOG.md`.
 
+### 2026-12-22 | Phase 3b | Step 1 source check: EHRSQL abstains on maximum token entropy
+- What happened: read-only web read of `github.com/glee4810/EHRSQL` (`T5/abstain_with_entropy.py`, `T5/generate.py`, `T5/config.py`, `t5_threshold.ipynb`); nothing downloaded into the repo.
+- Finding: per example, the largest per-step entropy of the generated sequence (`max(sequence_entropy)`); entropy over the full-vocabulary softmax of the generation scores, in nats; steps from the first generated token up to and including the first end token. Rule: abstain when that value is above the threshold. Their decoding is beam search (`num_beams` 5 by default). Their threshold was chosen by hand on `valid` (k-means 0.744 and 67th percentile 0.149 tried; final 0.000030, the first value tested with precision_exec ≥ 99% on `valid`).
+- Decision: `max_token_entropy` is the threshold statistic (spec §3); `min_token_prob` and `mean_token_logprob` are saved and reported only. The threshold stays set on the train slice at X = 5% (spec), so `valid` stays a clean evaluation. Our decoding stays greedy (frozen); the entropy formula is the same.
+- Files changed / result files: `docs/LOG.md`.
+
+### 2026-12-22 | Phase 3b | Step 1 build: `--save-confidence`, `--split train_slice`, `apply_confidence.py`
+- What happened: built on `phase3b/confidence` per `docs/PHASE3B_CONFIDENCE_SPEC.md` §2.
+  - `generate.py`: `generate_sql_with_confidence` = the same greedy call with `output_scores=True, return_dict_in_generate=True`; per question `confidence = {min_token_prob, mean_token_logprob, max_token_entropy, n_tokens}` on generated tokens up to and including the first end token (model generation-config EOS ids + tokenizer EOS id), before output cleaning; entropy in nats from `torch.special.entr` of the softmax of the scores `generate` used. `generate_sql` unchanged.
+  - `run_ehrsql_baseline.py --save-confidence`: each prediction line gets `confidence`, the result JSON a `confidence` section. With `--router B`: the writer step's confidence; `null` where the router abstained. Without the flag the output has no new field (tested). Latency with the flag includes the confidence computation (not comparable with frozen runs).
+  - `run_ehrsql_baseline.py --split train_slice`: the 500 `slice_ids` of `results/2026-12-09_stageb3_ehrsql_train_slice.json` from `train.json`, in slice order; refuses missing, repeated or impossible IDs; result JSON gets a `slice` section (path, SHA-256). Checked locally first: all 500 found, all answerable, all 500 gold queries run under scorer v2 (gold-as-prediction 500/500).
+  - `apply_confidence.py` (stdlib): `threshold` (value that refuses at most X = 5% of the slice; ties kept, so never more), `apply` (unsure answers → `ABSTAIN`, re-scored from saved fields like the scorer: answerable → unnecessary abstention unless gold failed; impossible → correct abstention; original SQL kept in `original_sql`), `sweep` (report only: share of answerable and impossible refused over a range of thresholds). Refuses `test` without `--allow-test`; never overwrites.
+- Config change: `finetuning/configs/ehrsql.yaml` `gold_failure_ids_by_split.train_slice: []` (from the local check above). Frozen settings unchanged.
+- Tests: new `test_run_ehrsql_confidence.py` (19), `test_apply_confidence.py` (17), `test_generate_confidence.py` (2; tiny random GPT-2 built from a config, no download; needs torch, so skipped locally, to run in the Kaggle code-check cell). Validation + finetuning 318 passed, 1 skipped; Gatekeeper 55 passed.
+- Effect on results: none yet; no model run.
+- Files changed / result files: `finetuning/harness/generate.py`, `finetuning/harness/run_ehrsql_baseline.py`, `finetuning/harness/apply_confidence.py`, `finetuning/harness/test_run_ehrsql_confidence.py`, `finetuning/harness/test_apply_confidence.py`, `finetuning/harness/test_generate_confidence.py`, `finetuning/configs/ehrsql.yaml`, `docs/LOG.md`.
+
 ---
 
 ## Open questions

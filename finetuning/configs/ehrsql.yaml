@@ -24,6 +24,9 @@ evaluation:
   gold_failure_ids_by_split:
     valid: []
     test: []
+    # Phase 3b: the 500 held-out train questions; all 500 gold queries run
+    # under v2 (measured locally 2026-12-22).
+    train_slice: []
   # Scorer v1 (all Stage B results before 2026-12-10): SQL run unchanged. These
   # four gold queries per split failed on missing `*_lower` vital-range columns.
   # Kept to reproduce v1 results only.
