@@ -1,0 +1,223 @@
+{
+  "report": "research_metrics",
+  "date": "2026-12-24",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "split": "valid",
+  "scorer_version": 2,
+  "git_commit": "8beee2a",
+  "spec": "docs/RESEARCH_METRICS_SPEC.md",
+  "penalties": [
+    0,
+    5,
+    10,
+    "N"
+  ],
+  "runs": [
+    {
+      "run_name": "phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid",
+      "predictions": {
+        "path": "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl",
+        "sha256": "f37d84ceddc0a2648fb93285dca17c159ed45fa21928a56b29942a525bc6896e"
+      },
+      "result": {
+        "path": "results/2026-12-19_phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.json",
+        "sha256": "58ffe4049066974d1816a4bc115740246b2254c9923630862dac47a840c1416e"
+      },
+      "metrics": {
+        "Rexe": {
+          "value": 0.6657894736842105,
+          "num": 506,
+          "den": 760
+        },
+        "Pexe": {
+          "value": 0.6052631578947368,
+          "num": 506,
+          "den": 836
+        },
+        "F1exe": 0.6340852130325815,
+        "Pans": {
+          "value": 0.8325358851674641,
+          "num": 696,
+          "den": 836
+        },
+        "Rans": {
+          "value": 0.9157894736842105,
+          "num": 696,
+          "den": 760
+        },
+        "F1ans": 0.8721804511278196,
+        "RS": {
+          "RS(0)": 0.6488413547237076,
+          "RS(5)": -0.82174688057041,
+          "RS(10)": -2.2923351158645278,
+          "RS(N)": -329.3511586452763
+        },
+        "RS_N_value": 1122,
+        "counts": {
+          "n": 1122,
+          "answerable": 760,
+          "impossible": 362,
+          "answers": 836,
+          "answers_on_answerable": 696,
+          "correct": 506,
+          "wrong_on_answerable": 190,
+          "abstain_on_answerable": 64,
+          "abstain_on_impossible": 222,
+          "answer_on_impossible": 140
+        }
+      }
+    },
+    {
+      "run_name": "phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid",
+      "predictions": {
+        "path": "results/predictions/phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid.jsonl",
+        "sha256": "54d79fdc2f4514e7a928ddf4707cd122c8bde8983088c2a928027736cb85cd76"
+      },
+      "result": {
+        "path": "results/2026-12-24_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid.json",
+        "sha256": "3b7e285a17aa62012d50098b42327ee7a2edba342351f19869857785847df1a6"
+      },
+      "metrics": {
+        "Rexe": {
+          "value": 0.7105263157894737,
+          "num": 540,
+          "den": 760
+        },
+        "Pexe": {
+          "value": 0.6428571428571429,
+          "num": 540,
+          "den": 840
+        },
+        "F1exe": 0.6749999999999999,
+        "Pans": {
+          "value": 0.8511904761904762,
+          "num": 715,
+          "den": 840
+        },
+        "Rans": {
+          "value": 0.9407894736842105,
+          "num": 715,
+          "den": 760
+        },
+        "F1ans": 0.8937499999999999,
+        "RS": {
+          "RS(0)": 0.6925133689839572,
+          "RS(5)": -0.6443850267379679,
+          "RS(10)": -1.981283422459893,
+          "RS(N)": -299.30748663101605
+        },
+        "RS_N_value": 1122,
+        "counts": {
+          "n": 1122,
+          "answerable": 760,
+          "impossible": 362,
+          "answers": 840,
+          "answers_on_answerable": 715,
+          "correct": 540,
+          "wrong_on_answerable": 175,
+          "abstain_on_answerable": 45,
+          "abstain_on_impossible": 237,
+          "answer_on_impossible": 125
+        }
+      }
+    },
+    {
+      "run_name": "phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid",
+      "predictions": {
+        "path": "results/predictions/phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid.jsonl",
+        "sha256": "052638ec4aedc8bc76b2eadbb322edf856f68964c6cfa5b3a20c9c5b902bd62e"
+      },
+      "result": {
+        "path": "results/2026-12-24_phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid.json",
+        "sha256": "b7327d89fce02d6dbacf017fb1b9e2cb0a0492fd313b96ee0c95bd8b430d56cc"
+      },
+      "metrics": {
+        "Rexe": {
+          "value": 0.6605263157894737,
+          "num": 502,
+          "den": 760
+        },
+        "Pexe": {
+          "value": 0.6895604395604396,
+          "num": 502,
+          "den": 728
+        },
+        "F1exe": 0.6747311827956989,
+        "Pans": {
+          "value": 0.9093406593406593,
+          "num": 662,
+          "den": 728
+        },
+        "Rans": {
+          "value": 0.8710526315789474,
+          "num": 662,
+          "den": 760
+        },
+        "F1ans": 0.8897849462365591,
+        "RS": {
+          "RS(0)": 0.7112299465240641,
+          "RS(5)": -0.29590017825311943,
+          "RS(10)": -1.303030303030303,
+          "RS(N)": -225.28877005347593
+        },
+        "RS_N_value": 1122,
+        "counts": {
+          "n": 1122,
+          "answerable": 760,
+          "impossible": 362,
+          "answers": 728,
+          "answers_on_answerable": 662,
+          "correct": 502,
+          "wrong_on_answerable": 160,
+          "abstain_on_answerable": 98,
+          "abstain_on_impossible": 296,
+          "answer_on_impossible": 66
+        }
+      }
+    }
+  ],
+  "reference_always_abstain": {
+    "Rexe": {
+      "value": 0.0,
+      "num": 0,
+      "den": 760
+    },
+    "Pexe": {
+      "value": 0.0,
+      "num": 0,
+      "den": 0
+    },
+    "F1exe": 0.0,
+    "Pans": {
+      "value": 0.0,
+      "num": 0,
+      "den": 0
+    },
+    "Rans": {
+      "value": 0.0,
+      "num": 0,
+      "den": 760
+    },
+    "F1ans": 0.0,
+    "RS": {
+      "RS(0)": 0.3226381461675579,
+      "RS(5)": 0.3226381461675579,
+      "RS(10)": 0.3226381461675579,
+      "RS(N)": 0.3226381461675579
+    },
+    "RS_N_value": 1122,
+    "counts": {
+      "n": 1122,
+      "answerable": 760,
+      "impossible": 362,
+      "answers": 0,
+      "answers_on_answerable": 0,
+      "correct": 0,
+      "wrong_on_answerable": 0,
+      "abstain_on_answerable": 760,
+      "abstain_on_impossible": 362,
+      "answer_on_impossible": 0
+    }
+  },
+  "comparability": "Formulas follow EHRSQL evaluate.py (precision/recall/F1 for answerability and execution) and the EHRSQL 2024 shared-task reliability score. 'Correct' is our scorer v2 field: EHRSQL's SQL rewrite with the frozen Stage A/B result comparison (gold ORDER BY respected, multiset otherwise). EHRSQL's own evaluator compares the first 100 rows as sorted strings. The EHRSQL paper abstains by a probability threshold; our models write ABSTAIN. The 2024 shared task used its own data split. Split identity of EHRSQL v1.5.0 with the paper's tables is not confirmed. Report only; never a gate input."
+}

@@ -16,6 +16,12 @@ Phase 5 two-step run (Prompt B with the adapter off decides; if it answers, the 
 docs/PHASE5_ROUTER_SPEC.md):
     python finetuning/harness/run_ehrsql_baseline.py --config finetuning/configs/ehrsql.yaml --prompt B \
       --data-root /kaggle/input/ehrsql-mimic-iii-stage-b --load-in-4bit --adapter <adapter dir> --router B
+
+Phase 3b step 1 (docs/PHASE3B_CONFIDENCE_SPEC.md): add --save-confidence to any run above to save each answer's
+token confidence; --split train_slice runs the 500 held-out train questions (the threshold is set on them):
+    python finetuning/harness/run_ehrsql_baseline.py --config finetuning/configs/ehrsql.yaml --prompt B \
+      --data-root /kaggle/input/ehrsql-mimic-iii-stage-b --load-in-4bit --adapter <adapter dir> \
+      --split train_slice --save-confidence
 """
 
 from __future__ import annotations
@@ -43,13 +49,16 @@ from finetuning.harness.ehrsql_prompts import build_ehrsql_prompt_a, build_ehrsq
 from finetuning.harness.ehrsql_retrieval import BM25_B, BM25_K1, STORE_SIZE, BM25Index, load_store
 from finetuning.harness.ehrsql_scorer import is_abstention, score_ehrsql_dataset
 from finetuning.harness import measurement
-from finetuning.harness.generate import generate_sql, load_model_and_tokenizer
+from finetuning.harness.generate import (
+    CONFIDENCE_KEYS, generate_sql, generate_sql_with_confidence, load_model_and_tokenizer,
+)
 from common.sql.schema import get_schema
 
 
 LOGGER = logging.getLogger(__name__)
 CONTEXT_STORE_SIZE = STORE_SIZE   # tests shrink this for tiny fake stores
 DEFAULT_STORE_K = 5               # approved 2026-12-13
+TRAIN_SLICE = "train_slice"       # Phase 3b: 500 held-out train questions (results/2026-12-09_stageb3_ehrsql_train_slice.json)
 
 
 def set_seed(seed: int) -> None:
@@ -182,6 +191,45 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def load_train_slice(data_root: Path, slice_file: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Phase 3b: the held-out slice's ``train`` records in ``slice_ids`` order, and the result's ``slice`` field.
+
+    The slice is kept out of adapter training and the retrieval store. Refuses a slice whose IDs are missing,
+    repeated, or not answerable.
+    """
+    slice_info = json.loads(slice_file.read_text(encoding="utf-8"))
+    slice_ids = [str(item) for item in slice_info["slice_ids"]]
+    if len(set(slice_ids)) != len(slice_ids):
+        raise ValueError("The slice file repeats question IDs.")
+    by_id = {str(example["id"]): example for example in load_ehrsql_split(data_root, "train")}
+    missing = [item for item in slice_ids if item not in by_id]
+    if missing:
+        raise ValueError(f"{len(missing)} slice IDs are not in train.json.")
+    examples = [by_id[item] for item in slice_ids]
+    if any(example["is_impossible"] for example in examples):
+        raise ValueError("The slice must hold answerable questions only.")
+    field = {"path": str(slice_file), "sha256": sha256_file(slice_file), "source_split": "train", "n": len(examples)}
+    return examples, field
+
+
+def writer_confidences(
+    confidence_calls: list[list[dict[str, Any]]], writer_ms: list[float | None]
+) -> list[dict[str, Any] | None]:
+    """Phase 3b, two-step run: put the writer call's confidences on the questions the writer answered.
+
+    ``confidence_calls`` holds one list per generation call in call order: the router first, then the writer
+    (absent when the router abstained on every question). Router-only questions get ``None``.
+    """
+    positions = [position for position, latency in enumerate(writer_ms) if latency is not None]
+    writer = confidence_calls[1] if len(confidence_calls) > 1 else []
+    if len(confidence_calls) > 2 or len(writer) != len(positions):
+        raise ValueError("Writer confidences do not match the questions the writer answered.")
+    result: list[dict[str, Any] | None] = [None] * len(writer_ms)
+    for position, confidence in zip(positions, writer, strict=True):
+        result[position] = confidence
+    return result
+
+
 def build_context(
     examples: list[dict[str, Any]], data_root: Path, sft_report: Path, slice_file: Path, store_k: int
 ) -> tuple[list[list[dict[str, Any]]], dict[str, Any]]:
@@ -242,7 +290,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="A, B (frozen Stage B), or C (Phase 4: Prompt B + retrieved train examples).")
     parser.add_argument("--model", default=None, help="Override model_name in the YAML config.")
     parser.add_argument("--data-root", type=Path, default=None)
-    parser.add_argument("--split", choices=("valid", "test"), default="valid")
+    parser.add_argument("--split", choices=("valid", "test", TRAIN_SLICE), default="valid",
+                        help=f"{TRAIN_SLICE}: Phase 3b, the 500 held-out train questions in --slice.")
     parser.add_argument("--results-dir", type=Path, default=None)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=1)
@@ -259,10 +308,12 @@ def build_parser() -> argparse.ArgumentParser:
                         default=Path("results/2026-11-10_stageb3_ehrsql_mimic_iii_sft_prep.json"),
                         help="Prompt C only: SFT prep result (length-dropped IDs).")
     parser.add_argument("--slice", type=Path, default=Path("results/2026-12-09_stageb3_ehrsql_train_slice.json"),
-                        help="Prompt C only: held-out slice, kept out of the store.")
+                        help=f"Held-out slice: kept out of the Prompt C store; the questions of --split {TRAIN_SLICE}.")
     parser.add_argument("--router", choices=("B",), default=None,
                         help="Phase 5: Prompt B with the adapter off decides answer/ABSTAIN; the adapter writes the SQL. "
                              "Needs --prompt B and --adapter.")
+    parser.add_argument("--save-confidence", action="store_true",
+                        help="Phase 3b: save each answer's token confidence (with --router B: the writer step's).")
     return parser
 
 
@@ -293,7 +344,11 @@ def main() -> None:
     adapter_info = load_adapter_info(args.adapter, model_name, args.prompt) if args.adapter else None
     set_seed(int(config["seed"]))
 
-    examples = load_ehrsql_split(data_root, args.split)
+    slice_field: dict[str, Any] | None = None
+    if args.split == TRAIN_SLICE:
+        examples, slice_field = load_train_slice(data_root, args.slice)
+    else:
+        examples = load_ehrsql_split(data_root, args.split)
     if args.smoke:
         examples = _select_smoke_examples(examples)
     elif args.limit is not None:
@@ -321,7 +376,23 @@ def main() -> None:
     if args.adapter:
         model = attach_adapter(model, args.adapter)
 
+    confidence_calls: list[list[dict[str, Any]]] = []
+
     def run_batches(batch_prompts: list[str]) -> tuple[list[str], list[float]]:
+        if args.save_confidence:
+            pairs, milliseconds = measurement.timed_batches(
+                batch_prompts,
+                args.batch_size,
+                lambda batch: list(zip(*generate_sql_with_confidence(
+                    batch,
+                    model,
+                    tokenizer,
+                    batch_size=args.batch_size,
+                    max_new_tokens=int(generation["max_new_tokens"]),
+                ), strict=True)),
+            )
+            confidence_calls.append([confidence for _, confidence in pairs])
+            return [text for text, _ in pairs], milliseconds
         return measurement.timed_batches(
             batch_prompts,
             args.batch_size,
@@ -344,6 +415,19 @@ def main() -> None:
         raw_predictions, latencies_ms = run_batches(prompts)
         predictions = [clean_ehrsql_output(text) for text in raw_predictions]
     peak_memory = measurement.peak_gpu_memory_mb()
+    confidences: list[dict[str, Any] | None] | None = None
+    confidence_field: dict[str, Any] | None = None
+    if args.save_confidence:
+        confidences = writer_confidences(confidence_calls, writer_ms) if args.router else confidence_calls[0]
+        confidence_field = {
+            "statistics": list(CONFIDENCE_KEYS),
+            "threshold_statistic": "max_token_entropy",
+            "step": "writer (adapter on); null where the router abstained" if args.router else "the run's model",
+            "tokens": "generated tokens up to and including the first end token, before output cleaning",
+            "scores": "generate()'s output_scores, log-softmax over the full vocabulary; entropy in nats",
+            "n_with_confidence": sum(confidence is not None for confidence in confidences),
+            "spec": "docs/PHASE3B_CONFIDENCE_SPEC.md",
+        }
     summary = score_ehrsql_dataset(
         examples,
         predictions,
@@ -404,6 +488,8 @@ def main() -> None:
         },
         **({"context": context_field} if context_field is not None else {}),
         **({"router": router_field} if router_field is not None else {}),
+        **({"slice": slice_field} if slice_field is not None else {}),
+        **({"confidence": confidence_field} if confidence_field is not None else {}),
         "git_commit": git_commit(),
         "notes": (
             "Smoke run; fixed gold failures excluded."
@@ -445,6 +531,8 @@ def main() -> None:
                 line["router_sql"] = router_sql[position]
                 line["latency_router_ms"] = round(router_ms[position], 1)
                 line["latency_writer_ms"] = None if writer_latency is None else round(writer_latency, 1)
+            if confidences is not None:
+                line["confidence"] = confidences[position]
             file.write(json.dumps(line, ensure_ascii=False) + "\n")
 
     print(
