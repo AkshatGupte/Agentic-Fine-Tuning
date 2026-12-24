@@ -59,6 +59,7 @@ A rejected candidate leaves the deployed model unchanged.
 | E2 Validation Agent | built (milestone 1) | Checks every question/SQL pair (runs, schema, consistency) and labels it accepted, needs review or rejected; produced the frozen gate sets | `agentic_pipeline/agents/validation/` |
 | E3 Gatekeeper | built (gate only) | Compares a candidate with the incumbent on the gate set: EX gain, McNemar test, regression budget, protected questions, no extra unsafe answers. Outputs reject or ready for human review | `agentic_pipeline/agents/gatekeeper/` |
 | Context model (Prompt C) | built | Base model plus the 5 most similar solved training questions, found with BM25; no training needed | `finetuning/harness/ehrsql_retrieval.py`, `docs/PHASE4_CONTEXT_SPEC.md` |
+| Confidence cut-off (Phase 3b step 1) | built | Saves each answer's token confidence; answers with max token entropy above a cut-off set on 500 held-out training questions become `ABSTAIN`. Current incumbent: adapter + cut-off | `finetuning/harness/apply_confidence.py`, `docs/PHASE3B_REPORT.md` |
 | Two-step router (Phase 5) | built | Prompt B (adapter off) decides answer or `ABSTAIN`; if it answers, the adapter writes the SQL. One model load | `run_ehrsql_baseline.py --router B`, `docs/PHASE5_ROUTER_SPEC.md` |
 | E1 Data generation | planned | Create new training questions and SQL from the schema and logs | — |
 | E4 Analyst feedback | planned | Turn analyst corrections into new data and protected gate questions | — |
@@ -78,16 +79,17 @@ reliability score with no penalty (always answering `ABSTAIN` scores 32.3).
 | Setup | Answerable EX | Correct `ABSTAIN` | Unsafe answers | RS(0) | Gate vs Prompt B |
 |---|---|---|---|---|---|
 | Prompt A | 2.6% (20/760) | 94/362 | 268 | 10.2 | — |
-| Prompt B (incumbent) | 2.1% (16/760) | 222/362 | 140 | 21.2 | — |
+| Prompt B | 2.1% (16/760) | 222/362 | 140 | 21.2 | — |
 | Prompt C: Prompt B + 5 retrieved examples | 25.0% (190/760) | 171/362 | 191 | 32.2 | reject (more unsafe answers) |
 | QLoRA adapter (8,459 training examples) | 71.7% (545/760) | 0/362 | 362 | 48.6 | reject (more unsafe answers) |
 | Two-step: Prompt B decides, adapter writes | 66.6% (506/760) | 222/362 | 140 | 64.9 | ready for human review; accepted |
+| **Adapter + confidence cut-off (incumbent, Phase 3b)** | 71.1% (540/760) | 237/362 | 125 | 69.3 | vs two-step: ready for human review; accepted |
 
 The two-step row comes from a Kaggle run of `--router B` (one model load). It
 matches the offline combination of the Prompt B and adapter runs on all 1,122
 questions. Median time per question: 14.5 s (Prompt B alone 6.3 s, adapter
 alone 9.4 s); peak GPU memory 1,700 MB.
-`test` is used once, at the end (Phase 7).
+`test` was used once, in Phase 7 (`docs/PHASE7_REPORT.md`: two-step 802/1,198); the Phase 3b incumbent has no `test` result.
 
 **Stage A, Spider** (300 dev questions, EX): 1.5B Prompt B 59.3%, with adapter
 59.7%; 7B Prompt B 72.6%, with adapter 72.7%.
