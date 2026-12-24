@@ -14,8 +14,8 @@ window.PROJECT_MAP = {
     title: "Agentic Fine-Tuning: Project Map",
     repo: "https://github.com/AkshatGupte/Agentic-Fine-Tuning",
     branch: "main",
-    checkedCommit: "fa795c7",
-    checkedDate: "2026-12-22",
+    checkedCommit: "daa83c5",
+    checkedDate: "2026-12-24",
     sources: ["docs/LOG.md", "handoff/HANDOFF.md", "results/", "source code"],
   },
 
@@ -93,8 +93,8 @@ window.PROJECT_MAP = {
       name: "Stage B — EHRSQL hospital-records fine-tuning",
       layer: "built",
       status: "in_progress",
-      summary: "Same pipeline on one realistic domain (MIMIC-III hospital records), plus questions the database cannot answer. Final exam done; teaching the model to refuse is next.",
-      what: "Runs the Stage A pipeline on EHRSQL (MIMIC-III) with a safety rule: an impossible question must get exactly ABSTAIN. Four setups were compared and given one final exam on the untouched test split.",
+      summary: "Same pipeline on one realistic domain (MIMIC-III hospital records), plus questions the database cannot answer. Final exam done; a confidence cut-off now lets the adapter refuse, and adapter + cut-off is the current incumbent.",
+      what: "Runs the Stage A pipeline on EHRSQL (MIMIC-III) with a safety rule: an impossible question must get exactly ABSTAIN. Four setups were compared and given one final exam on the untouched test split. Phase 3b step 1 then let the adapter refuse: answers it was unsure about become ABSTAIN.",
       why: "Spider is generic. A real domain shows whether fine-tuning helps on one organization's own database, and whether the model refuses questions it cannot answer.",
       input: [
         "EHRSQL v1.5.0 MIMIC-III official splits: train 9,318 · valid 1,122 (362 impossible) · test 1,786 (588 impossible)",
@@ -106,12 +106,13 @@ window.PROJECT_MAP = {
         "Build the prompt: Prompt B (frozen), or Prompt C = Prompt B + 5 similar training examples (BM25)",
         "Model writes SQL or ABSTAIN: base model, adapter, or two-step (Prompt B decides, adapter writes)",
         "Clean the output, keeping the ABSTAIN contract",
+        "Phase 3b (optional): save each answer's token confidence; offline, answers with max token entropy > 1.0838 (set on the 500-question held-out slice) become ABSTAIN",
         "Scorer v2: apply EHRSQL's official SQL rewrite to gold and predicted SQL, then run both",
         "Score: answerable EX, valid SQL, correct abstention, unsafe answers",
       ],
       output: [
         "Result JSON per run in results/",
-        "Per-question lines: id, is_impossible, correct, valid, error_type, unsafe_answer, unnecessary_abstention (+ route, router_sql for two-step)",
+        "Per-question lines: id, is_impossible, correct, valid, error_type, unsafe_answer, unnecessary_abstention (+ route, router_sql for two-step; confidence with --save-confidence)",
         "Report-only files: research metrics, final-exam comparison, error samples",
       ],
       example: {
@@ -132,6 +133,10 @@ window.PROJECT_MAP = {
         ["Two-step (winner)", "66.9% (802/1,198) · 232 · 356 — beats Prompt B, p 1.2e-232"],
         ["Same setups on valid", "2.1% · 25.0% · 71.7% · 66.6% (stable)"],
         ["Cost (T4, median per question)", "Prompt B 7.2 s · Prompt C 7.3 s · adapter 10.7 s · two-step 17.2 s"],
+        ["Phase 3b on valid (EX · correct ABSTAIN / 362 · unsafe)", "two-step 506/760 · 222 · 140"],
+        ["Adapter + confidence cut-off (incumbent)", "540/760 · 237 · 125 — gate vs two-step: ready_for_human_review (535 vs 505/741), accepted"],
+        ["Two-step + cut-off", "502/760 · 296 · 66 — gate: reject (no EX gain)"],
+        ["Confidence separation (valid)", "impossible questions more unsure than answerable: AUROC 0.902"],
       ],
       parts: [
         { name: "B0 Dataset chosen, protocol frozen", status: "completed", note: "2026-10-28" },
@@ -144,8 +149,8 @@ window.PROJECT_MAP = {
         { name: "Phase 5: two-step setup (ready_for_human_review, accepted)", status: "completed", note: "2026-12-20" },
         { name: "Phase 6: freeze for the final exam", status: "completed", note: "2026-12-20" },
         { name: "Phase 7: final exam on test (two-step wins)", status: "completed", note: "2026-12-21" },
-        { name: "Phase 3b step 1: confidence threshold (spec approved)", status: "planned", note: "next" },
-        { name: "Phase 3b step 2: train with generated impossible questions", status: "planned", note: "if step 1 fails" },
+        { name: "Phase 3b step 1: confidence cut-off (adapter + cut-off accepted as incumbent)", status: "completed", note: "2026-12-24" },
+        { name: "Phase 3b step 2: train with generated impossible questions", status: "planned", note: "optional: 125 of 362 impossible valid questions still answered" },
         { name: "B4 Optional 7B comparison", status: "planned", note: "optional" },
       ],
       connections: {
@@ -168,16 +173,18 @@ window.PROJECT_MAP = {
         ["finetuning/harness/research_metrics.py", "EHRSQL-paper style scores (report only)"],
         ["finetuning/harness/final_exam_compare.py", "Winning rule on test (imports the Gatekeeper's McNemar test)"],
         ["finetuning/harness/error_sample.py", "Reproducible error-analysis samples"],
+        ["finetuning/harness/generate.py", "Greedy generation; token confidence (Phase 3b)"],
+        ["finetuning/harness/apply_confidence.py", "Set the cut-off on the slice; turn unsure answers into ABSTAIN"],
         ["finetuning/train/make_ehrsql_sft_data.py", "Build training records"],
         ["finetuning/train/train_ehrsql_qlora.py", "Train the EHRSQL adapter"],
         ["finetuning/configs/ehrsql.yaml", "Settings, scorer version"],
         ["docs/STAGE_B_PROTOCOL.md", "Stage B protocol"],
         ["docs/PHASE6_FREEZE.md", "Rules fixed before the final exam"],
         ["docs/PHASE7_REPORT.md", "Final exam report"],
-        ["docs/PHASE3B_CONFIDENCE_SPEC.md", "Next: confidence threshold (approved spec)"],
+        ["docs/PHASE3B_CONFIDENCE_SPEC.md", "Phase 3b step 1: confidence cut-off (spec)"],
       ],
       flags: [
-        { kind: "gap", text: "Refusal is the open problem: the adapter never writes ABSTAIN, and Prompt B lets 356 of 588 impossible test questions through. Phase 3b targets this." },
+        { kind: "gap", text: "Refusal is improved, not solved: with the confidence cut-off the adapter still answers 125 of 362 impossible valid questions. Phase 3b step 2 (generated impossible questions) could close more of the gap." },
         { kind: "todo", text: "The frozen 256-token output limit cuts off about 55 of the adapter's test answers; raising it needs its own spec." },
       ],
       sources: ["LOG 2026-10-28 … 2026-12-21 (Stage B, Phases 3–7)", "docs/PHASE7_REPORT.md"],
@@ -571,14 +578,23 @@ window.PROJECT_MAP = {
         source: "results/2026-12-21_final_compare_test_promptB_vs_routerB_adapter.json",
       },
       {
+        title: "Hold back unsure answers",
+        focus: ["stage-b", "gatekeeper"],
+        edges: ["stage-b>gatekeeper", "gate-sets>gatekeeper"],
+        input: "The adapter's valid answers with each answer's token confidence, and a cut-off set beforehand on 500 held-out training questions.",
+        what: "Answers where the adapter was badly unsure at some token (max entropy > 1.0838) become ABSTAIN; the Gatekeeper compares this with the two-step setup.",
+        output: "Refuses 237 of 362 impossible and 45 of 760 answerable valid questions; gate set 535/741 vs 505/741, unsafe 125 vs 140: ready_for_human_review, accepted as the new incumbent.",
+        source: "results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_adapter_confidence_valid.json",
+      },
+      {
         title: "What happens next",
         focus: ["gatekeeper"],
         edges: ["gatekeeper>deployment", "feedback>gatekeeper"],
-        input: "The final-exam result.",
-        what: "Teach the model to refuse impossible questions (Phase 3b). Release and user feedback are ideas for later; neither is built yet.",
-        output: "The written decision is the last step that exists today.",
+        input: "The accepted adapter + confidence cut-off.",
+        what: "Optionally refuse more impossible questions (Phase 3b step 2). Release and user feedback are ideas for later; neither is built yet.",
+        output: "The written gate decision is the last step that exists today.",
         note: "Dashed parts are planned, not built.",
-        source: "docs/PHASE7_REPORT.md",
+        source: "docs/LOG.md",
       },
     ],
   },
@@ -609,7 +625,7 @@ window.PROJECT_MAP = {
     { id: "phase5", title: "Two-step setup", status: "completed" },
     { id: "phase6", title: "Freeze for the final exam", status: "completed" },
     { id: "phase7", title: "Final exam on test", status: "completed" },
-    { id: "phase3b", title: "Teaching the model to refuse", status: "planned" },
+    { id: "phase3b", title: "Teaching the model to refuse", status: "in_progress" },
   ],
   historyNotes: {
     "2026-10-22 | Step 1 | Project setup and local Spider smoke test":
@@ -712,5 +728,15 @@ window.PROJECT_MAP = {
       { milestone: "phase7", features: ["stage-b", "gatekeeper"], arch: "Final exam decided: two-step wins (802 vs 24, p 1.2e-232)." },
     "2026-12-21 | Phase 7 | Error analysis on `test` (20 + 20 per setup)":
       { milestone: "phase7", features: ["stage-b"], arch: "Report only: error causes; 256-token limit cuts off about 55 adapter answers." },
+    "2026-12-22 | Phase 3b | Step 1 source check: EHRSQL abstains on maximum token entropy":
+      { milestone: "phase3b", features: ["stage-b"], arch: "Plan only: the cut-off statistic is EHRSQL's maximum token entropy." },
+    "2026-12-22 | Phase 3b | Step 1 build: `--save-confidence`, `--split train_slice`, `apply_confidence.py`":
+      { milestone: "phase3b", features: ["stage-b"], arch: "Runs can save token confidence; an offline tool turns unsure answers into ABSTAIN." },
+    "2026-12-23 | Phase 3b | Decision: the two-step setup is the incumbent for Phase 3b gates":
+      { milestone: "phase3b", features: ["gatekeeper"], arch: "Gate comparisons now use the two-step setup as the model to beat." },
+    "2026-12-24 | Phase 3b | Train-slice run with confidence; cut-off fixed before `valid`":
+      { milestone: "phase3b", features: ["stage-b"], arch: "Cut-off fixed on held-out training questions (max entropy > 1.0838)." },
+    "2026-12-24 | Phase 3b | Step 1 result: confidence cut-off on `valid`; adapter + cut-off accepted as incumbent":
+      { milestone: "phase3b", features: ["stage-b", "gatekeeper"], arch: "Adapter + confidence cut-off replaces the two-step setup as incumbent (535 vs 505/741, unsafe 125 vs 140)." },
   },
 };
