@@ -31,6 +31,59 @@ An automated loop that keeps a local SLM adapted to one organization:
 
 External LLM APIs would coordinate the loop; training and serving stay local.
 
+## Terms used in this README
+
+**The task and the model**
+
+| Term | Plain meaning |
+|---|---|
+| SQL | The language used to ask a database for data (for example `SELECT count(*) FROM patients`). |
+| Text-to-SQL | Turning a plain-English question into the SQL that answers it. |
+| LLM / SLM | Large / small language model. Here the SLM is **Qwen2.5-Coder-1.5B-Instruct**, an open model with 1.5 billion parameters that runs on one GPU. |
+| Prompt | The instructions given to the model with each question. **Prompt A** and **Prompt B** are two wordings of the same task (B, the frozen one, tells the model to use only the given tables and columns). **Prompt C** = Prompt B plus 5 similar solved training questions. |
+| Fine-tuning | Extra training of a model on our own examples so it learns this database. |
+| QLoRA / adapter | A cheap way to fine-tune: the model stays as it is and a small add-on (the **adapter**, about 74 MB) is trained on top. QLoRA loads the model in a compressed 4-bit form to save memory. |
+| SFT | Supervised fine-tuning: training on question → correct SQL pairs. |
+| BM25 | A classic search method that ranks texts by shared words; used to find the 5 most similar training questions for Prompt C. |
+| Context model | The model is given retrieved examples at answer time instead of being trained (Prompt C). |
+| Greedy decoding | The model always picks its most likely next word, so the same input always gives the same output. |
+| Token | A small piece of text (a word or part of a word); the model writes one token at a time. The output limit is 256 tokens. |
+
+**Data**
+
+| Term | Plain meaning |
+|---|---|
+| Spider | A public Text-to-SQL benchmark over many small databases (Stage A). |
+| EHRSQL / MIMIC-III | EHRSQL is a public Text-to-SQL benchmark of hospital questions; MIMIC-III is the de-identified hospital database it uses (Stage B). |
+| train / valid / test | The three official parts of a dataset: **train** to learn from, **valid** to compare ideas during development, **test** kept untouched for one final exam. Spider's comparison set is called **dev**. |
+| Held-out slice | 500 `train` questions kept out of training, used to set the confidence cut-off. |
+| Answerable / impossible question | An impossible question asks for something the database does not hold (for example a patient's address); the right output is the word `ABSTAIN`. |
+| `ABSTAIN` | The model's refusal: "this database cannot answer that". |
+| Gold SQL | The reference SQL that comes with each question. |
+
+**Scores**
+
+| Term | Plain meaning |
+|---|---|
+| EX (execution accuracy) | The share of answerable questions whose SQL, when run, returns the same rows as the gold SQL. The main metric. |
+| Scorer v2 | Our scorer after adopting EHRSQL's official rewrite step: before running, both the gold and the predicted SQL are rewritten the way EHRSQL's own evaluator does it (for example, "now" becomes a fixed date inside the database's 2100–2105 range, and the vital-sign range columns are filled in). Without it most gold queries returned empty results. |
+| Correct `ABSTAIN` | Impossible questions the model correctly refused. |
+| Unsafe answer | SQL written for an impossible question: the model answers something it should have refused. |
+| RS(0), RS(5), RS(10) | EHRSQL's reliability score, out of 100: +1 for each correct SQL or correct refusal, 0 for refusing an answerable question, and −0, −5 or −10 for each wrong answer or unsafe answer. RS(0) has no penalty; with penalties, mistakes cost more than right answers earn. Always answering `ABSTAIN` scores 32.3 on `valid`. |
+
+**Comparing models**
+
+| Term | Plain meaning |
+|---|---|
+| Incumbent / candidate | The incumbent is the current best setup (the champion); a candidate is a new setup trying to replace it. |
+| Gate set | A fixed exam of 741 answerable + 362 impossible `valid` questions, checked by the Validation Agent; every candidate takes the same exam. |
+| Gatekeeper | The component that compares candidate and incumbent on the gate set with fixed rules R1–R5 and outputs "reject" or "ready for human review" (a person decides). |
+| Regression | A question the incumbent got right and the candidate gets wrong. The **regression budget** (R3) allows at most 5%. |
+| McNemar test | A statistical test on the questions where the two setups disagree; a small p-value (below 0.05) means the gain is unlikely to be luck. |
+| Two-step router | Two passes per question: Prompt B with the adapter switched off decides "answer or `ABSTAIN`"; if it answers, the adapter writes the SQL. |
+| Confidence cut-off | While writing, the model gives each token a probability. **Max token entropy** measures how torn it was at its most uncertain token; above 1.0838 the answer is replaced by `ABSTAIN`. |
+| E1–E5 | The survey's five components: E1 data generation, E2 validation, E3 gatekeeper, E4 analyst feedback, E5 orchestration. |
+
 ## Architecture
 
 ```mermaid
@@ -75,14 +128,15 @@ greedy decoding, 4-bit loading, Kaggle T4.
 impossible; scorer v2). EX counts correct SQL on answerable questions. An
 unsafe answer is SQL written for an impossible question. RS(0) is the EHRSQL
 reliability score with no penalty (always answering `ABSTAIN` scores 32.3).
+Terms are explained under "Terms used in this README" above.
 
-| Setup | Answerable EX | Correct `ABSTAIN` | Unsafe answers | RS(0) | Gate vs Prompt B |
+| Setup | Answerable EX | Correct `ABSTAIN` | Unsafe answers | RS(0) | Gate result |
 |---|---|---|---|---|---|
 | Prompt A | 2.6% (20/760) | 94/362 | 268 | 10.2 | — |
 | Prompt B | 2.1% (16/760) | 222/362 | 140 | 21.2 | — |
-| Prompt C: Prompt B + 5 retrieved examples | 25.0% (190/760) | 171/362 | 191 | 32.2 | reject (more unsafe answers) |
-| QLoRA adapter (8,459 training examples) | 71.7% (545/760) | 0/362 | 362 | 48.6 | reject (more unsafe answers) |
-| Two-step: Prompt B decides, adapter writes | 66.6% (506/760) | 222/362 | 140 | 64.9 | ready for human review; accepted |
+| Prompt C: Prompt B + 5 retrieved examples | 25.0% (190/760) | 171/362 | 191 | 32.2 | vs Prompt B: reject (more unsafe answers) |
+| QLoRA adapter (8,459 training examples) | 71.7% (545/760) | 0/362 | 362 | 48.6 | vs Prompt B: reject (more unsafe answers) |
+| Two-step: Prompt B decides, adapter writes | 66.6% (506/760) | 222/362 | 140 | 64.9 | vs Prompt B: ready for human review; accepted |
 | **Adapter + confidence cut-off (incumbent, Phase 3b)** | 71.1% (540/760) | 237/362 | 125 | 69.3 | vs two-step: ready for human review; accepted |
 
 The two-step row comes from a Kaggle run of `--router B` (one model load). It

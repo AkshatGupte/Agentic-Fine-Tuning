@@ -494,6 +494,13 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed / result files: `docs/PHASE3B_REPORT.md`, `docs/PHASE3B_GENERATED_IMPOSSIBLE_SPEC.md`, `CLAUDE.md`, `README.md`, `docs/PROJECT_OVERVIEW.md`, `docs/LOG.md`.
 
+### 2026-12-25 | Phase 3b | Freeze addendum: one report-only `test` run for the incumbent; README terms
+- Decision (user, 2026-12-25): path A: give the Phase 3b incumbent (adapter + confidence cut-off) one `test` run for the report, then close `test` for good; the 256-token limit is not raised first (about 12 extra GPU hours; noted as future work).
+- Rules fixed before any `test` answer of the incumbent exists: `docs/PHASE6_FREEZE.md` §9 (adapter on `test` with `--save-confidence`, T4 ×1, code unchanged since `8beee2a`; cut-off 1.0838229656219482 unchanged; reproduction check against the Phase 7 adapter `test` file; comparison with the Phase 7 two-step `test` result via `final_exam_compare.py`; the result changes nothing; no other cut-off applied to `test`).
+- Also: README gained a "Terms used in this README" glossary (plain-language definitions of the model, data, score and gate terms); the results column is now "Gate result" with what each row was compared against.
+- Effect on results: none yet.
+- Files changed / result files: `docs/PHASE6_FREEZE.md`, `README.md`, `docs/LOG.md`.
+
 ---
 
 ## Open questions
