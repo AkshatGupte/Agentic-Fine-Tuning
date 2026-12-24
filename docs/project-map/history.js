@@ -1945,5 +1945,257 @@ window.PROJECT_HISTORY = [
     "exists": true
    }
   ]
+ },
+ {
+  "date": "2026-12-22",
+  "area": "Phase 3b",
+  "title": "Step 1 source check: EHRSQL abstains on maximum token entropy",
+  "heading": "2026-12-22 | Phase 3b | Step 1 source check: EHRSQL abstains on maximum token entropy",
+  "extra": [
+   {
+    "label": "Finding",
+    "text": "per example, the largest per-step entropy of the generated sequence (`max(sequence_entropy)`); entropy over the full-vocabulary softmax of the generation scores, in nats; steps from the first generated token up to and including the first end token. Rule: abstain when that value is above the threshold. Their decoding is beam search (`num_beams` 5 by default). Their threshold was chosen by hand on `valid` (k-means 0.744 and 67th percentile 0.149 tried; final 0.000030, the first value tested with precision_exec ≥ 99% on `valid`).",
+    "sub": []
+   }
+  ],
+  "what": "read-only web read of `github.com/glee4810/EHRSQL` (`T5/abstain_with_entropy.py`, `T5/generate.py`, `T5/config.py`, `t5_threshold.ipynb`); nothing downloaded into the repo.",
+  "decision": "`max_token_entropy` is the threshold statistic (spec §3); `min_token_prob` and `mean_token_logprob` are saved and reported only. The threshold stays set on the train slice at X = 5% (spec), so `valid` stays a clean evaluation. Our decoding stays greedy (frozen); the entropy formula is the same.",
+  "decision_label": "Decision",
+  "files_text": "`docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-22",
+  "area": "Phase 3b",
+  "title": "Step 1 build: `--save-confidence`, `--split train_slice`, `apply_confidence.py`",
+  "heading": "2026-12-22 | Phase 3b | Step 1 build: `--save-confidence`, `--split train_slice`, `apply_confidence.py`",
+  "extra": [
+   {
+    "label": "Config change",
+    "text": "`finetuning/configs/ehrsql.yaml` `gold_failure_ids_by_split.train_slice: []` (from the local check above). Frozen settings unchanged.",
+    "sub": []
+   },
+   {
+    "label": "Tests",
+    "text": "new `test_run_ehrsql_confidence.py` (19), `test_apply_confidence.py` (17), `test_generate_confidence.py` (2; tiny random GPT-2 built from a config, no download; needs torch, so skipped locally, to run in the Kaggle code-check cell). Validation + finetuning 318 passed, 1 skipped; Gatekeeper 55 passed.",
+    "sub": []
+   }
+  ],
+  "what": "built on `phase3b/confidence` per `docs/PHASE3B_CONFIDENCE_SPEC.md` §2.",
+  "what_sub": [
+   "`generate.py`: `generate_sql_with_confidence` = the same greedy call with `output_scores=True, return_dict_in_generate=True`; per question `confidence = {min_token_prob, mean_token_logprob, max_token_entropy, n_tokens}` on generated tokens up to and including the first end token (model generation-config EOS ids + tokenizer EOS id), before output cleaning; entropy in nats from `torch.special.entr` of the softmax of the scores `generate` used. `generate_sql` unchanged.",
+   "`run_ehrsql_baseline.py --save-confidence`: each prediction line gets `confidence`, the result JSON a `confidence` section. With `--router B`: the writer step's confidence; `null` where the router abstained. Without the flag the output has no new field (tested). Latency with the flag includes the confidence computation (not comparable with frozen runs).",
+   "`run_ehrsql_baseline.py --split train_slice`: the 500 `slice_ids` of `results/2026-12-09_stageb3_ehrsql_train_slice.json` from `train.json`, in slice order; refuses missing, repeated or impossible IDs; result JSON gets a `slice` section (path, SHA-256). Checked locally first: all 500 found, all answerable, all 500 gold queries run under scorer v2 (gold-as-prediction 500/500).",
+   "`apply_confidence.py` (stdlib): `threshold` (value that refuses at most X = 5% of the slice; ties kept, so never more), `apply` (unsure answers → `ABSTAIN`, re-scored from saved fields like the scorer: answerable → unnecessary abstention unless gold failed; impossible → correct abstention; original SQL kept in `original_sql`), `sweep` (report only: share of answerable and impossible refused over a range of thresholds). Refuses `test` without `--allow-test`; never overwrites."
+  ],
+  "effect": "none yet; no model run.",
+  "files_text": "`finetuning/harness/generate.py`, `finetuning/harness/run_ehrsql_baseline.py`, `finetuning/harness/apply_confidence.py`, `finetuning/harness/test_run_ehrsql_confidence.py`, `finetuning/harness/test_apply_confidence.py`, `finetuning/harness/test_generate_confidence.py`, `finetuning/configs/ehrsql.yaml`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "finetuning/harness/generate.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/run_ehrsql_baseline.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/apply_confidence.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/test_run_ehrsql_confidence.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/test_apply_confidence.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/harness/test_generate_confidence.py",
+    "exists": true
+   },
+   {
+    "path": "finetuning/configs/ehrsql.yaml",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-23",
+  "area": "Phase 3b",
+  "title": "Decision: the two-step setup is the incumbent for Phase 3b gates",
+  "heading": "2026-12-23 | Phase 3b | Decision: the two-step setup is the incumbent for Phase 3b gates",
+  "extra": [
+   {
+    "label": "Effect on gates (gate set 741 + 362)",
+    "text": "candidates must beat 505/741 by at least 1 pp (R1), pass R2/R3, and give at most 140 unsafe answers (R5; the same bar as Prompt B, since both use Prompt B to decide). Candidate B (two-step + threshold) can only lose answers against this incumbent, so it cannot pass R1; it is still run and reported. Candidate A (adapter + threshold, 540/741 before the threshold) is the one that can pass.",
+    "sub": []
+   }
+  ],
+  "decision": "Phase 3b Gatekeeper runs use the two-step setup (Prompt B decides, adapter writes; Phase 7 winner) as the incumbent, not Prompt B (spec §4 left this open).",
+  "decision_label": "Decision (user, 2026-12-23)",
+  "files_text": "`docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-24",
+  "area": "Phase 3b",
+  "title": "Train-slice run with confidence; cut-off fixed before `valid`",
+  "heading": "2026-12-24 | Phase 3b | Train-slice run with confidence; cut-off fixed before `valid`",
+  "extra": [
+   {
+    "label": "Results (500 held-out `train` questions, all answerable)",
+    "text": "EX **391/500 (78.2%)**; valid SQL 462/500; errors wrong result 71, no such column 22, syntax 15, no such table 1. Higher than `valid` (71.7%), as expected for questions from the training distribution. 20 answers (4%) reached 256 tokens.",
+    "sub": []
+   },
+   {
+    "label": "Confidence (`max_token_entropy`, nats; higher = less sure)",
+    "text": "median 0.485 (correct 0.409, wrong 0.692); 95th percentile 1.084, max 2.073. Wrong answers are less sure than right ones (AUROC 0.737, report only). The model is rarely near-certain at every step, so EHRSQL's own value (0.00003) does not transfer.",
+    "sub": []
+   },
+   {
+    "label": "**Cut-off fixed (spec §3, X = 5%), before any `valid` confidence exists:** `max_token_entropy` > **1.0838229656219482** → ABSTAIN. Refuses 25/500 slice questions (11 of them correct). File",
+    "text": "`results/2026-12-24_phase3b_threshold_max_token_entropy_train_slice.json` (records the SHA-256 of both slice files).",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "latency median 12,610.2 ms, p95 30,364.1 ms (includes the confidence computation; T4 ×2); peak GPU memory 1,552.2 MB allocated / 2,424.0 MB reserved; wall time 6,989.2 s.",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "adapter `valid` run with `--save-confidence` (T4 ×1), then apply the fixed cut-off, gate vs the two-step incumbent, research metrics.",
+    "sub": []
+   }
+  ],
+  "what": "Kaggle notebook (cells from chat), clone of `phase3b/confidence` at `8beee2a`; code check vs `214190d` passed (9 expected files); data, adapter and slice checksums MATCH; `test_generate_confidence.py` passed (smoke and full run started after it). Command: `run_ehrsql_baseline.py --prompt B --load-in-4bit --adapter <dir> --split train_slice --save-confidence`; frozen settings, scorer v2. Accelerator T4 ×2 again (result JSON: 2 GPUs). Run date 2026-12-23. Download kept in `~/AFT_artifacts/phase3b_slice/`; 2 result files copied into `results/` (SHA-256 identical).",
+  "files_text": "`results/2026-12-23_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_train_slice.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_train_slice.jsonl`, `results/2026-12-24_phase3b_threshold_max_token_entropy_train_slice.json`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-23_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_train_slice.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_train_slice.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-24_phase3b_threshold_max_token_entropy_train_slice.json",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-24",
+  "area": "Phase 3b",
+  "title": "Step 1 result: confidence cut-off on `valid`; adapter + cut-off accepted as incumbent",
+  "heading": "2026-12-24 | Phase 3b | Step 1 result: confidence cut-off on `valid`; adapter + cut-off accepted as incumbent",
+  "extra": [
+   {
+    "label": "Reproduction",
+    "text": "all 1,122 `predicted_sql` identical to the 2026-12-13 adapter run, 0 differences in scored fields: saving confidence does not change the SQL. EX 545/760, unsafe 362, as before.",
+    "sub": []
+   },
+   {
+    "label": "Separation (`max_token_entropy`, report only)",
+    "text": "median answerable 0.474 (correct 0.356, wrong 0.704), impossible **1.320**; AUROC impossible vs answerable **0.902** (`mean_token_logprob` 0.944, `min_token_prob` 0.834). Impossible answers are also shorter (median 49 vs 92 tokens). Sweep: `apply_confidence.py sweep` (printed; e.g. > 0.974: answerable 9.6% / impossible 72.7% refused; > 1.297: 4.3% / 52.8%).",
+    "sub": []
+   },
+   {
+    "label": "Fixed cut-off (> 1.0838, set on the slice before `valid`; file written 2026-12-24 with slice checksums, not committed before the `valid` download)",
+    "text": "refuses 45/760 answerable (5.9%; 5 of them correct) and 237/362 impossible (65.5%).",
+    "sub": []
+   },
+   {
+    "label": "Candidate A, adapter + cut-off (`apply_confidence.py apply`)",
+    "text": "EX **540/760 (71.1%)**; correct abstentions 237/362; unsafe **125**; unnecessary abstentions 45.",
+    "sub": []
+   },
+   {
+    "label": "Candidate B, two-step + cut-off on the writer (offline",
+    "text": "`combine_router.py` with router = Prompt B v2, writer = the confidence run; reproduces the two-step run, 506/760, unsafe 140; then `apply`): EX 502/760 (66.1%); correct abstentions 296/362; unsafe **66**; unnecessary abstentions 98.",
+    "sub": []
+   },
+   {
+    "label": "Gatekeeper vs the two-step incumbent (gate set 741 + 362)",
+    "text": "**A → ready_for_human_review**: 505 → 535/741, fixed 34, regressed 4 (all four: correct answers held back by the cut-off), p 3.0e-7, R3 pass, unsafe 140 → 125 (R5 pass; 59 impossible questions newly answered, 74 newly refused). **B → reject**: 505 → 501/741, fixed 0, regressed 4, p 1.0 (R1/R2 fail, as expected: a cut-off can only remove answers); unsafe 140 → 66.",
+    "sub": []
+   },
+   {
+    "label": "Research metrics (`valid`, report only; always-ABSTAIN RS 32.3)",
+    "text": "two-step Rexe 66.6, F1ans 87.2, RS(0) 64.9, RS(5) −82.2; A 71.1 / 89.4 / 69.3 / −64.4; B 66.1 / 89.0 / **71.1** / **−29.6**. RS(5) and RS(10) still negative for all.",
+    "sub": []
+   },
+   {
+    "label": "**Decision (user, 2026-12-24)",
+    "text": "candidate A (adapter + confidence cut-off) accepted; it replaces the two-step setup as the incumbent.** Phase 3b step 2 (generated impossible questions) is not triggered by failure; 125 impossible questions still get SQL, so refusal is improved, not solved. `test` not used.",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "latency median 10,304.1 ms, p95 30,256.0 ms (one model pass; includes the confidence computation; T4 ×2); peak GPU 1,552.2 MB allocated / 2,716.0 MB reserved; wall 13,867.0 s.",
+    "sub": []
+   }
+  ],
+  "what": "Kaggle notebook, clone `8beee2a`; code check, data and adapter checksums MATCH; torch test passed. Command: `run_ehrsql_baseline.py --prompt B --load-in-4bit --adapter <dir> --split valid --save-confidence`. Accelerator T4 ×2 again (result JSON: 2 GPUs). Download kept in `~/AFT_artifacts/phase3b_valid/`. The output file names equal the 2026-12-13 adapter `valid` files, so they were imported with the suffix `_confidence` (content byte-identical to the download; `run_name` inside unchanged); the 2026-12-13 files are untouched.",
+  "files_text": "`results/2026-12-24_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid_confidence.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid_confidence.jsonl`, `results/2026-12-24_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid.json` (+ predictions), `results/2026-12-24_phase3b_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_with_confidence_offline.json` (+ predictions), `results/2026-12-24_phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid.json` (+ predictions), `results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_adapter_confidence_valid.json`, `results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_routerB_adapter_confidence_valid.json`, `results/2026-12-24_research_metrics_valid_routerB_adapter_vs_phase3b_confidence.json`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-24_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid_confidence.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid_confidence.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-24_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-24_phase3b_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_with_confidence_offline.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-24_phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_adapter_confidence_valid.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_routerB_adapter_confidence_valid.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-24_research_metrics_valid_routerB_adapter_vs_phase3b_confidence.json",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
  }
 ];
