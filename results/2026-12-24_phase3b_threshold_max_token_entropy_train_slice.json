@@ -1,0 +1,28 @@
+{
+  "run_name": "phase3b_threshold_max_token_entropy_train_slice",
+  "date": "2026-12-24",
+  "stage": "B",
+  "step": "P3b-threshold",
+  "split": "train_slice",
+  "source_run": "stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_train_slice",
+  "statistic": "max_token_entropy",
+  "threshold": 1.0838229656219482,
+  "max_refusal": 0.05,
+  "n": 500,
+  "allowed_refusals": 25,
+  "n_refused": 25,
+  "refusal_rate": 0.05,
+  "rule": "refuse when value > threshold",
+  "source": {
+    "predictions": {
+      "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_train_slice.jsonl",
+      "sha256": "bfb04b45b3b3872eaf24ed92f235acb3eb95376a2cddc855129a26cde42ba17a"
+    },
+    "result": {
+      "path": "results/2026-12-23_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_train_slice.json",
+      "sha256": "5e6bb8ff413b85f8326aebff63ef1af39b4fc546a4eb6b0aa5f05f5c0d9042d7"
+    }
+  },
+  "spec": "docs/PHASE3B_CONFIDENCE_SPEC.md §3",
+  "git_commit": "8beee2a"
+}

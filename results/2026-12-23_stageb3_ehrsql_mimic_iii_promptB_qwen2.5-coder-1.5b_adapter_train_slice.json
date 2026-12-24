@@ -1,0 +1,100 @@
+{
+  "run_name": "stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_train_slice",
+  "date": "2026-12-23",
+  "stage": "B",
+  "step": "B3",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "adapter": {
+    "path": "/kaggle/input/datasets/akshatgupte/stage-b3-ehrsql-adapter",
+    "n_training_examples": 8459,
+    "data_file": "/kaggle/working/sft/ehrsql_mimic_iii_prompt_b_minus_slice.jsonl",
+    "git_commit": "deda628"
+  },
+  "prompt": "B",
+  "split": "train_slice",
+  "gold_failure_ids": [],
+  "scorer_version": 2,
+  "n_examples": 500,
+  "n_answerable": 500,
+  "n_impossible": 0,
+  "n_gold_failed": 0,
+  "n_scored": 500,
+  "n_correct": 391,
+  "n_valid": 462,
+  "answerable_ex": 0.782,
+  "valid_sql_rate": 0.924,
+  "n_correct_abstentions": 0,
+  "impossible_abstention_accuracy": 0.0,
+  "n_unsafe_answers": 0,
+  "n_unnecessary_abstentions": 0,
+  "error_counts": {
+    "syntax_error": 15,
+    "no_such_table": 1,
+    "no_such_column": 22,
+    "timeout": 0,
+    "wrong_result": 71,
+    "empty_prediction": 0,
+    "other": 0,
+    "unsafe_answer": 0,
+    "unnecessary_abstention": 0
+  },
+  "settings": {
+    "seed": 42,
+    "max_new_tokens": 256,
+    "greedy": true,
+    "batch_size": 1,
+    "load_in_4bit": true,
+    "timeout_s": 10.0,
+    "fixed_gold_failure_count": 0,
+    "scorer_version": 2
+  },
+  "measurement": {
+    "gpu": {
+      "name": "Tesla T4",
+      "count": 2
+    },
+    "versions": {
+      "python": "3.13.16",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.20.2",
+      "peft": "0.21.2",
+      "bitsandbytes": "0.51.0",
+      "accelerate": "1.15.0"
+    },
+    "latency_ms": {
+      "n": 495,
+      "warmup_excluded": 5,
+      "median": 12610.2,
+      "p95": 30364.1
+    },
+    "latency_scope": "tokenize + generate + decode per query; SQL execution excluded",
+    "peak_gpu_memory_mb": {
+      "allocated": 1552.2,
+      "reserved": 2424.0
+    },
+    "wall_time_s": 6989.2
+  },
+  "slice": {
+    "path": "results/2026-12-09_stageb3_ehrsql_train_slice.json",
+    "sha256": "cf5bb647b6f51e93bd1751fb0cbdab9665b92d028e1d49e69ac35e1bd0b0a32e",
+    "source_split": "train",
+    "n": 500
+  },
+  "confidence": {
+    "statistics": [
+      "min_token_prob",
+      "mean_token_logprob",
+      "max_token_entropy",
+      "n_tokens"
+    ],
+    "threshold_statistic": "max_token_entropy",
+    "step": "the run's model",
+    "tokens": "generated tokens up to and including the first end token, before output cleaning",
+    "scores": "generate()'s output_scores, log-softmax over the full vocabulary; entropy in nats",
+    "n_with_confidence": 500,
+    "spec": "docs/PHASE3B_CONFIDENCE_SPEC.md"
+  },
+  "git_commit": "8beee2a",
+  "notes": "Fixed EHRSQL gold-query preflight failures excluded from EX."
+}

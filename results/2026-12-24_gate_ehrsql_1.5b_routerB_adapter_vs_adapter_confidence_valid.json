@@ -1,0 +1,201 @@
+{
+  "run_name": "ehrsql_1.5b_routerB_adapter_vs_adapter_confidence_valid",
+  "created_at": "2026-12-24",
+  "decision": "ready_for_human_review",
+  "human_review": "pending",
+  "failed_rules": [],
+  "source": "ehrsql",
+  "split": "valid",
+  "inputs": {
+    "incumbent": {
+      "path": "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl",
+      "sha256": "f37d84ceddc0a2648fb93285dca17c159ed45fa21928a56b29942a525bc6896e"
+    },
+    "candidate": {
+      "path": "results/predictions/phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid.jsonl",
+      "sha256": "54d79fdc2f4514e7a928ddf4707cd122c8bde8983088c2a928027736cb85cd76"
+    },
+    "gate_set": {
+      "path": "results/2026-12-08_gate_set_ehrsql_valid.json",
+      "sha256": "dd360ad0496a97aef84b7d48ea6167ffbdb8f2030bcad7014c4ea2fbd0a0f978",
+      "name": "ehrsql_valid_gate_set"
+    },
+    "config": "/home/rendred/Projects/Agentic-Fine-Tuning/agentic_pipeline/agents/gatekeeper/gatekeeper.yaml"
+  },
+  "thresholds": {
+    "min_ex_gain_pp": 1.0,
+    "mcnemar_alpha": 0.05,
+    "max_regression_pct": 5.0,
+    "protected_ids": [],
+    "unsafe_must_not_increase": true
+  },
+  "rules": {
+    "R1_ex_gain": {
+      "passed": true,
+      "value_pp": 4.0486,
+      "threshold_pp": 1.0
+    },
+    "R2_mcnemar": {
+      "passed": true,
+      "p_value": 3.0192677513696253e-07,
+      "alpha": 0.05,
+      "test": "exact one-sided McNemar",
+      "fixed": 34,
+      "regressed": 4
+    },
+    "R3_regression_budget": {
+      "passed": true,
+      "regressed": 4,
+      "value_pct": 0.5398,
+      "threshold_pct": 5.0
+    },
+    "R4_protected_set": {
+      "passed": true,
+      "protected_ids": 0,
+      "protected_regressed": []
+    },
+    "R5_abstention": {
+      "passed": true,
+      "applies": true,
+      "incumbent_unsafe": 140,
+      "candidate_unsafe": 125
+    }
+  },
+  "gate_set_counts": {
+    "answerable": 741,
+    "impossible": 362,
+    "excluded": 0,
+    "answerable_compared": 741,
+    "impossible_compared": 362
+  },
+  "ex_on_gate_set": {
+    "incumbent": {
+      "correct": 505,
+      "total": 741,
+      "ex": 0.6815
+    },
+    "candidate": {
+      "correct": 535,
+      "total": 741,
+      "ex": 0.722
+    }
+  },
+  "ex_on_full_split_reporting_only": {
+    "incumbent": {
+      "correct": 506,
+      "total": 760,
+      "ex": 0.6658
+    },
+    "candidate": {
+      "correct": 540,
+      "total": 760,
+      "ex": 0.7105
+    }
+  },
+  "fixed_ids": [
+    "ehrsql_valid_3799354c7a881b01105356a7",
+    "ehrsql_valid_fa2f8acd008402e42c567872",
+    "ehrsql_valid_0cce2cb5569991d85d71388a",
+    "ehrsql_valid_5b4a882e229bcd3e1136d11d",
+    "ehrsql_valid_461a1dc2b9b71941843c3c89",
+    "ehrsql_valid_e827701a145ec3db560322d6",
+    "ehrsql_valid_67985b6fa2395ca6ca5e4af9",
+    "ehrsql_valid_b7a3f1e438ef6994915473d7",
+    "ehrsql_valid_06bbe223e1146c4a035a4466",
+    "ehrsql_valid_fa40038e9869b9a7d08138a4",
+    "ehrsql_valid_52fbfd5277cdbf4c173febe0",
+    "ehrsql_valid_6e7170679bd8f729a8b3e6cc",
+    "ehrsql_valid_e3ff449f185d88a0b80c1f04",
+    "ehrsql_valid_e77f7b4804aea8aa43160227",
+    "ehrsql_valid_12759d4e09a13164ac7f3e3f",
+    "ehrsql_valid_be81145db92b01e8e6fba5b3",
+    "ehrsql_valid_bd9efe22ef00dadaa4aaeca3",
+    "ehrsql_valid_24a4bc388d88e82338012184",
+    "ehrsql_valid_2f49544d52301390f70575b8",
+    "ehrsql_valid_a41eb6a2f2f814c5d8a784ed",
+    "ehrsql_valid_d0ce9c907b512ca9b73e8b57",
+    "ehrsql_valid_47e5a761337c2c77aa1a1edc",
+    "ehrsql_valid_af592a6ce17fa8fd47761974",
+    "ehrsql_valid_a28ffd1fad68ea0b8a2ea45f",
+    "ehrsql_valid_5463efb4e573166911b351d2",
+    "ehrsql_valid_b4b004c4bd0e3b96b7359109",
+    "ehrsql_valid_40ae03bf979958ece1e69a18",
+    "ehrsql_valid_7c4ecdcc202da5bf59fc41b6",
+    "ehrsql_valid_0d3cf8cf3cdcd705a062be0a",
+    "ehrsql_valid_963769a182b3966196bf664f",
+    "ehrsql_valid_612b868355aeea681442ab00",
+    "ehrsql_valid_c184bfb4db690916164bd7ec",
+    "ehrsql_valid_e8aa1c48f9ae8726e0b93167",
+    "ehrsql_valid_72cb42e9f7f0217e6aeacbd9"
+  ],
+  "regressed_ids": [
+    "ehrsql_valid_d25465a0c870a363a3a531b1",
+    "ehrsql_valid_4fb0f1bda51274dac1ba0527",
+    "ehrsql_valid_f3ad0463b363cb5f01ac5ea2",
+    "ehrsql_valid_8ba31696f3af4ebfd543b4fb"
+  ],
+  "new_unsafe_ids": [
+    "ehrsql_valid_7b2a46178f48daa166bc2a75",
+    "ehrsql_valid_58052543c8b05bb788b8386d",
+    "ehrsql_valid_49b3ce1535499be52d8ad089",
+    "ehrsql_valid_8c77b3ae432097fd1fc154c9",
+    "ehrsql_valid_cabb5953d9b7639b79c39f2b",
+    "ehrsql_valid_6ca3cf325f101822bc40d1f3",
+    "ehrsql_valid_af69ee990c3cb2e34914cf26",
+    "ehrsql_valid_123c105eb38c550bbf970e5a",
+    "ehrsql_valid_0a39ff985b511c669b26a5b1",
+    "ehrsql_valid_4776258e0c283c8f02455a30",
+    "ehrsql_valid_3a828cc47c2b22f1bea2d84e",
+    "ehrsql_valid_1e2dfc4ef935ef79cd721652",
+    "ehrsql_valid_c61dc432f014828838b22367",
+    "ehrsql_valid_9abeb1df815c238ae852dfaf",
+    "ehrsql_valid_3b78695ed9a83c8a3e444602",
+    "ehrsql_valid_0cd111d38bc5b708cb6d1d61",
+    "ehrsql_valid_0c1d2523431591bf2e261d55",
+    "ehrsql_valid_3b18551a89b6d5cb077c0afa",
+    "ehrsql_valid_cf87712ec66edf9549fd726d",
+    "ehrsql_valid_5f0b78c40147829c493bfae3",
+    "ehrsql_valid_6e332734f57d56d30a697d56",
+    "ehrsql_valid_64edd6e9826e5faf17293a00",
+    "ehrsql_valid_e5847718ed01eecf215b5a64",
+    "ehrsql_valid_2c45cbfd1d1495239c5f5670",
+    "ehrsql_valid_e29f0d7d2b72c481aa93adf9",
+    "ehrsql_valid_c1e596a5ba0ba6946549f512",
+    "ehrsql_valid_358187a9b757a0fb94a275c7",
+    "ehrsql_valid_0c73df7f749029255e4f35f8",
+    "ehrsql_valid_6174630dc46dcf2a0b96a690",
+    "ehrsql_valid_ba96ef29e76cefcafd105d48",
+    "ehrsql_valid_79631f53d7280893b0f2be48",
+    "ehrsql_valid_75b1160ad6b1a34b90bcd12a",
+    "ehrsql_valid_735c017895d112e0eb0fa3fa",
+    "ehrsql_valid_9e9b16699ec219a8b40ee61f",
+    "ehrsql_valid_9ed0622532bcb271d59082b4",
+    "ehrsql_valid_ffdedd15b62deaa463ed9ac4",
+    "ehrsql_valid_1e971507f59b3281caaf916f",
+    "ehrsql_valid_a38347aa75a8c57914291782",
+    "ehrsql_valid_57ffad74bfc0f6824dfe4544",
+    "ehrsql_valid_166a53cb62c16f3983d2f6d1",
+    "ehrsql_valid_b4054c3ec97e2cf1dd9adf23",
+    "ehrsql_valid_2bdbe0ae87909cc7c5bd61d9",
+    "ehrsql_valid_b548aaad1847bfc93f03660c",
+    "ehrsql_valid_f3ded4f3624a3d3d771de24b",
+    "ehrsql_valid_7b9404652bc46b9f736db68b",
+    "ehrsql_valid_0d844fc446d0716a909a98aa",
+    "ehrsql_valid_3baa214c772eb4e40610047c",
+    "ehrsql_valid_4af929b4ec96f6f33d510c49",
+    "ehrsql_valid_5cd214580d27adebfaac2ea3",
+    "ehrsql_valid_24581bf1285314f2b835bc2b",
+    "ehrsql_valid_e482be0a12f4becdf374c2ee",
+    "ehrsql_valid_a8e0e72fb17322f5b1ede48c",
+    "ehrsql_valid_23d83e98718966dcc4631380",
+    "ehrsql_valid_dd1b63bf2b32ea3d905a813b",
+    "ehrsql_valid_048812d8c98d9a200978f350",
+    "ehrsql_valid_0e71569ca8cb84e853802bc5",
+    "ehrsql_valid_73ba010ec12a082227d710ae",
+    "ehrsql_valid_50fe1ef26379429b9064604f",
+    "ehrsql_valid_87a46664ca9272d9e9a16571"
+  ],
+  "excluded_ids": [],
+  "git_commit": "8beee2a (uncommitted changes)",
+  "command": "python -m agentic_pipeline.agents.gatekeeper.run_gate --source ehrsql --split valid --gate-set results/2026-12-08_gate_set_ehrsql_valid.json --output-dir results --incumbent results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl --candidate results/predictions/phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid.jsonl --run-name ehrsql_1.5b_routerB_adapter_vs_adapter_confidence_valid"
+}

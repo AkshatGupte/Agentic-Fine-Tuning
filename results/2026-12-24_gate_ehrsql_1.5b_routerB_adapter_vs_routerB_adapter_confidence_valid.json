@@ -1,0 +1,109 @@
+{
+  "run_name": "ehrsql_1.5b_routerB_adapter_vs_routerB_adapter_confidence_valid",
+  "created_at": "2026-12-24",
+  "decision": "reject",
+  "human_review": "not_needed",
+  "failed_rules": [
+    "R1_ex_gain",
+    "R2_mcnemar"
+  ],
+  "source": "ehrsql",
+  "split": "valid",
+  "inputs": {
+    "incumbent": {
+      "path": "results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl",
+      "sha256": "f37d84ceddc0a2648fb93285dca17c159ed45fa21928a56b29942a525bc6896e"
+    },
+    "candidate": {
+      "path": "results/predictions/phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid.jsonl",
+      "sha256": "052638ec4aedc8bc76b2eadbb322edf856f68964c6cfa5b3a20c9c5b902bd62e"
+    },
+    "gate_set": {
+      "path": "results/2026-12-08_gate_set_ehrsql_valid.json",
+      "sha256": "dd360ad0496a97aef84b7d48ea6167ffbdb8f2030bcad7014c4ea2fbd0a0f978",
+      "name": "ehrsql_valid_gate_set"
+    },
+    "config": "/home/rendred/Projects/Agentic-Fine-Tuning/agentic_pipeline/agents/gatekeeper/gatekeeper.yaml"
+  },
+  "thresholds": {
+    "min_ex_gain_pp": 1.0,
+    "mcnemar_alpha": 0.05,
+    "max_regression_pct": 5.0,
+    "protected_ids": [],
+    "unsafe_must_not_increase": true
+  },
+  "rules": {
+    "R1_ex_gain": {
+      "passed": false,
+      "value_pp": -0.5398,
+      "threshold_pp": 1.0
+    },
+    "R2_mcnemar": {
+      "passed": false,
+      "p_value": 1.0,
+      "alpha": 0.05,
+      "test": "exact one-sided McNemar",
+      "fixed": 0,
+      "regressed": 4
+    },
+    "R3_regression_budget": {
+      "passed": true,
+      "regressed": 4,
+      "value_pct": 0.5398,
+      "threshold_pct": 5.0
+    },
+    "R4_protected_set": {
+      "passed": true,
+      "protected_ids": 0,
+      "protected_regressed": []
+    },
+    "R5_abstention": {
+      "passed": true,
+      "applies": true,
+      "incumbent_unsafe": 140,
+      "candidate_unsafe": 66
+    }
+  },
+  "gate_set_counts": {
+    "answerable": 741,
+    "impossible": 362,
+    "excluded": 0,
+    "answerable_compared": 741,
+    "impossible_compared": 362
+  },
+  "ex_on_gate_set": {
+    "incumbent": {
+      "correct": 505,
+      "total": 741,
+      "ex": 0.6815
+    },
+    "candidate": {
+      "correct": 501,
+      "total": 741,
+      "ex": 0.6761
+    }
+  },
+  "ex_on_full_split_reporting_only": {
+    "incumbent": {
+      "correct": 506,
+      "total": 760,
+      "ex": 0.6658
+    },
+    "candidate": {
+      "correct": 502,
+      "total": 760,
+      "ex": 0.6605
+    }
+  },
+  "fixed_ids": [],
+  "regressed_ids": [
+    "ehrsql_valid_d25465a0c870a363a3a531b1",
+    "ehrsql_valid_4fb0f1bda51274dac1ba0527",
+    "ehrsql_valid_f3ad0463b363cb5f01ac5ea2",
+    "ehrsql_valid_8ba31696f3af4ebfd543b4fb"
+  ],
+  "new_unsafe_ids": [],
+  "excluded_ids": [],
+  "git_commit": "8beee2a (uncommitted changes)",
+  "command": "python -m agentic_pipeline.agents.gatekeeper.run_gate --source ehrsql --split valid --gate-set results/2026-12-08_gate_set_ehrsql_valid.json --output-dir results --incumbent results/predictions/phase5_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid.jsonl --candidate results/predictions/phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid.jsonl --run-name ehrsql_1.5b_routerB_adapter_vs_routerB_adapter_confidence_valid"
+}
