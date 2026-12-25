@@ -118,7 +118,9 @@ New files, all in `agentic_pipeline/agents/validation/`:
 
 - `leakage.py`: normalization, matching and counting (pure functions)
 - `run_leakage.py`: command line and report file
-- `tests/test_leakage.py`
+- `run_leakage_ex.py`: the EX split (§5) and its report file
+- `tests/test_leakage.py`, `tests/test_run_leakage.py`,
+  `tests/test_run_leakage_ex.py`
 
 ## 7. Tests
 
