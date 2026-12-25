@@ -14,8 +14,8 @@ window.PROJECT_MAP = {
     title: "Agentic Fine-Tuning: Project Map",
     repo: "https://github.com/AkshatGupte/Agentic-Fine-Tuning",
     branch: "main",
-    checkedCommit: "daa83c5",
-    checkedDate: "2026-12-24",
+    checkedCommit: "ba39241",
+    checkedDate: "2026-12-25",
     sources: ["docs/LOG.md", "handoff/HANDOFF.md", "results/", "source code"],
   },
 
@@ -93,7 +93,7 @@ window.PROJECT_MAP = {
       name: "Stage B — EHRSQL hospital-records fine-tuning",
       layer: "built",
       status: "in_progress",
-      summary: "Same pipeline on one realistic domain (MIMIC-III hospital records), plus questions the database cannot answer. Final exam done; a confidence cut-off now lets the adapter refuse, and adapter + cut-off is the current incumbent.",
+      summary: "Same pipeline on one realistic domain (MIMIC-III hospital records), plus questions the database cannot answer. Final exam done; a confidence cut-off now lets the adapter refuse, and adapter + cut-off is the current incumbent (confirmed once on test, report only).",
       what: "Runs the Stage A pipeline on EHRSQL (MIMIC-III) with a safety rule: an impossible question must get exactly ABSTAIN. Four setups were compared and given one final exam on the untouched test split. Phase 3b step 1 then let the adapter refuse: answers it was unsure about become ABSTAIN.",
       why: "Spider is generic. A real domain shows whether fine-tuning helps on one organization's own database, and whether the model refuses questions it cannot answer.",
       input: [
@@ -137,6 +137,7 @@ window.PROJECT_MAP = {
         ["Adapter + confidence cut-off (incumbent)", "540/760 · 237 · 125 — gate vs two-step: ready_for_human_review (535 vs 505/741), accepted"],
         ["Two-step + cut-off", "502/760 · 296 · 66 — gate: reject (no EX gain)"],
         ["Confidence separation (valid)", "impossible questions more unsure than answerable: AUROC 0.902"],
+        ["Adapter + cut-off on test (report only, then test closed)", "862/1,198 (72.0%) · 387/588 · 201 — would beat two-step (802 · 232 · 356), p 4.6e-11"],
       ],
       parts: [
         { name: "B0 Dataset chosen, protocol frozen", status: "completed", note: "2026-10-28" },
@@ -150,7 +151,8 @@ window.PROJECT_MAP = {
         { name: "Phase 6: freeze for the final exam", status: "completed", note: "2026-12-20" },
         { name: "Phase 7: final exam on test (two-step wins)", status: "completed", note: "2026-12-21" },
         { name: "Phase 3b step 1: confidence cut-off (adapter + cut-off accepted as incumbent)", status: "completed", note: "2026-12-24" },
-        { name: "Phase 3b step 2: train with generated impossible questions", status: "planned", note: "optional: 125 of 362 impossible valid questions still answered" },
+        { name: "Report-only test run of the incumbent (would win; test closed)", status: "completed", note: "2026-12-25" },
+        { name: "Phase 3b step 2: train with generated impossible questions", status: "planned", note: "postponed by the user 2026-12-24 (GPU time); draft spec only" },
         { name: "B4 Optional 7B comparison", status: "planned", note: "optional" },
       ],
       connections: {
@@ -182,9 +184,10 @@ window.PROJECT_MAP = {
         ["docs/PHASE6_FREEZE.md", "Rules fixed before the final exam"],
         ["docs/PHASE7_REPORT.md", "Final exam report"],
         ["docs/PHASE3B_CONFIDENCE_SPEC.md", "Phase 3b step 1: confidence cut-off (spec)"],
+        ["docs/PHASE3B_REPORT.md", "Phase 3b report, including the report-only test run"],
       ],
       flags: [
-        { kind: "gap", text: "Refusal is improved, not solved: with the confidence cut-off the adapter still answers 125 of 362 impossible valid questions. Phase 3b step 2 (generated impossible questions) could close more of the gap." },
+        { kind: "gap", text: "Refusal is improved, not solved: with the confidence cut-off the adapter still answers 125 of 362 impossible valid questions (201 of 588 on test). Phase 3b step 2 (generated impossible questions, postponed) could close more of the gap." },
         { kind: "todo", text: "The frozen 256-token output limit cuts off about 55 of the adapter's test answers; raising it needs its own spec." },
       ],
       sources: ["LOG 2026-10-28 … 2026-12-21 (Stage B, Phases 3–7)", "docs/PHASE7_REPORT.md"],
@@ -574,7 +577,7 @@ window.PROJECT_MAP = {
         edges: ["common>stage-b"],
         input: "The untouched test split (1,786 questions), rules fixed beforehand in docs/PHASE6_FREEZE.md.",
         what: "All four setups answer test once; a report-only script applies the winning rule (better EX by McNemar, no more unsafe answers).",
-        output: "Two-step wins: 802/1,198 vs Prompt B 24/1,198, p 1.2e-232, unsafe 356 = 356.",
+        output: "Two-step wins: 802/1,198 vs Prompt B 24/1,198, p 1.2e-232, unsafe 356 = 356. Later, one report-only run of the Phase 3b incumbent: 862/1,198, unsafe 201; test is now closed.",
         source: "results/2026-12-21_final_compare_test_promptB_vs_routerB_adapter.json",
       },
       {
@@ -625,7 +628,7 @@ window.PROJECT_MAP = {
     { id: "phase5", title: "Two-step setup", status: "completed" },
     { id: "phase6", title: "Freeze for the final exam", status: "completed" },
     { id: "phase7", title: "Final exam on test", status: "completed" },
-    { id: "phase3b", title: "Teaching the model to refuse", status: "in_progress" },
+    { id: "phase3b", title: "Teaching the model to refuse", status: "completed" },
   ],
   historyNotes: {
     "2026-10-22 | Step 1 | Project setup and local Spider smoke test":
@@ -738,5 +741,11 @@ window.PROJECT_MAP = {
       { milestone: "phase3b", features: ["stage-b"], arch: "Cut-off fixed on held-out training questions (max entropy > 1.0838)." },
     "2026-12-24 | Phase 3b | Step 1 result: confidence cut-off on `valid`; adapter + cut-off accepted as incumbent":
       { milestone: "phase3b", features: ["stage-b", "gatekeeper"], arch: "Adapter + confidence cut-off replaces the two-step setup as incumbent (535 vs 505/741, unsafe 125 vs 140)." },
+    "2026-12-24 | Phase 3b | Step 2 postponed; wrap-up docs for step 1":
+      { milestone: "phase3b", features: ["stage-b"], arch: "Plan only: generated impossible questions postponed; adapter + cut-off stays incumbent." },
+    "2026-12-25 | Phase 3b | Freeze addendum: one report-only `test` run for the incumbent; README terms":
+      { milestone: "phase3b", features: ["stage-b"], arch: "Plan only: rules fixed for one report-only test run of the incumbent." },
+    "2026-12-25 | Phase 3b | Report-only `test` run of the incumbent (freeze §9); `test` closed":
+      { milestone: "phase3b", features: ["stage-b"], arch: "Incumbent confirmed on test (862/1,198, unsafe 201 vs two-step 802, 356); test closed." },
   },
 };
