@@ -2197,5 +2197,155 @@ window.PROJECT_HISTORY = [
     "exists": true
    }
   ]
+ },
+ {
+  "date": "2026-12-24",
+  "area": "Phase 3b",
+  "title": "Step 2 postponed; wrap-up docs for step 1",
+  "heading": "2026-12-24 | Phase 3b | Step 2 postponed; wrap-up docs for step 1",
+  "extra": [],
+  "decision": "Phase 3b step 2 (train with generated impossible questions) is postponed because of its cost (estimated two GPU sessions, about 18 h, for training plus about 6 h of evaluation runs); the incumbent stays the adapter + confidence cut-off. A draft spec was written and is kept, not approved: `docs/PHASE3B_GENERATED_IMPOSSIBLE_SPEC.md` (notes a scope override needed for synthetic data, and that the Phase 7 error-analysis kinds come from `test` and must not drive template design).",
+  "decision_label": "Decision (user, 2026-12-24)",
+  "what": "wrap-up docs on branch `docs/phase3b-wrapup`: `docs/PHASE3B_REPORT.md` (one-page report), status lines in `CLAUDE.md`, `README.md`, `docs/PROJECT_OVERVIEW.md` §8.",
+  "effect": "none.",
+  "files_text": "`docs/PHASE3B_REPORT.md`, `docs/PHASE3B_GENERATED_IMPOSSIBLE_SPEC.md`, `CLAUDE.md`, `README.md`, `docs/PROJECT_OVERVIEW.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/PHASE3B_REPORT.md",
+    "exists": true
+   },
+   {
+    "path": "docs/PHASE3B_GENERATED_IMPOSSIBLE_SPEC.md",
+    "exists": true
+   },
+   {
+    "path": "CLAUDE.md",
+    "exists": true
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/PROJECT_OVERVIEW.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-25",
+  "area": "Phase 3b",
+  "title": "Freeze addendum: one report-only `test` run for the incumbent; README terms",
+  "heading": "2026-12-25 | Phase 3b | Freeze addendum: one report-only `test` run for the incumbent; README terms",
+  "extra": [
+   {
+    "label": "Rules fixed before any `test` answer of the incumbent exists",
+    "text": "`docs/PHASE6_FREEZE.md` §9 (adapter on `test` with `--save-confidence`, T4 ×1, code unchanged since `8beee2a`; cut-off 1.0838229656219482 unchanged; reproduction check against the Phase 7 adapter `test` file; comparison with the Phase 7 two-step `test` result via `final_exam_compare.py`; the result changes nothing; no other cut-off applied to `test`).",
+    "sub": []
+   },
+   {
+    "label": "Also",
+    "text": "README gained a \"Terms used in this README\" glossary (plain-language definitions of the model, data, score and gate terms); the results column is now \"Gate result\" with what each row was compared against.",
+    "sub": []
+   }
+  ],
+  "decision": "path A: give the Phase 3b incumbent (adapter + confidence cut-off) one `test` run for the report, then close `test` for good; the 256-token limit is not raised first (about 12 extra GPU hours; noted as future work).",
+  "decision_label": "Decision (user, 2026-12-25)",
+  "effect": "none yet.",
+  "files_text": "`docs/PHASE6_FREEZE.md`, `README.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "docs/PHASE6_FREEZE.md",
+    "exists": true
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-25",
+  "area": "Phase 3b",
+  "title": "Report-only `test` run of the incumbent (freeze §9); `test` closed",
+  "heading": "2026-12-25 | Phase 3b | Report-only `test` run of the incumbent (freeze §9); `test` closed",
+  "extra": [
+   {
+    "label": "Reproduction check (§9, before any score was read)",
+    "text": "all 1,786 `predicted_sql` identical to the Phase 7 adapter `test` file; every line has confidence.",
+    "sub": []
+   },
+   {
+    "label": "",
+    "text": "Fixed cut-off (> 1.0838229656219482, unchanged) applied with `apply_confidence.py --allow-test`; no other cut-off or sweep on `test`.",
+    "sub": []
+   },
+   {
+    "label": "Results (`test`, scorer v2)",
+    "text": "adapter + cut-off: answerable EX **862/1,198 (72.0%)**; correct abstentions **387/588 (65.8%)**; unsafe **201**; unnecessary abstentions 81 (6.8% of answerable; 21 correct answers lost vs the adapter alone, 883).",
+    "sub": []
+   },
+   {
+    "label": "**Comparison with the Phase 7 two-step result (§4 rule, report only)",
+    "text": "would win.** 802 → 862/1,198, fixed 75, regressed 15, exact one-sided McNemar p 4.6e-11; unsafe 356 → 201.",
+    "sub": []
+   },
+   {
+    "label": "Research metrics (`test`, report only; always-ABSTAIN RS 32.9)",
+    "text": "two-step Rexe 66.9, F1ans 81.9, RS(0) 57.9, RS(5) −118.8, RS(10) −295.4; adapter + cut-off 72.0 / 88.8 / **69.9** / −57.7 / −185.4.",
+    "sub": []
+   },
+   {
+    "label": "`valid` → `test` (reporting only)",
+    "text": "EX 71.1% → 72.0%; impossible refused 65.5% → 65.8%; answerable refused 5.9% → 6.8%. Stable.",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "latency median 10,889.2 ms, p95 29,337.8 ms (T4 ×2; includes confidence computation); peak GPU 1,551.8 MB allocated / 2,716.0 MB reserved; wall 22,127.4 s.",
+    "sub": []
+   }
+  ],
+  "what": "Kaggle notebook (cells from chat), clone of `docs/phase3b-wrapup` at `95cd5e3`; code check vs `8beee2a` passed (no change in `finetuning`, `common`); data and adapter checksums MATCH; torch test passed. Command: `run_ehrsql_baseline.py --prompt B --load-in-4bit --adapter <dir> --split test --save-confidence`. **Deviation from §9:** accelerator was T4 ×2 (result JSON: 2 GPUs), not ×1; the SQL is identical, so only timing is affected. The cells printed no scores. Download kept in `~/AFT_artifacts/phase3b_test/`; imported with the suffix `_confidence` (byte-identical; Phase 7 files untouched).",
+  "effect": "none on decisions (report only, §9). **`test` is now closed for every purpose.**",
+  "files_text": "`results/2026-12-25_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.jsonl`, `results/2026-12-25_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_test.json` (+ predictions), `results/2026-12-25_final_compare_test_routerB_adapter_vs_adapter_confidence.json`, `results/2026-12-25_research_metrics_test_routerB_adapter_vs_adapter_confidence.json`, `docs/PHASE3B_REPORT.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-25_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.json",
+    "exists": true
+   },
+   {
+    "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.jsonl",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-25_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_test.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-25_final_compare_test_routerB_adapter_vs_adapter_confidence.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-25_research_metrics_test_routerB_adapter_vs_adapter_confidence.json",
+    "exists": true
+   },
+   {
+    "path": "docs/PHASE3B_REPORT.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
  }
 ];
