@@ -143,7 +143,7 @@ The two-step row comes from a Kaggle run of `--router B` (one model load). It
 matches the offline combination of the Prompt B and adapter runs on all 1,122
 questions. Median time per question: 14.5 s (Prompt B alone 6.3 s, adapter
 alone 9.4 s); peak GPU memory 1,700 MB.
-`test` was used once, in Phase 7 (`docs/PHASE7_REPORT.md`: two-step 802/1,198); the Phase 3b incumbent has no `test` result.
+`test` was used once, in Phase 7 (`docs/PHASE7_REPORT.md`: two-step 802/1,198); the Phase 3b incumbent then had one report-only `test` run: 862/1,198 (72.0%), unsafe 201 of 588 (`docs/PHASE3B_REPORT.md`). `test` is now closed.
 
 **Stage A, Spider** (300 dev questions, EX): 1.5B Prompt B 59.3%, with adapter
 59.7%; 7B Prompt B 72.6%, with adapter 72.7%.

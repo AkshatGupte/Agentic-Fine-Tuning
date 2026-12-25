@@ -3,8 +3,8 @@
 Date: 2026-12-24. Branch `phase3b/confidence` (merged in PR #9); runs at commit `8beee2a`.
 Spec: `docs/PHASE3B_CONFIDENCE_SPEC.md`. Every number below comes from `docs/LOG.md`
 (entries 2026-12-22 to 2026-12-24) and the result files it names. Scope: EHRSQL v1.5.0,
-MIMIC-III subset, `Qwen/Qwen2.5-Coder-1.5B-Instruct` + the Stage B3 QLoRA adapter. `valid` only;
-`test` not used. This is a benchmark study; the system is not for clinical use.
+MIMIC-III subset, `Qwen/Qwen2.5-Coder-1.5B-Instruct` + the Stage B3 QLoRA adapter. Development on
+`valid`; one report-only `test` run afterwards (§3b, rules in `docs/PHASE6_FREEZE.md` §9). This is a benchmark study; the system is not for clinical use.
 
 ## 1. Summary
 
@@ -14,6 +14,8 @@ MIMIC-III subset, `Qwen/Qwen2.5-Coder-1.5B-Instruct` + the Stage B3 QLoRA adapte
   (two-step: 140). Gatekeeper: ready_for_human_review; accepted by the user on 2026-12-24.
 - **No retraining was needed.** The adapter's own token probabilities separate impossible from
   answerable questions well (AUROC 0.902 on `valid`).
+- **The result holds on `test`** (report only): 862/1,198 (72.0%) with 201 unsafe answers, against
+  802/1,198 and 356 for the two-step setup; it would win under the Phase 7 rule (p = 4.6e-11).
 - **Refusal is improved, not solved.** 125 of 362 impossible `valid` questions still get SQL.
   Step 2 (training with generated impossible questions) is postponed (GPU time); its draft spec is
   `docs/PHASE3B_GENERATED_IMPOSSIBLE_SPEC.md`.
@@ -49,6 +51,20 @@ Always answering `ABSTAIN` scores 32.3.
 answerable 0.47, impossible 1.32. At the fixed cut-off, 45/760 answerable (5.9%; 5 of them correct)
 and 237/362 impossible (65.5%) are refused.
 
+## 3b. Final `test` run (report only)
+
+Rules fixed beforehand (`docs/PHASE6_FREEZE.md` §9): same cut-off, nothing changes whatever the
+result, `test` closed afterwards. All 1,786 SQL answers were identical to the Phase 7 adapter run.
+
+| Setup (`test`, 1,198 answerable + 588 impossible) | Answerable EX | Correct `ABSTAIN` / 588 | Unsafe | RS(0) | RS(5) |
+|---|---|---|---|---|---|
+| Two-step (Phase 7 winner) | 802 (66.9%) | 232 | 356 | 57.9 | −118.8 |
+| **Adapter + cut-off** | **862 (72.0%)** | **387** | **201** | **69.9** | −57.7 |
+
+Phase 7 rule (better EX by one-sided McNemar and no more unsafe answers): **would win**; fixed 75,
+regressed 15, p = 4.6e-11. `valid` → `test`: EX 71.1% → 72.0%, impossible refused 65.5% → 65.8%,
+answerable refused 5.9% → 6.8%.
+
 ## 4. What this means
 
 - The cut-off makes the fine-tuned adapter usable as one model: it is more accurate than the
@@ -60,11 +76,12 @@ and 237/362 impossible (65.5%) are refused.
 
 ## 5. Limits
 
-- Results are on `valid`, which was used during development; the cut-off itself was set on the
-  held-out slice. `test` was not used, so there is no final-exam number for the new incumbent.
+- The decision was taken on `valid`, which was used during development; the cut-off was set on the
+  held-out slice. `test` was used once afterwards, report only, and is now closed.
 - The cut-off file was written and checksummed before the `valid` results arrived, but committed
   only afterwards.
-- All Kaggle runs used T4 ×2 by mistake; latency (median 10.3 s per question with confidence
+- All Kaggle runs used T4 ×2 by mistake (including the `test` run, against freeze §9; the SQL is
+  identical, so only timing is affected); latency (median 10.3 s per question with confidence
   saving) is not directly comparable with the frozen runs.
 - The frozen 256-token output limit cuts off about 4% of the adapter's answers.
 
@@ -75,4 +92,6 @@ and 237/362 impossible (65.5%) are refused.
 - Results: `results/2026-12-24_phase3b_threshold_max_token_entropy_train_slice.json`,
   `results/2026-12-24_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid.json`,
   `results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_adapter_confidence_valid.json`,
-  `results/2026-12-24_research_metrics_valid_routerB_adapter_vs_phase3b_confidence.json`.
+  `results/2026-12-24_research_metrics_valid_routerB_adapter_vs_phase3b_confidence.json`,
+  `results/2026-12-25_final_compare_test_routerB_adapter_vs_adapter_confidence.json`,
+  `results/2026-12-25_research_metrics_test_routerB_adapter_vs_adapter_confidence.json`.

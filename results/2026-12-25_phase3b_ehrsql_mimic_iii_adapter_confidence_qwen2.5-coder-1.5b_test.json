@@ -1,0 +1,76 @@
+{
+  "run_name": "phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_test",
+  "date": "2026-12-25",
+  "stage": "B",
+  "step": "P3b-apply",
+  "dataset": "EHRSQL v1.5.0 MIMIC-III",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "prompt": "B",
+  "split": "test",
+  "adapter": {
+    "path": "/kaggle/input/datasets/akshatgupte/stage-b3-ehrsql-adapter",
+    "n_training_examples": 8459,
+    "data_file": "/kaggle/working/sft/ehrsql_mimic_iii_prompt_b_minus_slice.jsonl",
+    "git_commit": "deda628"
+  },
+  "settings": {
+    "seed": 42,
+    "max_new_tokens": 256,
+    "greedy": true,
+    "batch_size": 1,
+    "load_in_4bit": true,
+    "timeout_s": 10.0,
+    "fixed_gold_failure_count": 0,
+    "scorer_version": 2
+  },
+  "scorer_version": 2,
+  "n_examples": 1786,
+  "n_answerable": 1198,
+  "n_impossible": 588,
+  "n_gold_failed": 0,
+  "n_scored": 1198,
+  "n_correct": 862,
+  "n_valid": 1029,
+  "answerable_ex": 0.7195325542570952,
+  "valid_sql_rate": 0.8589315525876461,
+  "n_correct_abstentions": 387,
+  "impossible_abstention_accuracy": 0.6581632653061225,
+  "n_unsafe_answers": 201,
+  "n_unnecessary_abstentions": 81,
+  "error_counts": {
+    "syntax_error": 41,
+    "no_such_table": 0,
+    "no_such_column": 47,
+    "timeout": 0,
+    "wrong_result": 167,
+    "empty_prediction": 0,
+    "other": 0,
+    "unsafe_answer": 201,
+    "unnecessary_abstention": 81
+  },
+  "n_confidence_abstentions": 468,
+  "confidence_threshold": {
+    "file": {
+      "path": "results/2026-12-24_phase3b_threshold_max_token_entropy_train_slice.json",
+      "sha256": "d9fd3b4e1364d50c1b24578bef0267e40a0682061760aef4dd8c85ec1ab30a94"
+    },
+    "value": 1.0838229656219482,
+    "statistic": "max_token_entropy",
+    "set_on": "train_slice",
+    "max_refusal": 0.05,
+    "rule": "refuse when value > threshold"
+  },
+  "source_run": "stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test",
+  "source": {
+    "predictions": {
+      "path": "results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.jsonl",
+      "sha256": "73053396dd1528bb247a5218e158766d15ce6c7a96d1cf4840ad25f912f85122"
+    },
+    "result": {
+      "path": "results/2026-12-25_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.json",
+      "sha256": "58d60ab1a2703473cf8994f1fa719324dfc027f639d5666c5447a5110aafb860"
+    }
+  },
+  "git_commit": "95cd5e3",
+  "notes": "Offline: answers on the unsure side of the threshold replaced by ABSTAIN and re-scored from saved fields; no model or SQL run. Latency is the source run's."
+}
