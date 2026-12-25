@@ -256,14 +256,14 @@ An interactive diagram is in `walkthrough-validation-architecture.html`.
 - **Honesty:** no invented results; the survey framework is described as
   proposed until it is built and measured.
 
-## 8. Current status and next steps (2026-12-22)
+## 8. Current status and next steps (2026-12-24)
 
 | Part | Status | Next |
 |---|---|---|
 | Stage A (Spider) | Complete | — |
-| Stage B (EHRSQL) | Phases 3–7 done; final exam on `test`: two-step setup 802/1,198 vs Prompt B 24/1,198, wins (`PHASE7_REPORT.md`) | Phase 3b: teach the model to refuse (confidence threshold first) |
+| Stage B (EHRSQL) | Phases 3–7 done; final exam on `test`: two-step setup 802/1,198 vs Prompt B 24/1,198, wins (`PHASE7_REPORT.md`). Phase 3b step 1: adapter + confidence cut-off is the incumbent (valid 540/760, unsafe 125; `PHASE3B_REPORT.md`) | Optional: raise the 256-token output limit; Phase 3b step 2 (generated impossible questions) postponed |
 | Validation Agent (E2) | M1 done (2026-12-08) | M3 (meaning checks) is Phase 8 |
-| Gatekeeper (E3) | Built (55 tests); gates every candidate against Prompt B | — |
+| Gatekeeper (E3) | Built (55 tests); gates every candidate against the incumbent (now adapter + confidence cut-off) | — |
 | Data generation (E1), Feedback (E4) | Planned | Not started; each gets its own folder and branch when work starts |
 
 ## 9. Sources in this repository
