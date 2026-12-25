@@ -488,6 +488,31 @@ Keep entries short. Newest entry at the bottom.
 - Cost: latency median 10,304.1 ms, p95 30,256.0 ms (one model pass; includes the confidence computation; T4 ×2); peak GPU 1,552.2 MB allocated / 2,716.0 MB reserved; wall 13,867.0 s.
 - Files changed / result files: `results/2026-12-24_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid_confidence.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid_confidence.jsonl`, `results/2026-12-24_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid.json` (+ predictions), `results/2026-12-24_phase3b_ehrsql_mimic_iii_routerB_adapter_qwen2.5-coder-1.5b_valid_with_confidence_offline.json` (+ predictions), `results/2026-12-24_phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid.json` (+ predictions), `results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_adapter_confidence_valid.json`, `results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_routerB_adapter_confidence_valid.json`, `results/2026-12-24_research_metrics_valid_routerB_adapter_vs_phase3b_confidence.json`, `docs/LOG.md`.
 
+### 2026-12-24 | Phase 3b | Step 2 postponed; wrap-up docs for step 1
+- Decision (user, 2026-12-24): Phase 3b step 2 (train with generated impossible questions) is postponed because of its cost (estimated two GPU sessions, about 18 h, for training plus about 6 h of evaluation runs); the incumbent stays the adapter + confidence cut-off. A draft spec was written and is kept, not approved: `docs/PHASE3B_GENERATED_IMPOSSIBLE_SPEC.md` (notes a scope override needed for synthetic data, and that the Phase 7 error-analysis kinds come from `test` and must not drive template design).
+- What happened: wrap-up docs on branch `docs/phase3b-wrapup`: `docs/PHASE3B_REPORT.md` (one-page report), status lines in `CLAUDE.md`, `README.md`, `docs/PROJECT_OVERVIEW.md` §8.
+- Effect on results: none.
+- Files changed / result files: `docs/PHASE3B_REPORT.md`, `docs/PHASE3B_GENERATED_IMPOSSIBLE_SPEC.md`, `CLAUDE.md`, `README.md`, `docs/PROJECT_OVERVIEW.md`, `docs/LOG.md`.
+
+### 2026-12-25 | Phase 3b | Freeze addendum: one report-only `test` run for the incumbent; README terms
+- Decision (user, 2026-12-25): path A: give the Phase 3b incumbent (adapter + confidence cut-off) one `test` run for the report, then close `test` for good; the 256-token limit is not raised first (about 12 extra GPU hours; noted as future work).
+- Rules fixed before any `test` answer of the incumbent exists: `docs/PHASE6_FREEZE.md` §9 (adapter on `test` with `--save-confidence`, T4 ×1, code unchanged since `8beee2a`; cut-off 1.0838229656219482 unchanged; reproduction check against the Phase 7 adapter `test` file; comparison with the Phase 7 two-step `test` result via `final_exam_compare.py`; the result changes nothing; no other cut-off applied to `test`).
+- Also: README gained a "Terms used in this README" glossary (plain-language definitions of the model, data, score and gate terms); the results column is now "Gate result" with what each row was compared against.
+- Effect on results: none yet.
+- Files changed / result files: `docs/PHASE6_FREEZE.md`, `README.md`, `docs/LOG.md`.
+
+### 2026-12-25 | Phase 3b | Report-only `test` run of the incumbent (freeze §9); `test` closed
+- What happened: Kaggle notebook (cells from chat), clone of `docs/phase3b-wrapup` at `95cd5e3`; code check vs `8beee2a` passed (no change in `finetuning`, `common`); data and adapter checksums MATCH; torch test passed. Command: `run_ehrsql_baseline.py --prompt B --load-in-4bit --adapter <dir> --split test --save-confidence`. **Deviation from §9:** accelerator was T4 ×2 (result JSON: 2 GPUs), not ×1; the SQL is identical, so only timing is affected. The cells printed no scores. Download kept in `~/AFT_artifacts/phase3b_test/`; imported with the suffix `_confidence` (byte-identical; Phase 7 files untouched).
+- Reproduction check (§9, before any score was read): all 1,786 `predicted_sql` identical to the Phase 7 adapter `test` file; every line has confidence.
+- Fixed cut-off (> 1.0838229656219482, unchanged) applied with `apply_confidence.py --allow-test`; no other cut-off or sweep on `test`.
+- Results (`test`, scorer v2): adapter + cut-off: answerable EX **862/1,198 (72.0%)**; correct abstentions **387/588 (65.8%)**; unsafe **201**; unnecessary abstentions 81 (6.8% of answerable; 21 correct answers lost vs the adapter alone, 883).
+- **Comparison with the Phase 7 two-step result (§4 rule, report only): would win.** 802 → 862/1,198, fixed 75, regressed 15, exact one-sided McNemar p 4.6e-11; unsafe 356 → 201.
+- Research metrics (`test`, report only; always-ABSTAIN RS 32.9): two-step Rexe 66.9, F1ans 81.9, RS(0) 57.9, RS(5) −118.8, RS(10) −295.4; adapter + cut-off 72.0 / 88.8 / **69.9** / −57.7 / −185.4.
+- `valid` → `test` (reporting only): EX 71.1% → 72.0%; impossible refused 65.5% → 65.8%; answerable refused 5.9% → 6.8%. Stable.
+- Cost: latency median 10,889.2 ms, p95 29,337.8 ms (T4 ×2; includes confidence computation); peak GPU 1,551.8 MB allocated / 2,716.0 MB reserved; wall 22,127.4 s.
+- Effect on results: none on decisions (report only, §9). **`test` is now closed for every purpose.**
+- Files changed / result files: `results/2026-12-25_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.jsonl`, `results/2026-12-25_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_test.json` (+ predictions), `results/2026-12-25_final_compare_test_routerB_adapter_vs_adapter_confidence.json`, `results/2026-12-25_research_metrics_test_routerB_adapter_vs_adapter_confidence.json`, `docs/PHASE3B_REPORT.md`, `docs/LOG.md`.
+
 ---
 
 ## Open questions
@@ -544,3 +569,4 @@ Fill this in as runs finish. Use `correct/total` next to the percentage.
 | 2026-12-24 | stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_valid_confidence | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter | 71.7% (545/760) | 87.9% (668/760) | Phase 3b `--save-confidence`; SQL identical to 2026-12-13; AUROC impossible vs answerable 0.902; median latency 10.3 s (T4 ×2) |
 | 2026-12-24 | phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter + cut-off | 71.1% (540/760) | — | Cut-off > 1.0838; abstention 237/362, unsafe 125; gate vs two-step: ready_for_human_review (535/741, fixed 34, regressed 4); **accepted as incumbent** |
 | 2026-12-24 | phase3b_ehrsql_mimic_iii_routerB_adapter_confidence_qwen2.5-coder-1.5b_valid | Qwen/Qwen2.5-Coder-1.5B-Instruct | B (router) → B + adapter + cut-off | QLoRA adapter | 66.1% (502/760) | — | Offline; abstention 296/362, unsafe 66; gate vs two-step: reject (R1/R2); RS(0) 71.1, RS(5) −29.6 |
+| 2026-12-25 | phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_test | Qwen/Qwen2.5-Coder-1.5B-Instruct | B | QLoRA adapter + cut-off | 72.0% (862/1,198) | — | Report-only test run (freeze §9); abstention 387/588, unsafe 201; vs two-step test: would win (fixed 75, regressed 15, p 4.6e-11); RS(0) 69.9; test closed |

@@ -161,3 +161,41 @@ read, then only the result files are copied into `results/`.
    mismatch: **(a) stop and report**; nothing else runs on `test` until the
    user decides.
 4. Error analysis size: **(a) 40 per setup, seed 42.**
+
+## 9. Addendum (2026-12-25): one report-only `test` run for the Phase 3b incumbent
+
+Status: **approved by the user, 2026-12-25.** Written before any `test` answer of the
+new incumbent exists. Once approved and committed, nothing here changes.
+
+**Why.** The incumbent changed after Phase 7 (adapter + confidence cut-off,
+LOG 2026-12-24); its numbers are on `valid` only. One `test` run gives its
+final score for the report.
+
+**What runs (once).** The adapter on `test` with `--save-confidence`, frozen
+settings (§3), T4 ×1. Code: the commit that adds this section; the notebook
+stops if `git diff --name-only 8beee2a HEAD -- finetuning common` is not empty.
+Checksums as §2, plus `test.json`
+`fdf73447c55a18c0ea201d8a19cdf645539715add49046d41fa394d3acfe51f3` and the
+cut-off file `results/2026-12-24_phase3b_threshold_max_token_entropy_train_slice.json`
+(its value **1.0838229656219482** is used unchanged).
+
+**Checks before any score is read.** (1) Reproduction: every `predicted_sql`
+must equal the Phase 7 adapter `test` file; on any difference, stop and report.
+(2) The output file name equals the Phase 7 adapter file, so it is imported
+with the suffix `_confidence`; the Phase 7 files stay untouched.
+
+**What is computed (offline).** `apply_confidence.py apply --split test
+--allow-test` with the fixed cut-off file; then `final_exam_compare.py
+--allow-test` with incumbent = the Phase 7 two-step result
+(`phase5_..._test_offline`: 802/1,198, unsafe 356) and candidate = adapter +
+cut-off; research metrics for both.
+
+**Report-only rule.** The result changes nothing: not the incumbent, the
+cut-off, the statistic, X, or any setting, whatever it shows. Verdict wording
+follows §4 (better answerable EX by one-sided McNemar p < 0.05 **and** no more
+unsafe answers than the two-step setup), written as "would win / would not
+win", report only. No other cut-off value is applied to `test`, including in
+a sweep.
+
+**After this run `test` is closed:** no further use for any purpose, report
+included.

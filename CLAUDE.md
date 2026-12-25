@@ -22,25 +22,26 @@ Main metric: execution accuracy (EX).
 - **Stage B**: EHRSQL MIMIC-III domain fine-tuning. Protocol:
   `docs/STAGE_B_PROTOCOL.md`, tasks: `docs/STAGE_B_TASKS.md`. Phases 3–7 done:
   adapter, retrieval (Prompt C) and two-step setup compared; final exam on
-  `test` won by the two-step setup (`docs/PHASE7_REPORT.md`). Next: Phase 3b
-  (teach the model to refuse impossible questions).
+  `test` won by the two-step setup (`docs/PHASE7_REPORT.md`). Phase 3b step 1
+  done: adapter + confidence cut-off is the incumbent (`docs/PHASE3B_REPORT.md`).
 - Run history and decisions: `docs/LOG.md`. Results: `results/`.
 
 Do not change Stage A or Stage B code, configs, splits, results, or docs unless a
 change is necessary and the user approves it. Frozen settings (prompts, metrics,
 seeds, splits) stay frozen.
 
-## Current work (2026-12-22)
+## Current work (2026-12-24)
 
-- Phases 1–7 are merged into `main`. Phase 3b work starts on a new branch
-  `phase3b/confidence` from `main`. Check `git branch --show-current` and
-  `git status` before assuming state.
-- Phase 7 (final exam on `test`) done: the two-step setup (Prompt B decides,
-  adapter writes) won under the frozen rule (`docs/PHASE6_FREEZE.md`,
-  `docs/PHASE7_REPORT.md`). `test` has now been used; it is never used for
-  gate decisions.
-- Next: Phase 3b step 1, confidence threshold (approved spec
-  `docs/PHASE3B_CONFIDENCE_SPEC.md`).
+- Phases 1–7 and Phase 3b step 1 are merged into `main` (PR #9). Check
+  `git branch --show-current` and `git status` before assuming state.
+- Phase 7 (final exam on `test`) done: the two-step setup won under the frozen
+  rule (`docs/PHASE7_REPORT.md`). `test` has now been used; it is never used
+  for gate decisions.
+- **Incumbent (user, 2026-12-24): the adapter + confidence cut-off** (max token
+  entropy > 1.0838 → `ABSTAIN`; `docs/PHASE3B_REPORT.md`). New candidates are
+  gated against it (gate set 535/741, unsafe 125).
+- Phase 3b step 2 (generated impossible questions) is postponed; its draft spec
+  `docs/PHASE3B_GENERATED_IMPOSSIBLE_SPEC.md` is not approved.
 
 ## Validation Agent and Gatekeeper (built)
 
