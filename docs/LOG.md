@@ -544,6 +544,21 @@ Keep entries short. Newest entry at the bottom.
 
 ---
 
+### 2026-12-25 | Plan | Data generation (E1): scope override and method choice
+- Source check (read-only) of the three E1 methods the survey cites (§VI-B.1, "schema-based generation and reverse labeling"):
+  - **OmniSQL** (Li et al. 2025): public `data_synthesis/` code; steps database → SQL → question → CoT synthesis; any LLM via a user-written `llm_inference()`. Dataset Apache 2.0; the repository has no LICENSE file for the code.
+  - **SQaLe** (Wolff et al. 2025): dataset released, no code; Qwen3-30B and up to 100× H100.
+  - **SQLord** (Cheng et al. 2025): reverse model trained on developers' (SQL, comment) pairs, then labels raw SQL logs; no code found; needs SQL logs we do not have.
+- Decisions (user, 2026-12-25):
+  - Build E1 (data generation). This overrides the out-of-scope lines in `AGENTS.md` ("no agents"; "Reverse labeling or synthetic data generation") and in `CLAUDE.md` **for E1 only**; the feedback loop stays out of scope.
+  - Method A: OmniSQL's SQL synthesis + question synthesis on the existing MIMIC-III database (database synthesis skipped), written as our own code, with a local Qwen model on Kaggle. MIMIC-III rows and values are never sent to an external API.
+  - The missing code license is not a blocker (user's call).
+  - OmniSQL cloned to `~/Projects/OmniSQL` (commit a66d732), outside this repository, as a reference only; none of its code is run.
+- Next: spec in `agentic_pipeline/agents/data_generation/`, built in a new session on its own branch.
+- Files changed: `CLAUDE.md`, `docs/LOG.md`.
+
+---
+
 ## Open questions
 
 - [x] Confirm the Spider license is OK for this use (CC BY-SA 4.0).
