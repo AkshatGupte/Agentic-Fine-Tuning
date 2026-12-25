@@ -12,8 +12,9 @@ integrity, impossible questions, train/test roles, and the final verdict.
 
 **Status:** milestone M1 done (2026-12-08): tested on fixture data and run end
 to end on real Spider (`dev_eval`, `train_sft`) and EHRSQL (`valid`) data;
-results in `docs/LOG.md` and `results/2026-12-08_validation_*.json`. Next:
-M2 or M3, after a spec (see `docs/PLAN.md`).
+results in `docs/LOG.md` and `results/2026-12-08_validation_*.json`. M2b
+(train/test leakage check, report only) done 2026-12-25; results in
+`results/2026-12-25_leakage_*.json`. Next: M2a or M3 (see `docs/PLAN.md`).
 
 ## Files
 
@@ -21,13 +22,17 @@ M2 or M3, after a spec (see `docs/PLAN.md`).
 |---|---|---|
 | `docs/PLAN.md` | Approach, milestones M1–M3 | done |
 | `docs/DATA_CONTRACT.md` | Input/output format, statuses, error codes (authoritative) | done |
+| `docs/M2B_LEAKAGE_SPEC.md` | Leakage check: match rules, output, limits | done (M2b) |
 | `requirements.txt` | Dependencies (pinned analyzer) | done |
 | `adapters.py` | Spider/EHRSQL records → input records | done (step 2) |
 | `integrity.py` | Record integrity checks (analyzer plugin) | done (step 2) |
 | `verdict.py` | Analyzer results → accepted / rejected / needs_review | done (step 3) |
 | `run_validation.py` | Command-line entry point | done (step 3) |
 | `validation.yaml` | Analyzer checks and settings | done (step 3) |
-| `tests/` | Tests on small fixture databases (119 tests) | done |
+| `leakage.py` | Leakage check: normalization, matching, counting | done (M2b) |
+| `run_leakage.py` | Leakage check: command line and report | done (M2b) |
+| `run_leakage_ex.py` | EX on overlapping vs other questions | done (M2b) |
+| `tests/` | Tests on small fixture data (163 tests) | done |
 
 ## Setup and tests (fish)
 
@@ -51,7 +56,18 @@ uv pip install --python .venv-validation -r agentic_pipeline/agents/validation/r
     --source ehrsql --data-root data/raw/ehrsql/dataset/ehrsql --split valid --limit 200
 ```
 
-Output in `validation_reports/<run_name>/` (git-ignored): `results.jsonl` (one
+Leakage check (M2b; writes `results/<date>_leakage_*.json`, IDs and counts only):
+
+```fish
+.venv-validation/bin/python -m agentic_pipeline.agents.validation.run_leakage \
+    --source ehrsql --data-root data/raw/ehrsql/dataset/ehrsql --show-samples 5
+.venv-validation/bin/python -m agentic_pipeline.agents.validation.run_leakage \
+    --source spider --train data/splits/train_sft.json --dev data/splits/dev_eval.json
+.venv-validation/bin/python -m agentic_pipeline.agents.validation.run_leakage_ex \
+    --leakage-report results/2026-12-25_leakage_ehrsql.json
+```
+
+`run_validation` output is in `validation_reports/<run_name>/` (git-ignored): `results.jsonl` (one
 output record per input record), `summary.json` (counts and time), and
 `analyzer/` (the analyzer's raw output). Inputs and databases are never changed.
 

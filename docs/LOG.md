@@ -513,6 +513,35 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none on decisions (report only, §9). **`test` is now closed for every purpose.**
 - Files changed / result files: `results/2026-12-25_stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.json`, `results/predictions/stageb3_ehrsql_mimic_iii_promptB_qwen2.5-coder-1.5b_adapter_test_confidence.jsonl`, `results/2026-12-25_phase3b_ehrsql_mimic_iii_adapter_confidence_qwen2.5-coder-1.5b_test.json` (+ predictions), `results/2026-12-25_final_compare_test_routerB_adapter_vs_adapter_confidence.json`, `results/2026-12-25_research_metrics_test_routerB_adapter_vs_adapter_confidence.json`, `docs/PHASE3B_REPORT.md`, `docs/LOG.md`.
 
+### 2026-12-25 | Phase 8 | Validation M2b: train/test leakage check (report only)
+- Decisions (user, 2026-12-25), made before any overlap was measured with these rules: spec `agentic_pipeline/agents/validation/docs/M2B_LEAKAGE_SPEC.md` approved. Three match levels, always within the same `db_id`: same normalized question = **leakage**; same normalized SQL with values kept = **SQL overlap**; same SQL with values masked = **shared template** (context). Training side: the 8,459 records the adapter trained on (the Prompt C store uses the same IDs), with the full `train.json` next to it.
+- What happened: built `leakage.py`, `run_leakage.py`, `run_leakage_ex.py` on branch `feature/validation-m2`; 163 validation tests pass (44 new). Ran locally on the official EHRSQL files and the Spider `data/splits/` files; no model run. The user read sample matches and confirmed the rules behave as intended.
+- Results, EHRSQL (evaluation records with a match):
+
+  | Comparison | Leakage | SQL overlap | Shared template |
+  |---|---|---|---|
+  | trained 8,459 → `valid` | 2/1,122 (0.2%) | 117/760 (15.4%) | 706/760 (92.9%) |
+  | full `train` → `valid` | 2/1,122 (0.2%) | 122/760 (16.1%) | 728/760 (95.8%) |
+  | trained 8,459 → `test` | 5/1,786 (0.3%) | 191/1,198 (15.9%) | 1,092/1,198 (91.2%) |
+  | full `train` → `test` | 5/1,786 (0.3%) | 206/1,198 (17.2%) | 1,140/1,198 (95.2%) |
+  | `valid` → `test` | 0/1,786 | 30/1,198 (2.5%) | 539/1,198 (45.0%) |
+
+  No impossible question leaked; all leaked questions have the same SQL on both sides; every query was tokenized.
+- Results, Spider (`train_sft` 3,000 → `dev_eval` 300): 0 matches at all levels, as expected with different databases in train and dev.
+- EX with and without SQL overlap (scorer v2 prediction files; descriptive only):
+
+  | Setup | `valid` overlap (117) | `valid` other (643) | `test` overlap (191) | `test` other (1,007) |
+  |---|---|---|---|---|
+  | Adapter | 73.5% (86) | 71.4% (459) | 74.9% (143) | 73.5% (740) |
+  | Adapter + cut-off (incumbent) | 73.5% (86) | 70.6% (454) | 73.8% (141) | 71.6% (721) |
+  | Prompt C | 34.2% (40) | 23.3% (150) | 39.8% (76) | 21.0% (211) |
+  | Prompt B | 0.9% (1) | 2.3% (15) | 2.1% (4) | 2.0% (20) |
+
+- Reading: leaving out the overlapping questions lowers adapter EX by 0.2–0.3 points, so SQL overlap explains little of its score. Prompt C is 11–19 points higher on them. Limits: Prompt B is near zero everywhere, so it cannot show whether the overlapping questions are easier; the leaked groups (2 and 5 questions) are too small to interpret; over 90% of the questions share a template with training, so EX on new query patterns is not measured.
+- **Exception to the closed `test` split:** `docs/PHASE6_FREEZE.md` §9 closes `test` after the Phase 3b run ("no further use for any purpose, report included"). M2b used it after that: the overlap check read the `test` questions and SQL, and the EX split read existing `test` predictions. The approved spec included `test`, but the conflict with §9 was noticed only after the numbers had been read. Decision (user, 2026-12-25): keep the `test` numbers and record this exception. No model was run on `test`, and no gate, threshold or model choice used these numbers. `test` stays closed.
+- Effect on results: none. Splits, records, statuses, the DATA_CONTRACT and the incumbent are unchanged.
+- Files changed / result files: `results/2026-12-25_leakage_ehrsql.json`, `results/2026-12-25_leakage_spider.json`, `results/2026-12-25_leakage_ehrsql_ex_split.json`, `agentic_pipeline/agents/validation/` (`leakage.py`, `run_leakage.py`, `run_leakage_ex.py`, their tests, `README.md`, `docs/M2B_LEAKAGE_SPEC.md`, `docs/PLAN.md`), `docs/FEATURES_AND_TASKS.md`, `docs/LOG.md`.
+
 ---
 
 ## Open questions

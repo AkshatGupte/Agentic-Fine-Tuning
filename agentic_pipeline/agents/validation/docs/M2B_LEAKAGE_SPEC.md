@@ -2,7 +2,7 @@
 
 Status: **approved by the user on 2026-12-25**, including the §3 rules and the
 optional EX split (§5). No overlap had been measured with these rules at
-approval.
+approval. **Done 2026-12-25**; results are in `docs/LOG.md`.
 
 ## 1. Goal
 
@@ -139,12 +139,12 @@ Small made-up records only:
 
 ## 8. Done when
 
-- [ ] All tests pass, including the existing validation tests.
-- [ ] `train_used` has exactly 8,459 records.
-- [ ] Reports exist for EHRSQL and Spider, with every comparison in §2.
-- [ ] A person has read a sample of level 1 and level 2 matches and confirmed
+- [x] All tests pass, including the existing validation tests.
+- [x] `train_used` has exactly 8,459 records.
+- [x] Reports exist for EHRSQL and Spider, with every comparison in §2.
+- [x] A person has read a sample of level 1 and level 2 matches and confirmed
       that the rules behave as intended.
-- [ ] Results are in `docs/LOG.md`, and M2b is ticked in
+- [x] Results are in `docs/LOG.md`, and M2b is ticked in
       `docs/FEATURES_AND_TASKS.md`.
 
 Build steps, with a report and a wait after each: (1) `leakage.py` and its
