@@ -580,6 +580,13 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`llm.py`, `round_trip.py`, `run_generation.py`, `sql_filter.py`, `prompts.py`, `data_generation.yaml`, `requirements.txt`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2026-12-26 | E1 | Build step 4: Validation Agent and leakage filter
+- What happened: built `run_filter.py` (SPEC steps 6 and 7) with tests, one of which runs the real Validation Agent on a made-up database. It keeps `accepted` pairs only, then drops any pair whose question or SQL is in `valid`, the held-out slice, the rest of `train` (all 8,818 records, including the 359 dropped for length) or an earlier generated pair. It also writes `review.csv`, 50 random final pairs for the user to read. `test` is not read.
+- Validation Agent change (approved with the spec): `source: generated` is an allowed value in `integrity.py` and `DATA_CONTRACT.md`, with role `train`.
+- Check on real data (counts only, files deleted afterwards): 150 EHRSQL pairs disguised as generated ones (50 each from `valid`, the slice and `train`; half with a new question text, so only the SQL gives them away). Validation accepted 148 and marked 2 `needs_review`; the leakage filter dropped all 148.
+- Effect on results: none. No model run, no pairs generated.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`run_filter.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `agentic_pipeline/agents/validation/` (`integrity.py`, `docs/DATA_CONTRACT.md`, `tests/test_integrity.py`), `docs/LOG.md`.
+
 ---
 
 ## Open questions

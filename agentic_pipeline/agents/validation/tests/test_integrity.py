@@ -83,6 +83,10 @@ def test_invalid_field_type(overrides: dict[str, Any]) -> None:
     assert codes(make_record(**overrides)) == ["INVALID_FIELD_TYPE"]
 
 
+def test_generated_source_is_allowed() -> None:
+    assert codes(make_record(source="generated", split="generated", role="train")) == []
+
+
 @pytest.mark.parametrize("question", ["", "   \n"])
 def test_empty_question(question: str) -> None:
     assert codes(make_record(question=question)) == ["EMPTY_QUESTION"]

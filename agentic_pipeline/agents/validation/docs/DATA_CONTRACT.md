@@ -28,7 +28,7 @@ validation logic is shared across datasets.
 | `db_id` | string | yes | SQLite database at `<db_root>/<db_id>/<db_id>.sqlite`. |
 | `is_impossible` | bool | yes | True for questions the database cannot answer (EHRSQL). Always false for Spider. |
 | `role` | `train` or `test` | yes | How the example will be used. See section 4. |
-| `source` | string | yes | `spider`, `ehrsql`, or `analyst_correction`. |
+| `source` | string | yes | `spider`, `ehrsql`, `analyst_correction`, or `generated` (Data Generation agent, E1; added 2026-12-26). |
 | `split` | string | yes | Source split name, e.g. `train`, `dev`, `valid`, `test`. |
 | `original` | object | yes | The source record, unchanged, kept for auditing. |
 
@@ -96,6 +96,7 @@ Rules:
 | Spider | `dev.json`, `data/splits/dev_eval.json` | `test` |
 | EHRSQL | `train` | `train` |
 | EHRSQL | `valid`, `test` | `test` |
+| Data Generation agent (E1) | `generated` | `train` |
 
 Both roles receive the same checks. Only `accepted` **train** examples may feed
 fine-tuning. **Test** results are reported only: they are never used for

@@ -4,8 +4,8 @@ Writes new training pairs (question, SQL) for the MIMIC-III database: a local Qw
 SQL first, the SQL is run, and the model then writes the question it answers. The method follows
 OmniSQL's SQL and question synthesis (Li et al. 2025), written as our own code.
 
-**Status:** in development. Spec approved 2026-12-26; build steps 1 to 3 done (prompts, SQL
-filter, question picking, model call, round-trip check, run script). The model call has not run on
+**Status:** in development. Spec approved 2026-12-26; build steps 1 to 4 done: all code is
+written. The model call has not run on
 a GPU yet, and no pairs have been generated.
 
 | File | Purpose | Status |
@@ -19,7 +19,7 @@ a GPU yet, and no pairs have been generated.
 | `llm.py` | Local Qwen and embedding model calls | done (step 3), not yet run on a GPU |
 | `round_trip.py` | Checks that a question leads back to the same answer; measures the check | done (step 3) |
 | `run_generation.py` | Runs SPEC steps 1 to 5; resumes a stopped run | done (step 3) |
-| `run_filter.py` | Validation Agent and leakage filter | step 4 |
+| `run_filter.py` | Runs SPEC steps 6 and 7: Validation Agent, leakage filter, review sheet | done (step 4) |
 
 **Privacy:** prompts and generated pairs contain MIMIC-III values. They stay in the git-ignored
 `data/generated/` and go only to the local model, never to an external API or an AI chat.
@@ -36,6 +36,16 @@ python -m agentic_pipeline.agents.data_generation.run_generation \
 The same command resumes a stopped run. Output in `data/generated/<run-name>/`: `generated.jsonl`
 (pairs that passed), `dropped.jsonl` (with reasons), `summary.json` (counts only), plus the saved
 model replies and step results.
+
+Then locally (fish), with the run folder copied to `data/generated/`:
+
+```fish
+.venv-validation/bin/python -m agentic_pipeline.agents.data_generation.run_filter \
+    --run-dir data/generated/pilot --data-root data/raw/ehrsql/dataset/ehrsql
+```
+
+This adds `pairs.jsonl` (the final pairs), `dropped_filter.jsonl`, `review.csv` (50 pairs to read)
+and `summary_filter.json` (counts only) to the run folder.
 
 ## Tests (fish)
 

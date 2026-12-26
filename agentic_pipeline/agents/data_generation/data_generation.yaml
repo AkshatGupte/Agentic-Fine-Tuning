@@ -43,4 +43,5 @@ stages:
 pilot:
   prompts: 200
   check_records: 100       # training pairs used to test the round-trip check (SPEC §5)
+  review_pairs: 50         # final pairs written to review.csv for a person to read
   similar_from: 20         # hard test: the swapped SQL comes from the closest questions

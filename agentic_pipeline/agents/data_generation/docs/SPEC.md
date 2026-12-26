@@ -37,9 +37,11 @@ Retraining the adapter with these pairs is a separate phase with its own short s
   with `role: train`, `split: generated` and `id: generated_<run_name>_<n>`. The `original` field
   keeps the difficulty, style, seed, style-example IDs, explanation, row count and a
   `new_pattern` flag (true if no training record has the same masked SQL).
-- `dropped.jsonl`: every dropped item with the step and reason.
-- `summary.json`: counts per step, settings, model name and revision, seed, file hashes, git
-  commit, GPU, time. It holds no questions, SQL or values, so a copy may go in `results/`.
+- `dropped.jsonl` (steps 1–5) and `dropped_filter.jsonl` (steps 6–7): every dropped item with the
+  step and reason.
+- `review.csv`: a random sample of 50 final pairs for the human reading in §5.
+- `summary.json` (steps 1–5) and `summary_filter.json` (steps 6–7): counts per step, settings, model name and revision, seed, file hashes, git
+  commit, GPU, time. They hold no questions, SQL or values, so copies may go in `results/`.
 
 ## 3. Steps
 
