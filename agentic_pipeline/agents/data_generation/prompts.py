@@ -269,7 +269,7 @@ def build_question_prompt(
 
 
 def build_round_trip_prompt(
-    question: str, index: int, schema: str, styles: StylePool, settings: Mapping[str, Any],
+    question: str, index: int | str, schema: str, styles: StylePool, settings: Mapping[str, Any],
     exclude_ids: Collection[str] = (),
 ) -> dict[str, Any]:
     """Step 5: build the prompt that turns a question back into SQL. The original SQL is not an input.

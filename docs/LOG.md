@@ -572,6 +572,14 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`sql_filter.py`, `questions.py`, `data_generation.yaml`, `README.md`, tests), `docs/LOG.md`.
 
+### 2026-12-26 | E1 | Build step 3: SQL tidying, model call, round-trip check, run script
+- Decision (user, 2026-12-26): kept SQL is tidied into EHRSQL's layout (lowercase, one line, no comments or final semicolon). Check: tidying leaves all 8,459 training queries unchanged.
+- What happened: built `llm.py`, `round_trip.py` and `run_generation.py` (SPEC steps 1 to 5, resumable). Tests use a fake model; a stopped and resumed run gives the same output files as one run. **`llm.py` has not run on a real GPU yet**; the Kaggle smoke run is its first real test. No pairs generated.
+- Sampling settings are fixed in `data_generation.yaml` (temperature 0.8; top-p, top-k and repetition penalty off) so the model's own defaults do not apply.
+- Test of the round-trip check, prepared for the pilot: 100 training pairs with a usable result, each also paired with the SQL of another random pair (the rule in SPEC §5) and, as an extra, with the SQL of the closest question with another pattern. With perfect SQL answers in place of a model: correct pairs 100/100 pass, random swaps 0/100, similar swaps 14/98 (different SQL, same result). No model run.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`llm.py`, `round_trip.py`, `run_generation.py`, `sql_filter.py`, `prompts.py`, `data_generation.yaml`, `requirements.txt`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions

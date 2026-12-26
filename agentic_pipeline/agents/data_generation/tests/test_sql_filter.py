@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from agentic_pipeline.agents.data_generation.sql_filter import (
-    check_sql, extract_sql, filter_sqls, is_blank_result, reason_counts,
+    check_sql, extract_sql, filter_sqls, is_blank_result, reason_counts, tidy_sql,
 )
 
 GENDER = "select patients.gender from patients where patients.subject_id = {}"
@@ -25,12 +25,24 @@ def test_extract_takes_the_last_finished_block():
     assert extract_sql("select 1") is None
 
 
+@pytest.mark.parametrize("raw, tidy", [
+    ("SELECT Patients.GENDER\n  FROM patients -- the table\nWHERE x = 1 ;\n", "select patients.gender from patients where x = 1"),
+    ("select /* all\nof it */ 1;;", "select 1"),
+    ("select 'a  -- b', \"c  /* d */\"  from t", "select 'a  -- b', \"c  /* d */\" from t"),
+    ("select 'it''s  ;' ;", "select 'it''s  ;'"),
+    ("-- nothing else", ""),
+])
+def test_tidy(raw, tidy):
+    assert tidy_sql(raw) == tidy
+    assert tidy_sql(tidy) == tidy
+
+
 @pytest.mark.parametrize("sql, reason", [
     (GENDER.format(105), None),
     ("with t as (select 5 as x) select t.x from t", None),
     ("delete from patients", "not_one_select"),
     ("select 1; drop table patients", "not_one_select"),
-    ("-- only a comment", "not_one_select"),
+    ("-- only a comment", "no_sql_block"),
     ("select patients.age from patients", "no_such_column"),
     ("select x from nowhere", "no_such_table"),
     ("select from where", "syntax_error"),

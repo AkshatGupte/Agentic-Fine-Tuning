@@ -2,7 +2,8 @@
 
 Checks, in order: a SQL block exists; it holds one SELECT; it runs in time after EHRSQL's rewrite;
 it returns something other than nothing, NULL or 0; its masked pattern has not been kept before.
-The stored SQL is the text before the rewrite, as in EHRSQL's own training data.
+The SQL is first tidied into EHRSQL's layout. The stored SQL is the text before the rewrite, as in
+EHRSQL's own training data.
 
 Example:
     kept, dropped = filter_sqls(items, db_path, timeout_s=10, training_patterns=styles.patterns)
@@ -24,11 +25,23 @@ from finetuning.harness.ehrsql_rewrite import rewrite_ehrsql_sql
 STEP = "sql_filter"
 _SQL_BLOCK = re.compile(r"```sql\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
 
+# Quoted text comes first, so spaces and comment marks inside quotes are left alone.
+_TIDY = re.compile(r"""('(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`)|(?:--[^\n]*|/\*.*?\*/|\s)+""", re.DOTALL)
+
+
+def tidy_sql(sql: str) -> str:
+    """Return the SQL in EHRSQL's layout: lowercase, one line, no comments or final semicolon.
+
+    Lowercasing changes no answer: EHRSQL's rewrite lowercases every query before it runs.
+    """
+    text = _TIDY.sub(lambda match: match.group(1) or " ", sql)
+    return text.strip().rstrip("; ").lower()
+
 
 def extract_sql(reply: str) -> str | None:
-    """Return the last ``sql`` code block of a reply, or None. A block without an end is cut off."""
+    """Return the last ``sql`` code block of a reply, tidied, or None if it is missing, cut off or empty."""
     blocks = _SQL_BLOCK.findall(reply)
-    return (blocks[-1].strip() or None) if blocks else None
+    return (tidy_sql(blocks[-1]) or None) if blocks else None
 
 
 def is_blank_result(rows: Sequence[Sequence[object]]) -> bool:

@@ -4,9 +4,9 @@ Writes new training pairs (question, SQL) for the MIMIC-III database: a local Qw
 SQL first, the SQL is run, and the model then writes the question it answers. The method follows
 OmniSQL's SQL and question synthesis (Li et al. 2025), written as our own code.
 
-**Status:** in development. Spec approved 2026-12-26; build steps 1 (prompts) and 2
-(SQL filter, question picking) done. No pairs have
-been generated yet.
+**Status:** in development. Spec approved 2026-12-26; build steps 1 to 3 done (prompts, SQL
+filter, question picking, model call, round-trip check, run script). The model call has not run on
+a GPU yet, and no pairs have been generated.
 
 | File | Purpose | Status |
 |---|---|---|
@@ -16,11 +16,26 @@ been generated yet.
 | `prompts.py` | SQL, question and round-trip prompts | done (step 1) |
 | `sql_filter.py` | Keeps SQL that runs, returns something and has a new pattern | done (step 2) |
 | `questions.py` | Reads the model's questions, keeps the most typical one | done (step 2) |
-| `llm.py`, `round_trip.py`, `run_generation.py` | Model call and generation run | step 3 |
+| `llm.py` | Local Qwen and embedding model calls | done (step 3), not yet run on a GPU |
+| `round_trip.py` | Checks that a question leads back to the same answer; measures the check | done (step 3) |
+| `run_generation.py` | Runs SPEC steps 1 to 5; resumes a stopped run | done (step 3) |
 | `run_filter.py` | Validation Agent and leakage filter | step 4 |
 
 **Privacy:** prompts and generated pairs contain MIMIC-III values. They stay in the git-ignored
 `data/generated/` and go only to the local model, never to an external API or an AI chat.
+
+## Run (Kaggle GPU)
+
+```bash
+python -m agentic_pipeline.agents.data_generation.run_generation \
+    --data-root <ehrsql folder> --run-name smoke --smoke     # 5 prompts, 5 check records
+python -m agentic_pipeline.agents.data_generation.run_generation \
+    --data-root <ehrsql folder> --run-name pilot             # 200 prompts, 100 check records
+```
+
+The same command resumes a stopped run. Output in `data/generated/<run-name>/`: `generated.jsonl`
+(pairs that passed), `dropped.jsonl` (with reasons), `summary.json` (counts only), plus the saved
+model replies and step results.
 
 ## Tests (fish)
 

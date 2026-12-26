@@ -25,3 +25,22 @@ functions:
 
 sql_filter:
   timeout_s: 10            # same limit as the Stage B scorer (OmniSQL uses 2)
+
+model:
+  name: Qwen/Qwen2.5-Coder-7B-Instruct
+  load_in_4bit: true
+  # Fixed here so the model's own defaults cannot change the sampling. Only temperature is active.
+  sampling: {temperature: 0.8, top_p: 1.0, top_k: 0, repetition_penalty: 1.0}
+
+embedding_model: sentence-transformers/all-mpnet-base-v2   # same as OmniSQL; runs on the CPU
+
+# samples = replies per prompt; batch = prompts per model call (lower it if the GPU runs out of memory)
+stages:
+  sql:        {samples: 1, max_new_tokens: 1024, batch: 4}
+  question:   {samples: 5, max_new_tokens: 512, batch: 2}
+  round_trip: {samples: 3, max_new_tokens: 512, batch: 2}
+
+pilot:
+  prompts: 200
+  check_records: 100       # training pairs used to test the round-trip check (SPEC §5)
+  similar_from: 20         # hard test: the swapped SQL comes from the closest questions

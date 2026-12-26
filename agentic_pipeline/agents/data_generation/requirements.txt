@@ -1,6 +1,7 @@
 # Data Generation (E1) dependencies for prompts, filters and tests.
 # Local runs and tests use .venv-validation, which already holds these versions.
-# The model call (build step 3) adds the Kaggle packages.
+# The generation run also needs torch, transformers, accelerate, bitsandbytes and
+# sentence-transformers; they are installed on Kaggle only.
 pyyaml==6.0.3
 sqlglot==27.27.0
 pytest

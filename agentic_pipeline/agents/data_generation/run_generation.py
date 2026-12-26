@@ -1,0 +1,263 @@
+"""Run E1 steps 1-5: write SQL, filter it, write questions, round-trip check (docs/SPEC.md §3).
+
+Everything is saved in ``<output-dir>/<run-name>/``. Run the same command again to resume a
+stopped run: finished model calls are read from disk, and each remaining call has its own seed.
+The output holds MIMIC-III values and stays git-ignored; ``summary.json`` and the terminal show
+counts only.
+
+Example (Kaggle, from the repository root):
+    python -m agentic_pipeline.agents.data_generation.run_generation \
+        --data-root <ehrsql folder> --run-name pilot --smoke
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any, Callable, Mapping, Protocol, Sequence
+
+from agentic_pipeline.agents.data_generation import prompts as P
+from agentic_pipeline.agents.data_generation.questions import Embed, pick_question
+from agentic_pipeline.agents.data_generation.round_trip import count_matches, draw_check_records, measure_check
+from agentic_pipeline.agents.data_generation.sql_filter import filter_sqls, reason_counts
+from agentic_pipeline.agents.validation.run_leakage import REPO_ROOT, SFT_REPORT, SLICE_FILE, git_commit, sha256
+from common.datasets.ehrsql import _split_path, database_path
+from finetuning.harness.ehrsql_retrieval import load_store
+from finetuning.harness.measurement import gpu_info, library_versions, peak_gpu_memory_mb, reset_peak_gpu_memory
+
+LOGGER = logging.getLogger(__name__)
+SMOKE_COUNT = 5
+Item = dict[str, Any]
+
+
+class Model(Protocol):
+    """What the run needs from a model; tests pass a fake."""
+
+    revision: str | None
+
+    def generate(self, prompts: Sequence[str], samples: int, max_new_tokens: int, seed: int) -> list[list[str]]: ...
+
+
+def _write(path: Path, text: str) -> None:
+    """Write a whole file at once, so a stopped run never leaves half of it."""
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _lines(items: Sequence[Mapping[str, Any]]) -> str:
+    return "".join(json.dumps(item) + "\n" for item in items)
+
+
+def _read_lines(path: Path) -> list[Item]:
+    """Read JSON lines; stop at a line that was cut off when the run was stopped."""
+    items: list[Item] = []
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                items.append(json.loads(line))
+            except json.JSONDecodeError:
+                break
+    return items
+
+
+def saved(path: Path, compute: Callable[[], Any]) -> Any:
+    """Return a step's saved result, or compute and save it."""
+    if not path.is_file():
+        _write(path, json.dumps(compute()))
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def model_replies(
+    path: Path, items: Sequence[Mapping[str, Any]], model: Model, options: Mapping[str, int], seed: int, step: str
+) -> dict[int, list[str]]:
+    """Return ``{index: replies}``, calling the model only for batches that are not saved yet."""
+    size = options["batch"]
+    batches = [items[start : start + size] for start in range(0, len(items), size)]
+    lines = {line["index"]: line for line in _read_lines(path)}
+    done = 0
+    while done < len(batches) and all(item["index"] in lines for item in batches[done]):
+        done += 1
+    finished = [lines[item["index"]] for batch in batches[:done] for item in batch]
+    _write(path, _lines(finished))
+    LOGGER.info("%s: %d prompts, %d already done", step, len(items), len(finished))
+    with path.open("a", encoding="utf-8") as file:
+        for number, batch in enumerate(batches[done:], start=done):
+            began = time.perf_counter()
+            batch_seed = P.rng_for(seed, f"{step}_batch", number).getrandbits(32)
+            replies = model.generate(
+                [item["prompt"] for item in batch], options["samples"], options["max_new_tokens"], batch_seed)
+            if len(replies) != len(batch) or any(len(reply) != options["samples"] for reply in replies):
+                raise ValueError(f"{step}: the model returned the wrong number of replies.")
+            seconds = (time.perf_counter() - began) / len(batch)
+            new = [{"index": item["index"], "replies": reply, "seconds": seconds} for item, reply in zip(batch, replies)]
+            file.write(_lines(new))
+            file.flush()
+            finished += new
+            if (number + 1) % 10 == 0 or number + 1 == len(batches):
+                LOGGER.info("%s: %d/%d prompts", step, len(finished), len(items))
+    return {line["index"]: line["replies"] for line in finished}
+
+
+def _seconds(path: Path) -> float:
+    return round(sum(line["seconds"] for line in _read_lines(path)), 1)
+
+
+def _write_questions(
+    kept: Sequence[Item], replies: Mapping[int, Sequence[str]], styles: Mapping[int, str], embed: Embed, seed: int
+) -> dict[str, list[Item]]:
+    """Step 4, second half: pick one question per query."""
+    chosen, dropped = [], []
+    for item in kept:
+        index = item["index"]
+        question = pick_question(replies[index], embed, P.rng_for(seed, "pick", index))
+        if question is None:
+            dropped.append({"index": index, "step": "question", "reason": "no_usable_question", "sql": item["sql"]})
+        else:
+            chosen.append({**item, **question, "question_style": styles[index]})
+    return {"kept": chosen, "dropped": dropped}
+
+
+def _round_trip(
+    pairs: Sequence[Item], replies: Mapping[int, Sequence[str]], db_path: Path, timeout_s: float
+) -> dict[str, list[Item]]:
+    """Step 5, second half: keep the pairs with at least one matching attempt."""
+    kept, dropped = [], []
+    for pair in pairs:
+        result = count_matches(pair["sql"], replies[pair["index"]], db_path, timeout_s)
+        if result["matches"]:
+            kept.append({**pair, "round_trip": result})
+        else:
+            dropped.append({"index": pair["index"], "step": "round_trip", "reason": "no_match" if result["ran"]
+                            else "no_attempt_ran", "sql": pair["sql"], "question": pair["question"]})
+    return {"kept": kept, "dropped": dropped}
+
+
+def run(
+    run_dir: Path, db_path: Path, records: Sequence[Mapping[str, Any]], settings: Mapping[str, Any],
+    n_prompts: int, n_check: int, load_model: Callable[[], Model], load_embedder: Callable[[], Embed],
+    inputs: Mapping[str, str],
+) -> dict[str, Any]:
+    """Run or resume all steps in ``run_dir`` and return the summary."""
+    run_dir.mkdir(parents=True, exist_ok=True)
+    plan = {"n_prompts": n_prompts, "n_check": n_check, "settings": settings, "inputs": dict(inputs)}
+    if saved(run_dir / "plan.json", lambda: plan) != json.loads(json.dumps(plan)):
+        raise ValueError(f"{run_dir} belongs to a run with other settings or inputs; use a new --run-name.")
+
+    seed, stages, timeout_s = settings["seed"], settings["stages"], settings["sql_filter"]["timeout_s"]
+    reset_peak_gpu_memory()
+    model = load_model()
+    styles = P.StylePool(records)
+
+    builder = P.SqlPromptBuilder(db_path, styles, settings)
+    items = [builder.build(index) for index in range(n_prompts)]
+    sql_file = run_dir / "replies_sql.jsonl"
+    replies = model_replies(sql_file, items, model, stages["sql"], seed, "sql")
+
+    def filter_step() -> dict[str, list[Item]]:
+        with_reply = [{**item, "reply": replies[item["index"]][0]} for item in items]
+        kept, dropped = filter_sqls(with_reply, db_path, timeout_s, styles.patterns)
+        return {"kept": kept, "dropped": dropped}
+
+    queries = saved(run_dir / "step3_sql.json", filter_step)
+
+    descriptions = P.load_column_descriptions()
+    question_items = [P.build_question_prompt(q["sql"], q["index"], styles, descriptions, settings) for q in queries["kept"]]
+    question_file = run_dir / "replies_question.jsonl"
+    question_replies = model_replies(question_file, question_items, model, stages["question"], seed, "question")
+    pairs = saved(run_dir / "step4_questions.json", lambda: _write_questions(
+        queries["kept"], question_replies, {item["index"]: item["style"] for item in question_items},
+        load_embedder(), seed))
+
+    trip_items = [P.build_round_trip_prompt(p["question"], p["index"], builder.schema, styles, settings)
+                  for p in pairs["kept"]]
+    trip_file = run_dir / "replies_round_trip.jsonl"
+    trip_replies = model_replies(trip_file, trip_items, model, stages["round_trip"], seed, "round_trip")
+    final = saved(run_dir / "step5_round_trip.json", lambda: _round_trip(pairs["kept"], trip_replies, db_path, timeout_s))
+
+    check, check_file = None, run_dir / "replies_check.jsonl"
+    if n_check:
+        check_items = saved(run_dir / "check_records.json", lambda: draw_check_records(
+            records, n_check, settings["pilot"]["similar_from"], P.rng_for(seed, "check_records", 0), db_path, timeout_s))
+        check_prompts = [
+            {**P.build_round_trip_prompt(c["question"], f"check{c['index']}", builder.schema, styles, settings, {c["id"]}),
+             "index": c["index"]} for c in check_items]
+        check_replies = model_replies(check_file, check_prompts, model, stages["round_trip"], seed, "check")
+        check = saved(run_dir / "check_result.json", lambda: measure_check(check_items, check_replies, db_path, timeout_s))
+
+    dropped = queries["dropped"] + pairs["dropped"] + final["dropped"]
+    _write(run_dir / "generated.jsonl", _lines(final["kept"]))
+    _write(run_dir / "dropped.jsonl", _lines(dropped))
+    summary = {
+        "component": "data_generation_e1",
+        "git_commit": git_commit(),
+        "model_revision": model.revision,
+        **plan,
+        "counts": {"prompts": n_prompts, "after_sql_filter": len(queries["kept"]),
+                   "after_question": len(pairs["kept"]), "after_round_trip": len(final["kept"])},
+        "dropped_by_step": {step: reason_counts([d for d in dropped if d["step"] == step])
+                            for step in ("sql_filter", "question", "round_trip")},
+        "kept_new_pattern": sum(pair["new_pattern"] for pair in final["kept"]),
+        "kept_by_difficulty": dict(Counter(pair["difficulty"] for pair in final["kept"])),
+        "kept_by_result_columns": {str(k): v for k, v in Counter(p["result_columns"] for p in final["kept"]).items()},
+        "round_trip_test": check,
+        "model_seconds": {"sql": _seconds(sql_file), "question": _seconds(question_file),
+                          "round_trip": _seconds(trip_file), "check": _seconds(check_file)},
+        "gpu": gpu_info(),
+        "peak_gpu_memory_mb_this_session": peak_gpu_memory_mb(),
+        "versions": library_versions(),
+    }
+    _write(run_dir / "summary.json", json.dumps(summary, indent=2) + "\n")
+    return summary
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--data-root", type=Path, required=True, help="EHRSQL folder with the database and train.json")
+    parser.add_argument("--run-name", required=True, help="Folder name of this run")
+    parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "data/generated")
+    parser.add_argument("--prompts", type=int, help="Number of SQL prompts (default: pilot.prompts)")
+    parser.add_argument("--check-records", type=int, help="Training pairs that test the round-trip check; 0 skips it")
+    parser.add_argument("--smoke", action="store_true", help=f"{SMOKE_COUNT} prompts and {SMOKE_COUNT} check records")
+    args = parser.parse_args(argv)
+    if Path(args.run_name).name != args.run_name or args.run_name in ("", ".", ".."):
+        parser.error("--run-name must be a plain folder name")
+    if args.prompts is not None and args.prompts < 1:
+        parser.error("--prompts must be at least 1")
+    if args.check_records is not None and (args.check_records < 0 or args.check_records == 1):
+        parser.error("--check-records must be 0, or at least 2")
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    settings = P.load_settings()
+    n_prompts = settings["pilot"]["prompts"] if args.prompts is None else args.prompts
+    n_check = settings["pilot"]["check_records"] if args.check_records is None else args.check_records
+    if args.smoke:
+        n_prompts = n_check = SMOKE_COUNT
+    db_path = database_path(args.data_root)
+    records = load_store(args.data_root, SFT_REPORT, SLICE_FILE)
+    inputs = {"database": sha256(db_path), "train": sha256(_split_path(args.data_root, "train")),
+              "sft_report": sha256(SFT_REPORT), "slice_file": sha256(SLICE_FILE)}
+
+    from agentic_pipeline.agents.data_generation.llm import Embedder, LocalModel
+
+    summary = run(
+        args.output_dir / args.run_name, db_path, records, settings, n_prompts, n_check,
+        lambda: LocalModel(settings["model"]), lambda: Embedder(settings["embedding_model"]), inputs,
+    )
+    shown = ("counts", "dropped_by_step", "kept_new_pattern", "round_trip_test", "model_seconds",
+             "peak_gpu_memory_mb_this_session")
+    print(json.dumps({key: summary[key] for key in shown}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

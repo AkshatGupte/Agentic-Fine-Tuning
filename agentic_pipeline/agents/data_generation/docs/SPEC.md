@@ -69,8 +69,9 @@ functions and a few sampled rows, as in OmniSQL. Our changes:
 
 **Step 3, SQL filter, in order.** Keep the last SQL block; one `SELECT` statement; runs within 10 s
 through `common/sql/executor.py` after EHRSQL's rewrite (`rewrite_ehrsql_sql`); returns at least one
-row, and the result is not only NULL or 0; one query per masked pattern. The stored SQL is the
-original text, before the rewrite, because that is how EHRSQL's own training SQL looks.
+row, and the result is not only NULL or 0; one query per masked pattern. The SQL is
+tidied first: lowercase, one line, no comments or final semicolon (approved 2026-12-26). The stored
+SQL is this text before the rewrite, because that is how EHRSQL's own training SQL looks.
 
 OmniSQL keeps empty results and uses a 2 s limit. We drop empty results because the round-trip
 check cannot tell two empty answers apart. This also removes some valid "none found" queries.
@@ -117,7 +118,9 @@ Two checks of quality:
    "question matches SQL": yes or no.
 2. **Test of the round-trip check.** Run it on 100 real training pairs (it should pass them) and on
    the same 100 questions with SQL swapped from other records (it should fail them). Style examples
-   never include the record being tested.
+   never include the record being tested. As an extra, reported only, each question is also paired
+   with the SQL of its closest question that has another pattern. That swap is harder to catch, and
+   some such pairs give the same answer: 14 of 98 do even for perfect SQL.
 
 **Proposed rule for going to the full run, fixed before the pilot:** at least 45 of 50 pairs read as
 matching (90%, same share if fewer), and at most 5 of 100 swapped pairs pass. If the check passes
