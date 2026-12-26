@@ -1,0 +1,92 @@
+"""Filter the SQL that the model wrote (docs/SPEC.md §3, step 3). No model is called here.
+
+Checks, in order: a SQL block exists; it holds one SELECT; it runs in time after EHRSQL's rewrite;
+it returns something other than nothing, NULL or 0; its masked pattern has not been kept before.
+The stored SQL is the text before the rewrite, as in EHRSQL's own training data.
+
+Example:
+    kept, dropped = filter_sqls(items, db_path, timeout_s=10, training_patterns=styles.patterns)
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from pathlib import Path
+from typing import Any, Collection, Iterable, Mapping, Sequence
+
+from sqlglot.errors import TokenError
+
+from agentic_pipeline.agents.validation.leakage import SqlKey, sql_keys
+from common.sql.executor import run_sql
+from finetuning.harness.ehrsql_rewrite import rewrite_ehrsql_sql
+
+STEP = "sql_filter"
+_SQL_BLOCK = re.compile(r"```sql\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
+
+
+def extract_sql(reply: str) -> str | None:
+    """Return the last ``sql`` code block of a reply, or None. A block without an end is cut off."""
+    blocks = _SQL_BLOCK.findall(reply)
+    return (blocks[-1].strip() or None) if blocks else None
+
+
+def is_blank_result(rows: Sequence[Sequence[object]]) -> bool:
+    """Return whether a result has no rows, or only NULL and 0."""
+    return all(value is None or value == 0 for row in rows for value in row)
+
+
+def check_sql(reply: str, db_path: Path, timeout_s: float) -> dict[str, Any]:
+    """Check one reply. The result has ``reason`` None if the SQL passed, otherwise why it failed."""
+    sql = extract_sql(reply)
+    if sql is None:
+        return {"sql": None, "reason": "no_sql_block"}
+    try:
+        result = run_sql(db_path, rewrite_ehrsql_sql(sql), timeout_s)
+    except ValueError:  # Text that SQLite cannot accept, such as a broken Unicode character.
+        return {"sql": sql, "reason": "invalid_text"}
+    if not result.ok:
+        not_select = (result.error_message or "").startswith("Only one SELECT")
+        return {"sql": sql, "reason": "not_one_select" if not_select else result.error_type}
+    rows = result.rows or []
+    if is_blank_result(rows):
+        return {"sql": sql, "reason": "blank_result"}
+    return {"sql": sql, "reason": None, "row_count": len(rows), "result_columns": len(rows[0])}
+
+
+def filter_sqls(
+    items: Iterable[Mapping[str, Any]],
+    db_path: Path,
+    timeout_s: float,
+    training_patterns: Collection[SqlKey],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return ``(kept, dropped)`` for prompt items that carry the model's ``reply``.
+
+    Kept items lose the prompt and reply and gain ``sql``, ``row_count``, ``result_columns`` and
+    ``new_pattern`` (no training record has this pattern). The first query of a pattern is kept.
+    """
+    kept: list[dict[str, Any]] = []
+    dropped: list[dict[str, Any]] = []
+    seen: set[SqlKey] = set()
+    for item in items:
+        outcome = check_sql(item["reply"], db_path, timeout_s)
+        reason, pattern = outcome.pop("reason"), None
+        if reason is None:
+            try:
+                pattern = sql_keys(outcome["sql"])[1]
+            except TokenError:
+                reason = "untokenized"
+        if reason is None and pattern in seen:
+            reason = "duplicate_pattern"
+        if reason is not None:
+            dropped.append({"index": item["index"], "step": STEP, "reason": reason, "sql": outcome["sql"]})
+            continue
+        seen.add(pattern)
+        details = {key: value for key, value in item.items() if key not in ("prompt", "reply")}
+        kept.append({**details, **outcome, "new_pattern": pattern not in training_patterns})
+    return kept, dropped
+
+
+def reason_counts(dropped: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """Count dropped items per reason; safe to print, as it holds no SQL."""
+    return dict(Counter(item["reason"] for item in dropped).most_common())

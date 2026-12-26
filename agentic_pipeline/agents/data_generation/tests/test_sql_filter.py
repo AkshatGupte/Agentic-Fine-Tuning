@@ -1,0 +1,93 @@
+"""Tests for the E1 SQL filter, on the made-up database."""
+
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+
+from agentic_pipeline.agents.data_generation.sql_filter import (
+    check_sql, extract_sql, filter_sqls, is_blank_result, reason_counts,
+)
+
+GENDER = "select patients.gender from patients where patients.subject_id = {}"
+
+
+def reply(sql: str) -> str:
+    return f"First I look at the tables.\n```sql\n{sql}\n```\nDone."
+
+
+def test_extract_takes_the_last_finished_block():
+    assert extract_sql(reply("select 1") + reply("select 2")) == "select 2"
+    assert extract_sql("```SQL\nselect 3\n```") == "select 3"
+    assert extract_sql("```sql\nselect cut off") is None
+    assert extract_sql("```sql\n```") is None
+    assert extract_sql("select 1") is None
+
+
+@pytest.mark.parametrize("sql, reason", [
+    (GENDER.format(105), None),
+    ("with t as (select 5 as x) select t.x from t", None),
+    ("delete from patients", "not_one_select"),
+    ("select 1; drop table patients", "not_one_select"),
+    ("-- only a comment", "not_one_select"),
+    ("select patients.age from patients", "no_such_column"),
+    ("select x from nowhere", "no_such_table"),
+    ("select from where", "syntax_error"),
+    ("select '\ud800'", "invalid_text"),
+    (GENDER.format(999999), "blank_result"),
+    ("select patients.dod from patients", "blank_result"),
+    ("select count(*) from patients where patients.subject_id < 0", "blank_result"),
+])
+def test_each_check(db_path, sql, reason):
+    assert check_sql(reply(sql), db_path, 5)["reason"] == reason
+
+
+def test_slow_sql_is_stopped(db_path):
+    endless = "with recursive t(x) as (select 1 union all select x + 1 from t) select count(*) from t"
+    assert check_sql(reply(endless), db_path, 0.2)["reason"] == "timeout"
+
+
+def test_current_time_runs_after_the_rewrite_and_the_original_text_is_stored(db_path):
+    sql = "select strftime('%y', current_time)"
+    outcome = check_sql(reply(sql + " where strftime('%y', current_time) = '2105'"), db_path, 5)
+    assert outcome["reason"] is None
+    assert "current_time" in outcome["sql"] and "%y" in outcome["sql"]
+
+
+def test_blank_result():
+    assert is_blank_result([]) and is_blank_result([(None,), (0,), (0.0,)])
+    assert not is_blank_result([(0,), (3,)])
+    assert not is_blank_result([("",)]) and not is_blank_result([("0",)])
+
+
+def test_filter_keeps_one_query_per_pattern_and_records_every_drop(db_path, styles):
+    sqls = [
+        GENDER.format(101),
+        GENDER.format(102).upper(),  # same pattern: only the case and the value differ
+        "select patients.subject_id, patients.gender from patients",
+        "select broken",
+    ]
+    items = [{"index": i, "prompt": "P", "difficulty": "Simple", "reply": reply(sql)} for i, sql in enumerate(sqls)]
+    kept, dropped = filter_sqls(items, db_path, 5, styles.patterns)
+    assert kept == [
+        {"index": 0, "difficulty": "Simple", "sql": sqls[0], "row_count": 1, "result_columns": 1, "new_pattern": False},
+        {"index": 2, "difficulty": "Simple", "sql": sqls[2], "row_count": 50, "result_columns": 2, "new_pattern": True},
+    ]
+    assert [(d["index"], d["reason"]) for d in dropped] == [(1, "duplicate_pattern"), (3, "no_such_column")]
+    assert reason_counts(dropped) == {"duplicate_pattern": 1, "no_such_column": 1}
+
+
+def test_a_failed_query_does_not_block_its_pattern(db_path):
+    items = [{"index": i, "reply": reply(GENDER.format(n))} for i, n in enumerate((999999, 101))]
+    kept, dropped = filter_sqls(items, db_path, 5, frozenset())
+    assert [k["index"] for k in kept] == [1] and dropped[0]["reason"] == "blank_result"
+
+
+def test_database_is_unchanged(db_path):
+    before = db_path.read_bytes()
+    for sql in ("delete from patients", "select 1; delete from patients", "with t as (select 1) delete from patients"):
+        assert check_sql(reply(sql), db_path, 5)["reason"] is not None
+    assert db_path.read_bytes() == before
+    with sqlite3.connect(db_path) as connection:
+        assert connection.execute("select count(*) from patients").fetchone() == (50,)

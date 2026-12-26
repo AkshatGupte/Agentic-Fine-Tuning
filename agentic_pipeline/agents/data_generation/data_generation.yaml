@@ -22,3 +22,6 @@ functions:
   - "dense_rank() over (order by x desc): rank of each row by x, with ties sharing a rank."
   - "strftime(format, x): part of time x. Allowed formats: '%y' (4-digit year), '%m' (month), '%d' (day), '%j' (day number, for differences in days)."
   - "datetime(x, modifier): time x moved by a modifier, such as '-1 year', '-3 month' or 'start of month'."
+
+sql_filter:
+  timeout_s: 10            # same limit as the Stage B scorer (OmniSQL uses 2)

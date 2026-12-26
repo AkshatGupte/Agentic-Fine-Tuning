@@ -566,6 +566,12 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (new), `agentic_pipeline/README.md`, `.gitignore`, `docs/LOG.md`.
 
+### 2026-12-26 | E1 | Build step 2: SQL filter and question picking
+- What happened: built `sql_filter.py` and `questions.py` with tests on a made-up database and made-up embeddings. No model run, no pairs generated.
+- Check on real data (counts only): 300 random records of the 8,459 training records put through the SQL filter: 250 kept, 38 dropped as repeated patterns, 12 dropped for a result that is empty, NULL or 0 (4% of known-good queries: the price of that rule).
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`sql_filter.py`, `questions.py`, `data_generation.yaml`, `README.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions
