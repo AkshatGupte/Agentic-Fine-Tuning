@@ -587,6 +587,16 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none. No model run, no pairs generated.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`run_filter.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `agentic_pipeline/agents/validation/` (`integrity.py`, `docs/DATA_CONTRACT.md`, `tests/test_integrity.py`), `docs/LOG.md`.
 
+### 2026-12-26 | E1 | Kaggle smoke run; round-trip check too strict; six fixes
+- What happened: first GPU run of the generator (`run_generation.py --smoke`, commit `8c27881`, Qwen2.5-Coder-7B-Instruct 4-bit, one T4). SPEC steps 1 to 5 ran without error; steps 6 and 7 were not run on this output. Download moved from the repository folder to `~/AFT_artifacts/e1_smoke/`.
+- Results: 5 prompts → 3 after the SQL filter (1 `not_one_select`, 1 `blank_result`) → 3 with a question → **1 after the round trip**.
+- **Test of the round-trip check on 5 real training pairs: correct pairs 1/5 passed**, random swaps 0/5, similar swaps 0/5. Of 15 attempts, 2 matched, 6 did not run (5 unknown column, 1 other), 4 gave another answer and 3 returned an extra column. Too few pairs for a rate, but the check is too strict for the pilot as it was.
+- Cost: model time 233.1 s SQL, 118.0 s questions, 205.6 s round trip, 411.7 s check; peak GPU memory 11,092.6 MB allocated / 13,918.0 MB reserved. Scaled to the pilot (200 prompts, 100 check pairs, same 60% pass rate of the SQL filter): about 8.5 h.
+- Fixes (user, 2026-12-26): (1) the round-trip prompt states the required column count; (2) conventions say that "top N" includes ties; (3) conventions allow only listed columns; (4) a reply with a doubled code mark is read correctly; (5) SQL with another number of columns than requested is dropped (`wrong_column_count`); (6) the model revision is recorded (it was empty). The check test now draws other training pairs, because the fixes were based on the first five.
+- Saved smoke replies through the new filter: prompt 0 is recovered, prompt 1 (two columns) is dropped. Whether the check improves is not measured yet; next is a run with 5 prompts and 20 check pairs.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `llm.py`, `run_generation.py`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions

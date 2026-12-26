@@ -20,6 +20,8 @@ def reply(sql: str) -> str:
 def test_extract_takes_the_last_finished_block():
     assert extract_sql(reply("select 1") + reply("select 2")) == "select 2"
     assert extract_sql("```SQL\nselect 3\n```") == "select 3"
+    assert extract_sql("```sql\nFinal query:\n```sql\nselect 4\n```") == "select 4"
+    assert extract_sql("```sql\nselect 5\n```\nThen ```sql\nselect cut off") == "select 5"
     assert extract_sql("```sql\nselect cut off") is None
     assert extract_sql("```sql\n```") is None
     assert extract_sql("select 1") is None
@@ -77,21 +79,23 @@ def test_filter_keeps_one_query_per_pattern_and_records_every_drop(db_path, styl
     sqls = [
         GENDER.format(101),
         GENDER.format(102).upper(),  # same pattern: only the case and the value differ
-        "select patients.subject_id, patients.gender from patients",
+        "select admissions.insurance from admissions",
         "select broken",
+        "select patients.subject_id, patients.gender from patients",
     ]
-    items = [{"index": i, "prompt": "P", "difficulty": "Simple", "reply": reply(sql)} for i, sql in enumerate(sqls)]
+    items = [{"index": i, "prompt": "P", "column_count": 1, "reply": reply(sql)} for i, sql in enumerate(sqls)]
     kept, dropped = filter_sqls(items, db_path, 5, styles.patterns)
     assert kept == [
-        {"index": 0, "difficulty": "Simple", "sql": sqls[0], "row_count": 1, "result_columns": 1, "new_pattern": False},
-        {"index": 2, "difficulty": "Simple", "sql": sqls[2], "row_count": 50, "result_columns": 2, "new_pattern": True},
+        {"index": 0, "column_count": 1, "sql": sqls[0], "row_count": 1, "result_columns": 1, "new_pattern": False},
+        {"index": 2, "column_count": 1, "sql": sqls[2], "row_count": 3, "result_columns": 1, "new_pattern": True},
     ]
-    assert [(d["index"], d["reason"]) for d in dropped] == [(1, "duplicate_pattern"), (3, "no_such_column")]
-    assert reason_counts(dropped) == {"duplicate_pattern": 1, "no_such_column": 1}
+    assert [(d["index"], d["reason"]) for d in dropped] == [
+        (1, "duplicate_pattern"), (3, "no_such_column"), (4, "wrong_column_count")]
+    assert reason_counts(dropped) == {"duplicate_pattern": 1, "no_such_column": 1, "wrong_column_count": 1}
 
 
 def test_a_failed_query_does_not_block_its_pattern(db_path):
-    items = [{"index": i, "reply": reply(GENDER.format(n))} for i, n in enumerate((999999, 101))]
+    items = [{"index": i, "column_count": 1, "reply": reply(GENDER.format(n))} for i, n in enumerate((999999, 101))]
     kept, dropped = filter_sqls(items, db_path, 5, frozenset())
     assert [k["index"] for k in kept] == [1] and dropped[0]["reason"] == "blank_result"
 

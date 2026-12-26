@@ -5,8 +5,9 @@ SQL first, the SQL is run, and the model then writes the question it answers. Th
 OmniSQL's SQL and question synthesis (Li et al. 2025), written as our own code.
 
 **Status:** in development. Spec approved 2026-12-26; build steps 1 to 4 done: all code is
-written. The model call has not run on
-a GPU yet, and no pairs have been generated.
+written. The first smoke run
+(5 prompts, 2026-12-26) worked but showed the round-trip check to be too strict; fixes are in, and a
+second small run comes before the pilot.
 
 | File | Purpose | Status |
 |---|---|---|
@@ -16,7 +17,7 @@ a GPU yet, and no pairs have been generated.
 | `prompts.py` | SQL, question and round-trip prompts | done (step 1) |
 | `sql_filter.py` | Keeps SQL that runs, returns something and has a new pattern | done (step 2) |
 | `questions.py` | Reads the model's questions, keeps the most typical one | done (step 2) |
-| `llm.py` | Local Qwen and embedding model calls | done (step 3), not yet run on a GPU |
+| `llm.py` | Local Qwen and embedding model calls | done (step 3) |
 | `round_trip.py` | Checks that a question leads back to the same answer; measures the check | done (step 3) |
 | `run_generation.py` | Runs SPEC steps 1 to 5; resumes a stopped run | done (step 3) |
 | `run_filter.py` | Runs SPEC steps 6 and 7: Validation Agent, leakage filter, review sheet | done (step 4) |

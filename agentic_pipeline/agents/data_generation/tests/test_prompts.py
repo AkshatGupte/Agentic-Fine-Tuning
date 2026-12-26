@@ -108,6 +108,7 @@ def test_round_trip_prompt_leaves_out_the_tested_record(styles, settings, record
         assert "b0" not in item["example_ids"]
         assert records[3]["query"] not in item["prompt"]
         assert item["prompt"].count("Toy question b0?") == 1 and "SCHEMA" in item["prompt"]
+        assert "exactly 1 column." in item["prompt"]
 
 
 @pytest.mark.parametrize("name, value", [("style_examples", 0), ("column_count", 0), ("sample_rows", "4"), ("max_functions", 99)])

@@ -1,7 +1,7 @@
 """Filter the SQL that the model wrote (docs/SPEC.md §3, step 3). No model is called here.
 
 Checks, in order: a SQL block exists; it holds one SELECT; it runs in time after EHRSQL's rewrite;
-it returns something other than nothing, NULL or 0; its masked pattern has not been kept before.
+it returns something other than nothing, NULL or 0; it has the requested number of columns; its masked pattern has not been kept before.
 The SQL is first tidied into EHRSQL's layout. The stored SQL is the text before the rewrite, as in
 EHRSQL's own training data.
 
@@ -23,7 +23,8 @@ from common.sql.executor import run_sql
 from finetuning.harness.ehrsql_rewrite import rewrite_ehrsql_sql
 
 STEP = "sql_filter"
-_SQL_BLOCK = re.compile(r"```sql\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
+# A block holds no other code mark, so a doubled opening mark ("```sql ... ```sql") starts at the second.
+_SQL_BLOCK = re.compile(r"```sql\b((?:(?!```).)*)```(?!sql\b)", re.DOTALL | re.IGNORECASE)
 
 # Quoted text comes first, so spaces and comment marks inside quotes are left alone.
 _TIDY = re.compile(r"""('(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`)|(?:--[^\n]*|/\*.*?\*/|\s)+""", re.DOTALL)
@@ -84,6 +85,8 @@ def filter_sqls(
     for item in items:
         outcome = check_sql(item["reply"], db_path, timeout_s)
         reason, pattern = outcome.pop("reason"), None
+        if reason is None and outcome["result_columns"] != item["column_count"]:
+            reason = "wrong_column_count"
         if reason is None:
             try:
                 pattern = sql_keys(outcome["sql"])[1]

@@ -10,9 +10,18 @@ Example (Kaggle GPU):
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from finetuning.harness.generate import _chat_prompts, load_model_and_tokenizer
+
+
+def cached_revision(name: str) -> str | None:
+    """Return the commit of the downloaded model, from its folder ``snapshots/<commit>/config.json``."""
+    from huggingface_hub import try_to_load_from_cache
+
+    path = try_to_load_from_cache(name, "config.json")
+    return Path(path).parent.name if isinstance(path, str) else None
 
 
 class LocalModel:
@@ -22,7 +31,7 @@ class LocalModel:
         self.name = options["name"]
         self.sampling = dict(options["sampling"])
         self.model, self.tokenizer = load_model_and_tokenizer(self.name, options["load_in_4bit"])
-        self.revision = getattr(self.model.config, "_commit_hash", None)
+        self.revision = cached_revision(self.name)
 
     def generate(self, prompts: Sequence[str], samples: int, max_new_tokens: int, seed: int) -> list[list[str]]:
         """OmniSQL's ``llm_inference``: return ``samples`` replies for each prompt."""

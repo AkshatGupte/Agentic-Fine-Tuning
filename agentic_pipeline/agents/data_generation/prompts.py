@@ -43,6 +43,8 @@ CONVENTIONS = """Follow these rules of the hospital's query style:
 - To go from a patient to events, use nested subqueries on hadm_id or icustay_id.
 - A stay with no end time (dischtime or outtime is null) is still going on.
 - Look up names of diagnoses, procedures, lab tests and items in the d_ tables.
+- Use only tables and columns that are listed in the schema.
+- "The top N" includes ties: rank with dense_rank() over (order by count(*) desc) in a subquery and keep ranks <= N. Do not use limit for it.
 - Use subqueries. Do not use WITH."""
 
 DIFFICULTIES: dict[str, str] = {
@@ -174,6 +176,10 @@ def _sql_block(sql: str) -> str:
     return f"```sql\n{sql.strip()}\n```"
 
 
+def _column_rule(count: int) -> str:
+    return f"The final result must have exactly {count} column{'' if count == 1 else 's'}."
+
+
 def _pairs_text(records: Sequence[Mapping[str, Any]]) -> str:
     return "\n\n".join(f"Question: {record['question']}\n{_sql_block(record['query'])}" for record in records)
 
@@ -215,7 +221,7 @@ class SqlPromptBuilder:
             f"**Difficulty**\nThe query must be {difficulty}:\n{DIFFICULTIES[difficulty]}",
             "**Requirements**\n"
             "1. Answer a question that hospital staff would really ask.\n"
-            f"2. The final result must have exactly {column_count} column{'' if column_count == 1 else 's'}.\n"
+            f"2. {_column_rule(column_count)}\n"
             "3. The query must be a single select statement.\n"
             "4. Put the final query in one ```sql code block.",
             "**Answer**\nLet's proceed step by step.",
@@ -284,6 +290,8 @@ def build_round_trip_prompt(
         f"**Query Style**\n{CONVENTIONS}",
         f"**Examples**\n{_pairs_text(examples)}",
         f"**Question**\n{question}",
+        f"**Requirements**\n{_column_rule(settings['prompts']['column_count'])} "
+        "Leave out counts, ranks and other helper columns unless the question asks for them.",
         "**Answer**\nPut the final query in one ```sql code block.",
     ])
     return {"index": index, "prompt": prompt, "example_ids": [record["id"] for record in examples]}

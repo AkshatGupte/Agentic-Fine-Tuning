@@ -40,7 +40,7 @@ def test_generate_groups_replies_by_prompt_and_drops_the_prompt(monkeypatch, set
     seeds, calls = [], []
 
     class Model:
-        device, config = "cpu", SimpleNamespace(_commit_hash="abc")
+        device = "cpu"
 
         def generate(self, input_ids, **options):
             calls.append(options)
@@ -50,6 +50,8 @@ def test_generate_groups_replies_by_prompt_and_drops_the_prompt(monkeypatch, set
     monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(
         manual_seed=seeds.append, inference_mode=contextlib.nullcontext))
     monkeypatch.setattr(llm, "load_model_and_tokenizer", lambda name, four_bit: (Model(), Tokenizer()))
+    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(
+        try_to_load_from_cache=lambda name, file: f"/cache/snapshots/abc/{file}"))
     model = llm.LocalModel(settings["model"])
     assert model.generate(["a", "b"], samples=3, max_new_tokens=9, seed=5) == [
         ["reply 100", "reply 101", "reply 102"], ["reply 103", "reply 104", "reply 105"]]

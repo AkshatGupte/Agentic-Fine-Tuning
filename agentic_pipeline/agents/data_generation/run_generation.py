@@ -183,7 +183,7 @@ def run(
     check, check_file = None, run_dir / "replies_check.jsonl"
     if n_check:
         check_items = saved(run_dir / "check_records.json", lambda: draw_check_records(
-            records, n_check, settings["pilot"]["similar_from"], P.rng_for(seed, "check_records", 0), db_path, timeout_s))
+            records, n_check, settings["pilot"]["similar_from"], P.rng_for(seed, "check_records", 1), db_path, timeout_s))
         check_prompts = [
             {**P.build_round_trip_prompt(c["question"], f"check{c['index']}", builder.schema, styles, settings, {c["id"]}),
              "index": c["index"]} for c in check_items]

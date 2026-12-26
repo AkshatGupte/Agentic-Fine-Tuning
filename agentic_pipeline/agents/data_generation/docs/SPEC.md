@@ -62,7 +62,8 @@ functions and a few sampled rows, as in OmniSQL. Our changes:
   OmniSQL draws a random number (found in build step 1).
 - Three style examples from the training records, each with a different masked pattern.
 - An EHRSQL conventions block: `current_time` for "now", `hadm_id` for hospital stays,
-  `icustay_id` for ICU stays, nested subqueries instead of `WITH`, lowercase text values.
+  `icustay_id` for ICU stays, nested subqueries instead of `WITH`, lowercase text values. Added
+  after the smoke run: "top N" includes ties (`dense_rank`), and only listed columns may be used.
 - Difficulty is described with EHRSQL-style features in place of OmniSQL's employee examples.
 - Rows are sampled across each table with a fixed seed. OmniSQL always takes the first two.
 - Functions that make no sense in a read-only query (such as `CHANGES`) are left out.
@@ -71,7 +72,8 @@ functions and a few sampled rows, as in OmniSQL. Our changes:
 
 **Step 3, SQL filter, in order.** Keep the last SQL block; one `SELECT` statement; runs within 10 s
 through `common/sql/executor.py` after EHRSQL's rewrite (`rewrite_ehrsql_sql`); returns at least one
-row, and the result is not only NULL or 0; one query per masked pattern. The SQL is
+row, and the result is not only NULL or 0; has the requested number of columns (added after the
+smoke run); one query per masked pattern. The SQL is
 tidied first: lowercase, one line, no comments or final semicolon (approved 2026-12-26). The stored
 SQL is this text before the rewrite, because that is how EHRSQL's own training SQL looks.
 
@@ -85,7 +87,8 @@ prompt includes three real training questions as style examples. The question wh
 closest to the others is kept (`all-mpnet-base-v2`, as in OmniSQL).
 
 **Step 5, round-trip check.** OmniSQL has no check that the chosen question matches its SQL. We show
-the model only the question, schema and style examples, and let it write SQL three times. The pair
+the model only the question, schema, conventions, required column count and style examples, and let
+it write SQL three times. The pair
 passes if at least one attempt returns the same result as the original SQL, using the Stage B
 comparison rule. Two limits are known:
 
