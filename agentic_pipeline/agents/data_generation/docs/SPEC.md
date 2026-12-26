@@ -1,0 +1,213 @@
+# Data Generation (E1): Specification (v1, approved 2026-12-26)
+
+Status: **approved by the user on 2026-12-26** (all §8 recommendations). Scope approval:
+`CLAUDE.md` and `docs/LOG.md`, 2026-12-25.
+
+## 1. What it does
+
+The Data Generation agent writes new training pairs (question, SQL) for the MIMIC-III database.
+It writes the SQL first, runs it, and then writes a question that the SQL answers. Teacher
+analogy: write the answer key first, then the exam question.
+
+Survey basis (§VI-B.1): "Schema metadata and logs become (question, schema, SQL) examples through
+schema-based generation and reverse labeling." We have no SQL logs, so this version uses
+schema-based generation only.
+
+Method: the SQL synthesis and question synthesis steps of OmniSQL (Li et al. 2025), written as our
+own code. Reference copy: `~/Projects/OmniSQL`, commit `a66d732`; it is read, never run.
+
+**Scope of this spec:** from the database to a file of filtered pairs, plus a pilot report.
+Retraining the adapter with these pairs is a separate phase with its own short spec (§7).
+
+## 2. Inputs and outputs
+
+| Input | Used for |
+|---|---|
+| `mimic_iii.sqlite` | schema, sampled values, running the SQL |
+| The 8,459 training records (`ehrsql_retrieval.load_store`) | style examples in the prompts; duplicate check |
+| `column_descriptions.yaml` (new, hand-written, names and meanings only) | question prompts; our schema has no column comments |
+| `valid` and the 500-question train slice | leakage filter only (§3, step 7) |
+
+`test` is closed and is never read. `run_leakage.py` loads `test`, so this agent calls
+`leakage.prepare` and `leakage.compare` directly.
+
+**Output:** `data/generated/<run_name>/`, git-ignored because the pairs contain MIMIC-III values.
+
+- `pairs.jsonl`: the final pairs, in the Validation Agent's input format (`DATA_CONTRACT.md` §1),
+  with `role: train`, `split: generated` and `id: generated_<run_name>_<n>`. The `original` field
+  keeps the difficulty, style, seed, style-example IDs, explanation, row count and a
+  `new_pattern` flag (true if no training record has the same masked SQL).
+- `dropped.jsonl`: every dropped item with the step and reason.
+- `summary.json`: counts per step, settings, model name and revision, seed, file hashes, git
+  commit, GPU, time. It holds no questions, SQL or values, so a copy may go in `results/`.
+
+## 3. Steps
+
+| # | Step | Where | Source |
+|---|---|---|---|
+| 1 | Build SQL prompts | Kaggle | OmniSQL, adapted |
+| 2 | Model writes one SQL query per prompt, temperature 0.8 | Kaggle | OmniSQL |
+| 3 | Filter the SQL | Kaggle | OmniSQL, adapted |
+| 4 | Model writes several questions per query, temperature 0.8; keep the most typical | Kaggle | OmniSQL |
+| 5 | Round-trip check: does the question lead back to the same answer? | Kaggle | **our addition** |
+| 6 | Validation Agent (E2); keep `accepted` only | local | survey |
+| 7 | Leakage and duplicate filter | local | M2b rules |
+
+**Step 1, SQL prompt.** Schema, difficulty level, target column count, 0–2 suggested SQLite
+functions and a few sampled rows, as in OmniSQL. Our changes:
+
+- The target column count is 1, a setting. All 9,318 `train` queries select exactly one column;
+  OmniSQL draws a random number (found in build step 1).
+- Three style examples from the training records, each with a different masked pattern.
+- An EHRSQL conventions block: `current_time` for "now", `hadm_id` for hospital stays,
+  `icustay_id` for ICU stays, nested subqueries instead of `WITH`, lowercase text values.
+- Difficulty is described with EHRSQL-style features in place of OmniSQL's employee examples.
+- Rows are sampled across each table with a fixed seed. OmniSQL always takes the first two.
+- Functions that make no sense in a read-only query (such as `CHANGES`) are left out.
+- The `<vital>_lower` / `<vital>_upper` placeholders are not requested. The Validation Agent
+  rejects them today, and they appear in 79 of 9,318 `train` queries.
+
+**Step 3, SQL filter, in order.** Keep the last SQL block; one `SELECT` statement; runs within 10 s
+through `common/sql/executor.py` after EHRSQL's rewrite (`rewrite_ehrsql_sql`); returns at least one
+row, and the result is not only NULL or 0; one query per masked pattern. The stored SQL is the
+original text, before the rewrite, because that is how EHRSQL's own training SQL looks.
+
+OmniSQL keeps empty results and uses a 2 s limit. We drop empty results because the round-trip
+check cannot tell two empty answers apart. This also removes some valid "none found" queries.
+
+**Step 4, questions.** Five samples per query. Six of OmniSQL's nine styles: formal, colloquial,
+imperative, interrogative, descriptive, concise. Vague, metaphorical and dialogue are left out
+because they add extra knowledge text or several turns, and EHRSQL uses single plain questions. The
+prompt includes three real training questions as style examples. The question whose embedding is
+closest to the others is kept (`all-mpnet-base-v2`, as in OmniSQL).
+
+**Step 5, round-trip check.** OmniSQL has no check that the chosen question matches its SQL. We show
+the model only the question, schema and style examples, and let it write SQL three times. The pair
+passes if at least one attempt returns the same result as the original SQL, using the Stage B
+comparison rule. Two limits are known:
+
+- It favours questions the model already finds easy.
+- A matching result can be a coincidence, and the model can repeat its own mistake.
+
+The pilot measures both error directions before we rely on it (§5).
+
+**Step 6, Validation Agent.** `needs_review` and `rejected` pairs are dropped and counted.
+
+**Step 7, leakage.** A pair is dropped if its question or its SQL (values kept) matches a `valid`
+record, a slice record, a training record or an earlier generated pair. Shared patterns with
+`valid` are counted, not dropped: 706 of 760 answerable `valid` questions already share a pattern
+with the training data.
+
+## 4. Privacy and safety
+
+- Prompts contain database values, so the model runs only on our own Kaggle session, with internet
+  used for installing packages and downloading models. No external LLM API is called.
+- Generated SQL is untrusted. It runs only through the read-only executor.
+- Terminal output, `summary.json`, the LOG and test fixtures hold counts and IDs. A person reviews
+  pairs by opening the local file, and pairs are not pasted into an AI chat.
+
+## 5. Pilot first
+
+**Pilot:** 200 SQL prompts through all seven steps. It reports the pairs left after each step, time
+per step, peak GPU memory and the share of new patterns.
+
+Two checks of quality:
+
+1. **Human reading.** The user reads 50 final pairs, or all of them if fewer remain, and marks each
+   "question matches SQL": yes or no.
+2. **Test of the round-trip check.** Run it on 100 real training pairs (it should pass them) and on
+   the same 100 questions with SQL swapped from other records (it should fail them). Style examples
+   never include the record being tested.
+
+**Proposed rule for going to the full run, fixed before the pilot:** at least 45 of 50 pairs read as
+matching (90%, same share if fewer), and at most 5 of 100 swapped pairs pass. If the check passes
+few of the real pairs, it is too strict: report that and decide again before the full run.
+
+## 6. Code and tests
+
+```text
+agentic_pipeline/agents/data_generation/
+  README.md, requirements.txt, data_generation.yaml, column_descriptions.yaml
+  prompts.py        # steps 1, 4, 5: build prompts
+  llm.py            # llm_inference(): local Qwen, sampling, batches; the only file that needs torch
+  sql_filter.py     # step 3
+  questions.py      # step 4: parse answers, pick the most typical
+  round_trip.py     # step 5
+  run_generation.py # steps 1–5, saves after each step so a stopped session can resume
+  run_filter.py     # steps 6–7
+  tests/
+```
+
+Reused unchanged: `common/sql/`, `common/datasets/ehrsql.py`, `ehrsql_rewrite.py`,
+`scorer.compare_results`, `ehrsql_retrieval.load_store`, `generate.load_model_and_tokenizer`,
+`validate_records`, `leakage.py`.
+
+Small changes to existing files, approved together with this spec:
+
+- `validation/integrity.py`, its test and `DATA_CONTRACT.md`: accept `source: generated`.
+- `.gitignore`: add `data/generated/`.
+- `agentic_pipeline/README.md`: update the E1 row.
+
+**Tests** use a small made-up database and a fake model, so they run locally without torch: same
+seed gives the same prompts; no slice, `valid` or `test` record becomes a style example; each filter
+drops what it should and records the reason; `current_time` queries run after the rewrite; malformed
+model answers are handled; round-trip pass and fail; resume gives the same result as one run; leaked
+pairs are dropped; `summary.json` contains no question or SQL text.
+
+**Kaggle.** Same notebook shape as earlier runs, T4 ×1, with a smoke run of 5 prompts first. Extra
+installs and downloads: `sentence-transformers`, `all-mpnet-base-v2`, and the generator model.
+Cells are given in chat.
+
+## 7. Judging E1 (next phase, own spec)
+
+1. Train a new adapter from scratch with the frozen settings on 8,459 records plus the generated
+   pairs.
+2. Fix its confidence cut-off on the 500-question slice with the Phase 3b method (X = 5%), before
+   any `valid` run.
+3. Gate it against the incumbent: 535/741 correct, 125 unsafe answers.
+
+**Honest expectation.** `valid` mostly tests patterns the adapter has already practised, so new
+patterns may help real use without moving this score. The gate could reject a useful dataset.
+Results on the 54 answerable `valid` questions with no shared pattern will be reported separately;
+that group is too small for a firm conclusion.
+
+**Training cost, estimated from the last run** (558 steps in 30,227.5 s on a T4, 16 records per step,
+2 epochs): about 16 h for the current 8,459 records, plus about 1.9 h per 1,000 added pairs. This
+needs more than one session with a resume, as last time.
+
+The survey's comparisons with the base model, prompting and a general fine-tuned model are
+evaluation work the team may split later.
+
+## 8. Decisions (option (a) approved for all seven, 2026-12-26)
+
+1. **Generator model.**
+   **(a) Qwen2.5-Coder-7B-Instruct in 4-bit (recommended).** It ran on Kaggle in Stage A and scored
+   higher than the 1.5B model there (Spider, Prompt B: 72.6% against 59.3%).
+   (b) Qwen2.5-Coder-1.5B-Instruct: faster, but it scored 2.1% on EHRSQL `valid` with Prompt B.
+2. **EHRSQL style.**
+   **(a) Conventions block plus three training examples per prompt (recommended).**
+   (b) OmniSQL's generic prompt: more variety, more clashes with our data.
+3. **SQL patterns already in the training data.**
+   **(a) Keep one generated query per pattern and flag whether it is new (recommended).**
+   (b) Keep new patterns only.
+4. **Question-match check.**
+   **(a) Round-trip check, tested in the pilot (recommended).**
+   (b) No extra check, as in OmniSQL, relying on human reading of a sample.
+5. **Amount.**
+   **(a) Pilot of 200 prompts, then choose the full amount from the measured pass rate and speed
+   (recommended).** (b) Fix a number of final pairs now.
+6. **Pilot pass rule.**
+   **(a) 45 of 50 pairs match and at most 5 of 100 swapped pairs pass (recommended; these numbers
+   are a judgement call).** (b) Other numbers, chosen before the pilot.
+7. **Impossible questions.**
+   **(a) Leave them out (recommended).** Phase 3b step 2 is postponed, and mixing them in would hide
+   which change caused a result. (b) Add `ABSTAIN` examples here.
+
+## 9. Build order (report and wait after each)
+
+1. Settings, column descriptions, prompt builder, tests.
+2. SQL filter and question parsing, tests.
+3. Model call, round-trip check, `run_generation.py`, tests with a fake model.
+4. Validation and leakage filter, tests.
+5. Kaggle smoke run and pilot (user runs), then the pilot report.
+6. Full run, only if the pilot passes.

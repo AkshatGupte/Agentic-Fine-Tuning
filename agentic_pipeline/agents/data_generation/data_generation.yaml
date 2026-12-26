@@ -1,0 +1,24 @@
+# Data Generation (E1) settings. Spec: docs/SPEC.md (approved 2026-12-26).
+seed: 42
+
+prompts:
+  style_examples: 3        # training records shown per prompt, each with a different SQL pattern
+  sample_rows: 4           # database rows shown per SQL prompt (as in OmniSQL)
+  row_pool_per_table: 20   # rows drawn once per table; each prompt picks from this pool
+  max_functions: 2         # 0 to this many suggested functions per SQL prompt (as in OmniSQL)
+  column_count: 1          # all 9,318 EHRSQL train queries select exactly one column
+
+# Read-only functions that fit EHRSQL. Own wording; strftime formats are limited to those that
+# survive EHRSQL's rewrite, which lowercases the whole query.
+functions:
+  - "count(x): number of rows where x is not null. count(distinct x) counts different values."
+  - "sum(x): total of x."
+  - "avg(x): average of x."
+  - "min(x): smallest value of x, or the earliest time."
+  - "max(x): largest value of x, or the latest time."
+  - "round(x, n): x rounded to n decimal places."
+  - "abs(x): absolute value of x."
+  - "coalesce(x, y): x, or y when x is null."
+  - "dense_rank() over (order by x desc): rank of each row by x, with ties sharing a rank."
+  - "strftime(format, x): part of time x. Allowed formats: '%y' (4-digit year), '%m' (month), '%d' (day), '%j' (day number, for differences in days)."
+  - "datetime(x, modifier): time x moved by a modifier, such as '-1 year', '-3 month' or 'start of month'."

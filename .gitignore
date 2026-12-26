@@ -20,6 +20,8 @@ hf_token*
 # ---------- Raw datasets (large, and not ours to redistribute) ----------
 data/raw/
 data/sft/
+# E1 output: generated pairs contain MIMIC-III values
+data/generated/
 
 # ---------- Model files, adapters, checkpoints (large) ----------
 *.safetensors

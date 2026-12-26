@@ -557,6 +557,15 @@ Keep entries short. Newest entry at the bottom.
 - Next: spec in `agentic_pipeline/agents/data_generation/`, built in a new session on its own branch.
 - Files changed: `CLAUDE.md`, `docs/LOG.md`.
 
+### 2026-12-26 | E1 | Data generation spec approved; build step 1 (prompts)
+- Decision (user, 2026-12-26): `agentic_pipeline/agents/data_generation/docs/SPEC.md` approved with all seven recommendations: Qwen2.5-Coder-7B-Instruct (4-bit) as generator; EHRSQL conventions plus three training examples per prompt; one query per SQL pattern, new patterns flagged; round-trip check, tested in the pilot; pilot of 200 prompts before choosing the full amount; pilot rule at least 45 of 50 read pairs match and at most 5 of 100 swapped pairs pass; no impossible questions. Using the training SQL as simulated company logs was discussed and not chosen.
+- What happened: built the settings, column descriptions (17 tables) and prompt builder with tests. No model run, no pairs generated.
+- Finding: all 9,318 `train` queries select exactly one column, so prompts ask for one column (`column_count: 1`); OmniSQL draws a random number.
+- Check on real data (counts only): 2,060 SQL patterns among the 8,459 style records; 200 prompts built, all different, 8,389 to 11,167 characters.
+- Privacy note: while inspecting the SQL style, the agent printed 4 `train` questions with their SQL (patient IDs, a date, a diagnosis name) into the AI chat, against the rule on MIMIC-III values. From then on only counts, table definitions and masked SQL are printed.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (new), `agentic_pipeline/README.md`, `.gitignore`, `docs/LOG.md`.
+
 ---
 
 ## Open questions
