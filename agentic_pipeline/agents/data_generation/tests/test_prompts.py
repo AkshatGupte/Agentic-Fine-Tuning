@@ -103,12 +103,21 @@ def test_question_prompt(styles, settings, records):
 
 
 def test_round_trip_prompt_leaves_out_the_tested_record(styles, settings, records):
-    for index in range(20):
-        item = build_round_trip_prompt("Toy question b0?", index, "SCHEMA", styles, settings, exclude_ids={"b0"})
-        assert "b0" not in item["example_ids"]
-        assert records[3]["query"] not in item["prompt"]
-        assert item["prompt"].count("Toy question b0?") == 1 and "SCHEMA" in item["prompt"]
-        assert "exactly 1 column." in item["prompt"]
+    item = build_round_trip_prompt("Toy question b0?", 0, "SCHEMA", styles, settings, exclude_id="b0")
+    assert len(item["example_ids"]) == 5 and "b0" not in item["example_ids"]
+    assert records[3]["query"] not in item["prompt"]
+    assert item["prompt"].count("Toy question b0?") == 1 and "SCHEMA" in item["prompt"]
+    assert "exactly 1 column." in item["prompt"]
+
+
+def test_round_trip_examples_are_the_most_similar_questions(styles, settings):
+    assert build_round_trip_prompt("Toy question b2?", 0, "S", styles, settings)["example_ids"][0] == "b2"
+
+
+def test_a_hidden_pattern_is_never_shown(styles, records):
+    pattern = sql_keys(records[0]["query"])[1]
+    shown = styles.closest("Toy question a0?", 5, hidden_pattern=pattern)
+    assert [record["id"] for record in shown] == ["b0", "b1", "b2", "b3"]  # a0, a1 and a2 share the pattern
 
 
 @pytest.mark.parametrize("name, value", [("style_examples", 0), ("column_count", 0), ("sample_rows", "4"), ("max_functions", 99)])

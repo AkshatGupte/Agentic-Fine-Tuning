@@ -3,6 +3,7 @@ seed: 42
 
 prompts:
   style_examples: 3        # training records shown per prompt, each with a different SQL pattern
+  round_trip_examples: 5   # training pairs with the most similar questions, shown in step 5
   sample_rows: 4           # database rows shown per SQL prompt (as in OmniSQL)
   row_pool_per_table: 20   # rows drawn once per table; each prompt picks from this pool
   max_functions: 2         # 0 to this many suggested functions per SQL prompt (as in OmniSQL)
@@ -38,7 +39,7 @@ embedding_model: sentence-transformers/all-mpnet-base-v2   # same as OmniSQL; ru
 stages:
   sql:        {samples: 1, max_new_tokens: 1024, batch: 4}
   question:   {samples: 5, max_new_tokens: 512, batch: 2}
-  round_trip: {samples: 3, max_new_tokens: 512, batch: 2}
+  round_trip: {samples: 3, max_new_tokens: 512, batch: 1}
 
 pilot:
   prompts: 200

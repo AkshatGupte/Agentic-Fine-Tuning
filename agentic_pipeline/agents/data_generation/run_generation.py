@@ -25,6 +25,7 @@ from agentic_pipeline.agents.data_generation import prompts as P
 from agentic_pipeline.agents.data_generation.questions import Embed, pick_question
 from agentic_pipeline.agents.data_generation.round_trip import count_matches, draw_check_records, measure_check
 from agentic_pipeline.agents.data_generation.sql_filter import filter_sqls, reason_counts
+from agentic_pipeline.agents.validation.leakage import sql_keys
 from agentic_pipeline.agents.validation.run_leakage import REPO_ROOT, SFT_REPORT, SLICE_FILE, git_commit, sha256
 from common.datasets.ehrsql import _split_path, database_path
 from finetuning.harness.ehrsql_retrieval import load_store
@@ -180,15 +181,21 @@ def run(
     trip_replies = model_replies(trip_file, trip_items, model, stages["round_trip"], seed, "round_trip")
     final = saved(run_dir / "step5_round_trip.json", lambda: _round_trip(pairs["kept"], trip_replies, db_path, timeout_s))
 
-    check, check_file = None, run_dir / "replies_check.jsonl"
+    check, check_seconds = None, {}
     if n_check:
         check_items = saved(run_dir / "check_records.json", lambda: draw_check_records(
-            records, n_check, settings["pilot"]["similar_from"], P.rng_for(seed, "check_records", 1), db_path, timeout_s))
-        check_prompts = [
-            {**P.build_round_trip_prompt(c["question"], f"check{c['index']}", builder.schema, styles, settings, {c["id"]}),
-             "index": c["index"]} for c in check_items]
-        check_replies = model_replies(check_file, check_prompts, model, stages["round_trip"], seed, "check")
-        check = saved(run_dir / "check_result.json", lambda: measure_check(check_items, check_replies, db_path, timeout_s))
+            records, n_check, settings["pilot"]["similar_from"], P.rng_for(seed, "check_records", 2), db_path, timeout_s))
+        check = {}
+        # Test the check twice: as used, and as it works for a query whose pattern is new.
+        for name in ("all_examples", "pattern_hidden"):
+            file = run_dir / f"replies_check_{name}.jsonl"
+            check_prompts = [P.build_round_trip_prompt(
+                c["question"], c["index"], builder.schema, styles, settings, exclude_id=c["id"],
+                hidden_pattern=sql_keys(c["sql"])[1] if name == "pattern_hidden" else None) for c in check_items]
+            check_replies = model_replies(file, check_prompts, model, stages["round_trip"], seed, f"check_{name}")
+            check[name] = saved(run_dir / f"check_result_{name}.json",
+                                lambda: measure_check(check_items, check_replies, db_path, timeout_s))
+            check_seconds[f"check_{name}"] = _seconds(file)
 
     dropped = queries["dropped"] + pairs["dropped"] + final["dropped"]
     _write(run_dir / "generated.jsonl", _lines(final["kept"]))
@@ -207,7 +214,7 @@ def run(
         "kept_by_result_columns": {str(k): v for k, v in Counter(p["result_columns"] for p in final["kept"]).items()},
         "round_trip_test": check,
         "model_seconds": {"sql": _seconds(sql_file), "question": _seconds(question_file),
-                          "round_trip": _seconds(trip_file), "check": _seconds(check_file)},
+                          "round_trip": _seconds(trip_file), **check_seconds},
         "gpu": gpu_info(),
         "peak_gpu_memory_mb_this_session": peak_gpu_memory_mb(),
         "versions": library_versions(),

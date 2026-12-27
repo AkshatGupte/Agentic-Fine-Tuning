@@ -22,13 +22,15 @@ import random
 import re
 import sqlite3
 from collections import defaultdict
+from itertools import islice
 from pathlib import Path
 from typing import Any, Collection, Mapping, Sequence
 
 import yaml
 
-from agentic_pipeline.agents.validation.leakage import sql_keys
+from agentic_pipeline.agents.validation.leakage import SqlKey, sql_keys
 from common.sql.schema import get_schema
+from finetuning.harness.ehrsql_retrieval import BM25Index
 
 HERE = Path(__file__).resolve().parent
 SETTINGS_FILE = HERE / "data_generation.yaml"
@@ -39,6 +41,12 @@ CONVENTIONS = """Follow these rules of the hospital's query style:
 - Write each column as table.column.
 - Use current_time for "now". Example: datetime(admissions.admittime) >= datetime(current_time,'-1 year')
 - For parts of a time, use only the strftime formats '%y' (4-digit year), '%m', '%d' and '%j'.
+- The format and the value must have the same parts:
+  a year: strftime('%y',admissions.admittime) = '2104'
+  a month such as 05/2104: strftime('%y-%m',admissions.admittime) = '2104-05'
+  a day: strftime('%y-%m-%d',admissions.admittime) = '2104-05-09'
+- "Since 2104" is strftime('%y',...) >= '2104' and "until 2104" is strftime('%y',...) <= '2104'.
+- "Last month" is datetime(...,'start of month') = datetime(current_time,'start of month','-1 month'). Use 'start of year' or 'start of day' in the same way.
 - subject_id is a patient, hadm_id is a hospital stay, icustay_id is an ICU stay.
 - To go from a patient to events, use nested subqueries on hadm_id or icustay_id.
 - A stay with no end time (dischtime or outtime is null) is still going on.
@@ -76,7 +84,7 @@ def load_settings(path: Path = SETTINGS_FILE) -> dict[str, Any]:
     """Load the settings and stop on a missing or out-of-range prompt setting."""
     settings = yaml.safe_load(path.read_text(encoding="utf-8"))
     prompts = settings["prompts"]
-    minimums = {"style_examples": 1, "sample_rows": 0, "row_pool_per_table": 1, "max_functions": 0, "column_count": 1}
+    minimums = {"style_examples": 1, "round_trip_examples": 1, "sample_rows": 0, "row_pool_per_table": 1, "max_functions": 0, "column_count": 1}
     for name, minimum in minimums.items():
         if not isinstance(prompts.get(name), int) or prompts[name] < minimum:
             raise ValueError(f"prompts.{name} must be a whole number of at least {minimum}.")
@@ -152,6 +160,8 @@ class StylePool:
         for record in records:
             groups[sql_keys(record["query"])[1]].append(record)
         self._groups = list(groups.values())
+        self._pattern_of = {record["id"]: pattern for pattern, group in groups.items() for record in group}
+        self._index = BM25Index(records)
         self.patterns = frozenset(groups)
 
     def draw(self, rng: random.Random, count: int, exclude_ids: Collection[str] = ()) -> list[Mapping[str, Any]]:
@@ -170,6 +180,18 @@ class StylePool:
         if len(chosen) < count:
             raise ValueError(f"Only {len(chosen)} different patterns are available, {count} needed.")
         return chosen
+
+    def closest(
+        self, question: str, count: int, exclude_id: str | None = None, hidden_pattern: SqlKey | None = None
+    ) -> list[Mapping[str, Any]]:
+        """Return the ``count`` records with the most similar questions (BM25, as in Prompt C).
+
+        Leaves out ``exclude_id`` and every record with ``hidden_pattern``.
+        """
+        ranked = self._index.top_k(question, len(self._index.records))
+        allowed = (record for record in ranked
+                   if record["id"] != exclude_id and self._pattern_of[record["id"]] != hidden_pattern)
+        return list(islice(allowed, count))
 
 
 def _sql_block(sql: str) -> str:
@@ -275,20 +297,21 @@ def build_question_prompt(
 
 
 def build_round_trip_prompt(
-    question: str, index: int | str, schema: str, styles: StylePool, settings: Mapping[str, Any],
-    exclude_ids: Collection[str] = (),
+    question: str, index: int, schema: str, styles: StylePool, settings: Mapping[str, Any],
+    exclude_id: str | None = None, hidden_pattern: SqlKey | None = None,
 ) -> dict[str, Any]:
     """Step 5: build the prompt that turns a question back into SQL. The original SQL is not an input.
 
-    ``exclude_ids`` keeps a training record from being its own example when the check is tested.
+    The examples are the training pairs with the most similar questions. When the check is tested on
+    a training pair, ``exclude_id`` keeps that pair out, and ``hidden_pattern`` keeps out every pair
+    with its SQL pattern, which is the situation of a generated query with a new pattern.
     """
-    rng = rng_for(settings["seed"], "round_trip", index)
-    examples = styles.draw(rng, settings["prompts"]["style_examples"], exclude_ids)
+    examples = styles.closest(question, settings["prompts"]["round_trip_examples"], exclude_id, hidden_pattern)
     prompt = "\n\n".join([
         "**Task**\nWrite one SQLite query that answers the question about the hospital database below.",
         f"**Database Schema**\n{schema}",
         f"**Query Style**\n{CONVENTIONS}",
-        f"**Examples**\n{_pairs_text(examples)}",
+        f"**Examples**\nThese questions are similar, but each may differ in an important detail.\n\n{_pairs_text(examples)}",
         f"**Question**\n{question}",
         f"**Requirements**\n{_column_rule(settings['prompts']['column_count'])} "
         "Leave out counts, ranks and other helper columns unless the question asks for them.",

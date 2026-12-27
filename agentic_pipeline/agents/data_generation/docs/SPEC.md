@@ -63,7 +63,8 @@ functions and a few sampled rows, as in OmniSQL. Our changes:
 - Three style examples from the training records, each with a different masked pattern.
 - An EHRSQL conventions block: `current_time` for "now", `hadm_id` for hospital stays,
   `icustay_id` for ICU stays, nested subqueries instead of `WITH`, lowercase text values. Added
-  after the smoke run: "top N" includes ties (`dense_rank`), and only listed columns may be used.
+  after the smoke run: "top N" includes ties (`dense_rank`), and only listed columns may be used. Added after the second small run: how to
+  write years, months, days and relative periods.
 - Difficulty is described with EHRSQL-style features in place of OmniSQL's employee examples.
 - Rows are sampled across each table with a fixed seed. OmniSQL always takes the first two.
 - Functions that make no sense in a read-only query (such as `CHANGES`) are left out.
@@ -87,8 +88,8 @@ prompt includes three real training questions as style examples. The question wh
 closest to the others is kept (`all-mpnet-base-v2`, as in OmniSQL).
 
 **Step 5, round-trip check.** OmniSQL has no check that the chosen question matches its SQL. We show
-the model only the question, schema, conventions, required column count and style examples, and let
-it write SQL three times. The pair
+the model only the question, schema, conventions, required column count and the five training pairs
+with the most similar questions (BM25, as in Prompt C), and let it write SQL three times. The pair
 passes if at least one attempt returns the same result as the original SQL, using the Stage B
 comparison rule. Two limits are known:
 
@@ -122,8 +123,9 @@ Two checks of quality:
 1. **Human reading.** The user reads 50 final pairs, or all of them if fewer remain, and marks each
    "question matches SQL": yes or no.
 2. **Test of the round-trip check.** Run it on 100 real training pairs (it should pass them) and on
-   the same 100 questions with SQL swapped from other records (it should fail them). Style examples
-   never include the record being tested. As an extra, reported only, each question is also paired
+   the same 100 questions with SQL swapped from other records (it should fail them). The examples
+   never include the record being tested. The test runs twice: with all examples, and with every
+   example of the same SQL pattern hidden, which is the situation of a query with a new pattern. As an extra, reported only, each question is also paired
    with the SQL of its closest question that has another pattern. That swap is harder to catch, and
    some such pairs give the same answer: 14 of 98 do even for perfect SQL.
 

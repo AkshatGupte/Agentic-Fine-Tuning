@@ -102,7 +102,8 @@ def test_resumed_run_equals_one_run(start, stop_after):
         start("parts", FakeModel(stop_after), n_check=2)
     parts, resumed, second = start("parts", n_check=2)
     assert second.calls == model.calls - stop_after  # no finished call is repeated
-    for name in ("generated.jsonl", "dropped.jsonl", "check_result.json"):
+    for name in ("generated.jsonl", "dropped.jsonl", "check_result_all_examples.json",
+                 "check_result_pattern_hidden.json"):
         assert (parts / name).read_bytes() == (whole / name).read_bytes()
     assert resumed["counts"] == summary["counts"]
 
@@ -149,7 +150,10 @@ def test_wrong_number_of_replies_stops(start):
 
 def test_check_result_is_in_the_summary(start):
     _, summary, _ = start(n_check=2)
-    assert summary["round_trip_test"]["correct"] == {"passed": 0, "total": 2}  # the fake cannot answer these
+    assert set(summary["round_trip_test"]) == {"all_examples", "pattern_hidden"}
+    for result in summary["round_trip_test"].values():
+        assert result["correct"] == {"passed": 0, "total": 2}  # the fake cannot answer these
+    assert {"check_all_examples", "check_pattern_hidden"} < set(summary["model_seconds"])
 
 
 @pytest.mark.parametrize("extra", [["--run-name", "../x"], ["--run-name", "a", "--prompts", "0"],

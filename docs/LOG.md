@@ -597,6 +597,17 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `llm.py`, `run_generation.py`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2026-12-27 | E1 | Second small Kaggle run; round-trip check still too strict; three changes
+- Guide set before the run: of 20 correct training pairs, 10 or more passed → run the pilot; 5 to 9 → improve the check first; under 5 → rethink it.
+- What happened: `run_generation.py --prompts 5 --check-records 20`, commit `cd9814c`, model revision `c03e6d3`, one T4. Download in `~/AFT_artifacts/e1_smoke2/`.
+- Results: 5 prompts → 2 after the SQL filter (1 each `no_such_column`, `blank_result`, `wrong_column_count`) → 2 after the round trip. **Check: correct pairs 5/20**, random swaps 0/20, similar swaps 1/20. By the guide: improve first.
+- Why correct pairs fail (60 attempts): 6 match, 22 give an empty, NULL or 0 result, 14 another answer, 9 unknown column, 4 syntax error, 2 unknown table, 2 other error, 1 extra column. Part of the blank results comes from dates: the format and the value do not have the same parts (for example `'%y-%m'` compared with a year).
+- Cost: model time 227.2 s SQL, 63.0 s questions, 107.9 s round trip, 1,312.2 s check; peak GPU memory 9,558.9 MB allocated / 14,424.0 MB reserved.
+- Changes (user, 2026-12-27): (1) the round-trip prompt shows the five training pairs with the most similar questions (BM25) in place of three random ones; (2) the conventions say how to write years, months, days and relative periods; (3) the check is tested twice, with all examples and with the examples of the tested SQL pattern hidden, because close examples exist for training patterns and not for new ones. Round-trip prompts run one at a time to save GPU memory. The test draws new training pairs again.
+- Check on real data (100 training pairs, counts only, no model): a pair with the same SQL pattern is among the five examples for 55 with all examples and for 0 with the pattern hidden; the exact SQL for 8 and 0.
+- Effect on results: none. Whether the check improves is not measured yet.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions
