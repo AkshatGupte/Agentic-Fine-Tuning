@@ -16,7 +16,7 @@ import random
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from agentic_pipeline.agents.data_generation.sql_filter import extract_sql, is_blank_result
+from agentic_pipeline.agents.data_generation.sql_filter import extract_sql, unusable_result
 from agentic_pipeline.agents.validation.leakage import sql_keys
 from common.sql.executor import Result, run_sql
 from finetuning.harness.ehrsql_retrieval import BM25Index
@@ -74,7 +74,7 @@ def draw_check_records(
         if len(drawn) == count:
             break
         result = _run(record["query"], db_path, timeout_s)
-        if result.ok and not is_blank_result(result.rows or []):
+        if result.ok and unusable_result(result.rows or []) is None:
             drawn.append(record)
     if len(drawn) < count or count < 2:
         raise ValueError(f"Need at least 2 check records and found {len(drawn)} of {count}.")

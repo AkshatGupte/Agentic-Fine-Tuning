@@ -211,6 +211,7 @@ class SqlPromptBuilder:
 
     def __init__(self, db_path: Path, styles: StylePool, settings: Mapping[str, Any]) -> None:
         self.schema = get_schema(db_path)
+        self.years = settings["prompts"]["years"]
         self.styles = styles
         self.seed = settings["seed"]
         self.options = settings["prompts"]
@@ -235,18 +236,21 @@ class SqlPromptBuilder:
             + "\n\n".join(_sql_block(record["query"]) for record in examples),
         ]
         if rows:
-            parts.append("**Sample Rows**\nUse realistic values like these in your conditions.\n\n" + "\n".join(rows))
+            parts.append("**Sample Rows**\nThese are real rows. Values in your conditions must come from here or "
+                         "from the style examples; do not invent names or IDs.\n\n" + "\n".join(rows))
         if functions:
             parts.append("**SQL Functions**\nYou may use one or more of these functions if they fit.\n"
                          + "\n".join(f"- {function}" for function in functions))
         parts += [
             f"**Difficulty**\nThe query must be {difficulty}:\n{DIFFICULTIES[difficulty]}",
             "**Requirements**\n"
-            "1. Answer a question that hospital staff would really ask.\n"
-            f"2. {_column_rule(column_count)}\n"
-            "3. The query must be a single select statement.\n"
-            "4. Put the final query in one ```sql code block.",
-            "**Answer**\nLet's proceed step by step.",
+            f"1. {_column_rule(column_count)} This is the most important rule. For a ranking, return only the "
+            "name and keep counts and ranks inside a subquery.\n"
+            "2. The query must find something: use few conditions, and only years that the database covers "
+            f"({self.years}).\n"
+            "3. Answer a question that hospital staff would really ask.\n"
+            "4. The query must be a single select statement.",
+            "**Answer**\nWrite only the query, in one ```sql code block, without an explanation.",
         ]
         return {
             "index": index,

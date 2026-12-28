@@ -10,10 +10,14 @@ Example (Kaggle GPU):
 
 from __future__ import annotations
 
+import gc
+import logging
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from finetuning.harness.generate import _chat_prompts, load_model_and_tokenizer
+
+LOGGER = logging.getLogger(__name__)
 
 
 def cached_revision(name: str) -> str | None:
@@ -34,7 +38,32 @@ class LocalModel:
         self.revision = cached_revision(self.name)
 
     def generate(self, prompts: Sequence[str], samples: int, max_new_tokens: int, seed: int) -> list[list[str]]:
-        """OmniSQL's ``llm_inference``: return ``samples`` replies for each prompt."""
+        """OmniSQL's ``llm_inference``: return ``samples`` replies for each prompt.
+
+        If the GPU runs out of memory, the work is halved and tried again: first fewer prompts at a
+        time, then fewer replies at a time.
+        """
+        import torch
+
+        try:
+            return self._generate(prompts, samples, max_new_tokens, seed)
+        except torch.OutOfMemoryError:
+            if len(prompts) == 1 and samples == 1:
+                raise
+        # Outside the except block, so the failed call's memory can be freed.
+        gc.collect()
+        torch.cuda.empty_cache()
+        LOGGER.warning("GPU out of memory with %d prompts x %d replies; halving", len(prompts), samples)
+        if len(prompts) > 1:
+            half = len(prompts) // 2
+            return (self.generate(prompts[:half], samples, max_new_tokens, seed)
+                    + self.generate(prompts[half:], samples, max_new_tokens, seed + 1))
+        half = samples // 2
+        first = self.generate(prompts, half, max_new_tokens, seed)
+        second = self.generate(prompts, samples - half, max_new_tokens, seed + 1)
+        return [first[0] + second[0]]
+
+    def _generate(self, prompts: Sequence[str], samples: int, max_new_tokens: int, seed: int) -> list[list[str]]:
         import torch
 
         torch.manual_seed(seed)

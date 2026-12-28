@@ -608,6 +608,18 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none. Whether the check improves is not measured yet.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2026-12-28 | E1 | Third small Kaggle run: check improved, SQL writing is the bottleneck; four changes
+- Guide set before the run: 10 or more of 20 correct pairs passed normally and 5 or more with patterns hidden → pilot; at most 1 of 20 random wrong pairs may pass in either test.
+- What happened: `--prompts 5 --check-records 20`, commit `b08a6b1`, model revision `c03e6d3`. A first attempt on one T4 stopped with GPU out of memory (step not recorded); the run was made on two T4s with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. Download in `~/AFT_artifacts/e1_smoke3/`.
+- Check results (of 20): correct pairs **16 with all examples, 16 with patterns hidden** (last run: 5); random swaps 1 and **2**; similar swaps 6 and 6. Correct-pair targets met, random-swap limit missed by one. All 3 random swaps that passed have the same answer as the correct SQL. With patterns hidden, near variants of the pattern can still be shown, so this is not a test on fully new query types.
+- Generation results: 5 prompts → 1 after the SQL filter (2 `blank_result`, 2 `wrong_column_count`) → **0 final pairs**. All three runs together: 15 prompts → 3 pairs; 1,352.3 s of generation time, about 451 s per pair, or roughly 125 h for 1,000 pairs (extrapolated from 3 pairs).
+- Cost: model time 323.9 s SQL, 28.9 s questions, 44.7 s round trip, 1,691.6 s and 1,782.6 s for the two checks; peak memory of the first GPU 12,186.2 MB allocated / 12,628.0 MB reserved.
+- Decision (user, 2026-12-28): the pilot waits. Changes: (1) the model writes only the SQL, without step-by-step reasoning (departs from OmniSQL), limit 512 tokens; (2) the one-column rule comes first, conditions use only shown values, and the prompt names the years 2100 to 2105; (3) SQL whose whole result is 1 is dropped (`result_is_one`), also from the check test; (4) when the GPU runs out of memory, the work is halved and tried again.
+- Price of change (3), measured on 1,000 random training queries: 165 return 1 (among them yes/no questions with the answer yes) and 42 are blank.
+- Next: 40 prompts without the check test, to measure pass rate and speed.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `round_trip.py`, `llm.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions

@@ -1,7 +1,7 @@
 """Filter the SQL that the model wrote (docs/SPEC.md §3, step 3). No model is called here.
 
 Checks, in order: a SQL block exists; it holds one SELECT; it runs in time after EHRSQL's rewrite;
-it returns something other than nothing, NULL or 0; it has the requested number of columns; its masked pattern has not been kept before.
+it returns something other than nothing, NULL, 0 or a single 1; it has the requested number of columns; its masked pattern has not been kept before.
 The SQL is first tidied into EHRSQL's layout. The stored SQL is the text before the rewrite, as in
 EHRSQL's own training data.
 
@@ -50,6 +50,18 @@ def is_blank_result(rows: Sequence[Sequence[object]]) -> bool:
     return all(value is None or value == 0 for row in rows for value in row)
 
 
+def is_only_one(rows: Sequence[Sequence[object]]) -> bool:
+    """Return whether the whole result is the single number 1, which unrelated queries often share."""
+    return len(rows) == 1 and len(rows[0]) == 1 and rows[0][0] == 1
+
+
+def unusable_result(rows: Sequence[Sequence[object]]) -> str | None:
+    """Return why the round-trip check could not judge a query with this result, or None."""
+    if is_blank_result(rows):
+        return "blank_result"
+    return "result_is_one" if is_only_one(rows) else None
+
+
 def check_sql(reply: str, db_path: Path, timeout_s: float) -> dict[str, Any]:
     """Check one reply. The result has ``reason`` None if the SQL passed, otherwise why it failed."""
     sql = extract_sql(reply)
@@ -63,8 +75,8 @@ def check_sql(reply: str, db_path: Path, timeout_s: float) -> dict[str, Any]:
         not_select = (result.error_message or "").startswith("Only one SELECT")
         return {"sql": sql, "reason": "not_one_select" if not_select else result.error_type}
     rows = result.rows or []
-    if is_blank_result(rows):
-        return {"sql": sql, "reason": "blank_result"}
+    if (reason := unusable_result(rows)) is not None:
+        return {"sql": sql, "reason": reason}
     return {"sql": sql, "reason": None, "row_count": len(rows), "result_columns": len(rows[0])}
 
 

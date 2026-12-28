@@ -51,6 +51,8 @@ def test_tidy(raw, tidy):
     ("select '\ud800'", "invalid_text"),
     (GENDER.format(999999), "blank_result"),
     ("select patients.dod from patients", "blank_result"),
+    ("select count(*)>0 from patients", "result_is_one"),
+    ("select patients.row_id from patients where patients.row_id <= 1", None),
     ("select count(*) from patients where patients.subject_id < 0", "blank_result"),
 ])
 def test_each_check(db_path, sql, reason):

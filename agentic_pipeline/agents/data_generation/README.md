@@ -5,9 +5,10 @@ SQL first, the SQL is run, and the model then writes the question it answers. Th
 OmniSQL's SQL and question synthesis (Li et al. 2025), written as our own code.
 
 **Status:** in development. Spec approved 2026-12-26; build steps 1 to 4 done: all code is
-written. Two small Kaggle
-runs worked, but the round-trip check rejects too many correct pairs (it passed 5 of 20). A third
-small run with an improved check comes before the pilot.
+written. Three small
+Kaggle runs worked. The round-trip check now passes 16 of 20 correct pairs, but only 3 of 15 prompts
+gave a final pair, at about 7.5 GPU minutes per pair. A 40-prompt test of a faster SQL step comes
+before the pilot.
 
 | File | Purpose | Status |
 |---|---|---|

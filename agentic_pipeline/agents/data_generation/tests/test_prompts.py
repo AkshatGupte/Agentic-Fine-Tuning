@@ -50,6 +50,7 @@ def test_sql_prompt_holds_every_part(db_path, styles, settings, records):
         assert len(item["functions"]) <= settings["prompts"]["max_functions"]
         assert ("**SQL Functions**" in text) == bool(item["functions"])
         assert "Toy question" not in text
+        assert "2100 to 2105" in text and "without an explanation" in text and "step by step" not in text
     assert seen == set(DIFFICULTIES)
 
 

@@ -66,6 +66,8 @@ functions and a few sampled rows, as in OmniSQL. Our changes:
   after the smoke run: "top N" includes ties (`dense_rank`), and only listed columns may be used. Added after the second small run: how to
   write years, months, days and relative periods.
 - Difficulty is described with EHRSQL-style features in place of OmniSQL's employee examples.
+- The model writes only the query. OmniSQL lets it reason step by step first; that took most of the
+  generation time (changed 2026-12-28). The prompt also gives the years the database covers.
 - Rows are sampled across each table with a fixed seed. OmniSQL always takes the first two.
 - Functions that make no sense in a read-only query (such as `CHANGES`) are left out.
 - The `<vital>_lower` / `<vital>_upper` placeholders are not requested. The Validation Agent
@@ -73,13 +75,15 @@ functions and a few sampled rows, as in OmniSQL. Our changes:
 
 **Step 3, SQL filter, in order.** Keep the last SQL block; one `SELECT` statement; runs within 10 s
 through `common/sql/executor.py` after EHRSQL's rewrite (`rewrite_ehrsql_sql`); returns at least one
-row, and the result is not only NULL or 0; has the requested number of columns (added after the
+row, and the result is not only NULL or 0, nor the single number 1 (added 2026-12-28); has the requested number of columns (added after the
 smoke run); one query per masked pattern. The SQL is
 tidied first: lowercase, one line, no comments or final semicolon (approved 2026-12-26). The stored
 SQL is this text before the rewrite, because that is how EHRSQL's own training SQL looks.
 
 OmniSQL keeps empty results and uses a 2 s limit. We drop empty results because the round-trip
-check cannot tell two empty answers apart. This also removes some valid "none found" queries.
+check cannot tell two empty answers apart. This also removes some valid "none found" queries. A result of just 1 is dropped because unrelated
+queries often share it. The price: 165 of 1,000 random training queries return 1, among them the
+yes/no questions with the answer yes, so generated data will hold none of those.
 
 **Step 4, questions.** Five samples per query. Six of OmniSQL's nine styles: formal, colloquial,
 imperative, interrogative, descriptive, concise. Vague, metaphorical and dialogue are left out
