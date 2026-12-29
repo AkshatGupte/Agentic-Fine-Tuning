@@ -5,10 +5,10 @@ SQL first, the SQL is run, and the model then writes the question it answers. Th
 OmniSQL's SQL and question synthesis (Li et al. 2025), written as our own code.
 
 **Status:** in development. Spec approved 2026-12-26; build steps 1 to 4 done: all code is
-written. Three small
-Kaggle runs worked. The round-trip check now passes 16 of 20 correct pairs, but only 3 of 15 prompts
-gave a final pair, at about 7.5 GPU minutes per pair. A 40-prompt test of a faster SQL step comes
-before the pilot.
+written. The
+round-trip check passes 16 of 20 correct pairs. A 40-prompt test gave only 3 final pairs, mostly
+because the model misread EHRSQL's `%y` years; that is fixed, and the test is repeated before the
+pilot.
 
 | File | Purpose | Status |
 |---|---|---|

@@ -37,15 +37,15 @@ SETTINGS_FILE = HERE / "data_generation.yaml"
 COLUMNS_FILE = HERE / "column_descriptions.yaml"
 
 CONVENTIONS = """Follow these rules of the hospital's query style:
-- Write everything in lowercase. All text values in the database are lowercase.
+- Write everything in lowercase, except the strftime formats below. All text values in the database are lowercase.
 - Write each column as table.column.
 - Use current_time for "now". Example: datetime(admissions.admittime) >= datetime(current_time,'-1 year')
-- For parts of a time, use only the strftime formats '%y' (4-digit year), '%m', '%d' and '%j'.
+- For parts of a time, use only the strftime formats '%Y' (4-digit year), '%m', '%d' and '%J' (day number).
 - The format and the value must have the same parts:
-  a year: strftime('%y',admissions.admittime) = '2104'
-  a month such as 05/2104: strftime('%y-%m',admissions.admittime) = '2104-05'
-  a day: strftime('%y-%m-%d',admissions.admittime) = '2104-05-09'
-- "Since 2104" is strftime('%y',...) >= '2104' and "until 2104" is strftime('%y',...) <= '2104'.
+  a year: strftime('%Y',admissions.admittime) = '2104'
+  a month such as 05/2104: strftime('%Y-%m',admissions.admittime) = '2104-05'
+  a day: strftime('%Y-%m-%d',admissions.admittime) = '2104-05-09'
+- "Since 2104" is strftime('%Y',...) >= '2104' and "until 2104" is strftime('%Y',...) <= '2104'.
 - "Last month" is datetime(...,'start of month') = datetime(current_time,'start of month','-1 month'). Use 'start of year' or 'start of day' in the same way.
 - subject_id is a patient, hadm_id is a hospital stay, icustay_id is an ICU stay.
 - To go from a patient to events, use nested subqueries on hadm_id or icustay_id.
@@ -88,6 +88,9 @@ def load_settings(path: Path = SETTINGS_FILE) -> dict[str, Any]:
     for name, minimum in minimums.items():
         if not isinstance(prompts.get(name), int) or prompts[name] < minimum:
             raise ValueError(f"prompts.{name} must be a whole number of at least {minimum}.")
+    years = prompts.get("years")
+    if not (isinstance(years, list) and len(years) == 2 and all(isinstance(y, int) for y in years) and years[0] <= years[1]):
+        raise ValueError("prompts.years must be [first year, last year].")
     if len(settings["functions"]) < prompts["max_functions"]:
         raise ValueError("prompts.max_functions is larger than the function list.")
     return settings
@@ -194,8 +197,18 @@ class StylePool:
         return list(islice(allowed, count))
 
 
+def standard_formats(sql: str) -> str:
+    """Return EHRSQL's SQL with SQLite's own time formats, for showing it to the model.
+
+    EHRSQL writes '%y' for a 4-digit year and '%j' for a day number and rewrites them before running.
+    A model reads '%y' as a 2-digit year ('2104' became "April 2021"). ``tidy_sql`` turns the
+    model's '%Y' and '%J' back into EHRSQL's form.
+    """
+    return sql.replace("%y", "%Y").replace("%j", "%J")
+
+
 def _sql_block(sql: str) -> str:
-    return f"```sql\n{sql.strip()}\n```"
+    return f"```sql\n{standard_formats(sql).strip()}\n```"
 
 
 def _column_rule(count: int) -> str:
@@ -211,7 +224,7 @@ class SqlPromptBuilder:
 
     def __init__(self, db_path: Path, styles: StylePool, settings: Mapping[str, Any]) -> None:
         self.schema = get_schema(db_path)
-        self.years = settings["prompts"]["years"]
+        self.first_year, self.last_year = settings["prompts"]["years"]
         self.styles = styles
         self.seed = settings["seed"]
         self.options = settings["prompts"]
@@ -227,6 +240,7 @@ class SqlPromptBuilder:
         functions = rng.sample(self.functions, rng.randint(0, self.options["max_functions"]))
         examples = self.styles.draw(rng, self.options["style_examples"])
         column_count = self.options["column_count"]
+        year = rng.randint(self.first_year, self.last_year)
 
         parts = [
             "**Task**\nWrite one new, executable SQLite query for the hospital database below.",
@@ -246,8 +260,8 @@ class SqlPromptBuilder:
             "**Requirements**\n"
             f"1. {_column_rule(column_count)} This is the most important rule. For a ranking, return only the "
             "name and keep counts and ranks inside a subquery.\n"
-            "2. The query must find something: use few conditions, and only years that the database covers "
-            f"({self.years}).\n"
+            f"2. The query must find something, so use few conditions. All data is from {self.first_year} to "
+            f"{self.last_year}. If the query needs a year, use {year}.\n"
             "3. Answer a question that hospital staff would really ask.\n"
             "4. The query must be a single select statement.",
             "**Answer**\nWrite only the query, in one ```sql code block, without an explanation.",
@@ -257,6 +271,7 @@ class SqlPromptBuilder:
             "prompt": "\n\n".join(parts),
             "difficulty": difficulty,
             "column_count": column_count,
+            "year": year,
             "functions": [function.split("(")[0] for function in functions],
             "example_ids": [record["id"] for record in examples],
         }
@@ -290,7 +305,8 @@ def build_question_prompt(
         "**Rules**\n"
         "1. Say clearly what the query returns.\n"
         "2. Include every condition, with its exact value, and any ordering or limit that changes the answer.\n"
-        "3. Say periods the way people do. Example: datetime(current_time,'-2 month') is \"2 months ago\".\n"
+        "3. Say periods the way people do. Example: datetime(current_time,'-2 month') is \"2 months ago\". "
+        "Copy years exactly as they are in the query: 2104 is the year 2104.\n"
         "4. Do not mention SQL, table names or column names.\n"
         "5. Write one question only.",
         "**Output Format**\nFirst explain the query, then write the question:\n\n"

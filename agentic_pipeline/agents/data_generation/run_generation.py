@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from agentic_pipeline.agents.data_generation import prompts as P
-from agentic_pipeline.agents.data_generation.questions import Embed, pick_question
+from agentic_pipeline.agents.data_generation.questions import Embed, parse_reply, pick_question
 from agentic_pipeline.agents.data_generation.round_trip import count_matches, draw_check_records, measure_check
 from agentic_pipeline.agents.data_generation.sql_filter import filter_sqls, reason_counts
 from agentic_pipeline.agents.validation.leakage import sql_keys
@@ -116,9 +116,10 @@ def _write_questions(
     chosen, dropped = [], []
     for item in kept:
         index = item["index"]
-        question = pick_question(replies[index], embed, P.rng_for(seed, "pick", index))
+        question = pick_question(replies[index], item["sql"], embed, P.rng_for(seed, "pick", index))
         if question is None:
-            dropped.append({"index": index, "step": "question", "reason": "no_usable_question", "sql": item["sql"]})
+            reason = "year_missing" if any(map(parse_reply, replies[index])) else "no_usable_question"
+            dropped.append({"index": index, "step": "question", "reason": reason, "sql": item["sql"]})
         else:
             chosen.append({**item, **question, "question_style": styles[index]})
     return {"kept": chosen, "dropped": dropped}

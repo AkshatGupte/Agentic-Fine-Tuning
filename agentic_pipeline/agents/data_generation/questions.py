@@ -7,7 +7,7 @@ as a function, so this file needs no model.
 A typical question can still describe its SQL wrongly; the round-trip check looks for that.
 
 Example:
-    chosen = pick_question(replies, embed, rng_for(seed, "pick", index))
+    chosen = pick_question(replies, sql, embed, rng_for(seed, "pick", index))
 """
 
 from __future__ import annotations
@@ -39,6 +39,16 @@ def parse_reply(reply: str) -> dict[str, str] | None:
     return {"question": question, "explanation": explanation}
 
 
+def sql_years(sql: str) -> set[str]:
+    """Return the years in the SQL's quoted dates, such as '2104', '2104-05' or '2104-05-09'."""
+    return set(re.findall(r"'(\d{4})(?:-\d{2})*(?: [\d:]+)?'", sql))
+
+
+def mentions_years(question: str, sql: str) -> bool:
+    """Return whether the question names every year of the SQL."""
+    return sql_years(sql) <= set(re.findall(r"(?<!\d)\d{4}(?!\d)", question))
+
+
 def _cosine_distance(a: Sequence[float], b: Sequence[float]) -> float:
     norms = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
     return 1.0 - sum(x * y for x, y in zip(a, b, strict=True)) / norms if norms else 1.0
@@ -50,9 +60,13 @@ def most_typical(vectors: Sequence[Sequence[float]]) -> int:
     return totals.index(min(totals))
 
 
-def pick_question(replies: Sequence[str], embed: Embed, rng: random.Random) -> dict[str, Any] | None:
-    """Return the chosen question, its explanation and the number of usable replies, or None."""
-    usable = [parsed for parsed in map(parse_reply, replies) if parsed is not None]
+def pick_question(replies: Sequence[str], sql: str, embed: Embed, rng: random.Random) -> dict[str, Any] | None:
+    """Return the chosen question, its explanation and the number of usable replies, or None.
+
+    A reply is usable if it is well formed and names every year of the SQL.
+    """
+    parsed_replies = [parsed for parsed in map(parse_reply, replies) if parsed is not None]
+    usable = [parsed for parsed in parsed_replies if mentions_years(parsed["question"], sql)]
     if not usable:
         return None
     if len(usable) <= 2:

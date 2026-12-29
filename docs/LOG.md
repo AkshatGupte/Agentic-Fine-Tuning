@@ -620,6 +620,17 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `round_trip.py`, `llm.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2026-12-29 | E1 | 40-prompt test: 3 final pairs; the model misreads EHRSQL's `%y`; date fixes
+- Guide set before the run: 12 or more final pairs and under 3 min per pair → pilot; 12 or more but slower → faster engine; under 12 → stronger model (such as Qwen3.5-9B).
+- What happened: `--prompts 40 --check-records 0`, commit `148291b`, two T4s. Download in `~/AFT_artifacts/e1_yield40/`.
+- Results: 40 prompts → 11 after the SQL filter (13 `blank_result`, 7 `no_such_column`, 5 `other`, 4 `wrong_column_count`) → 11 with a question → **3 after the round trip**, 1 of them with a new pattern. Model time 1,060.5 s SQL, 472.8 s questions, 984.0 s round trip: about 839 s per final pair. SQL writing took 26.5 s per prompt (46.6, 45.4 and 64.8 s in the earlier runs). Peak memory of the first GPU 11,865.8 MB allocated / 12,288.0 MB reserved.
+- Cause found (values not printed): 11 of the 13 blank queries use a year outside 2100 to 2105. All 6 kept queries that name a year got a question with another year, often as a month and a year. EHRSQL writes a 4-digit year as `'%y'`, which normally means two digits, and the question prompt did not explain it. The round trip rejected 5 of these 6 wrong questions; **one passed**, so at most 2 of the 3 final pairs are good.
+- Decision (user, 2026-12-29): fix the dates and repeat the test before trying a stronger model, which departs from the guide because the cause is in our prompts. If the repeated test gives under 12 pairs, test Qwen3.5-9B.
+- Changes: (1) prompts show `%Y` and `%J`; stored SQL keeps EHRSQL's `%y` and `%j`; (2) each SQL prompt suggests one year from 2100 to 2105; (3) a question counts only if it names every year in its SQL (`year_missing`).
+- Checks on real data (counts only): in all 2,352 `train` pairs with a year in the SQL, the question names it; all 9,318 `train` queries are unchanged after showing standard formats and tidying; the wrong final pair of this run fails the new check and the other two pass.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `questions.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions

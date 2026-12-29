@@ -67,7 +67,10 @@ functions and a few sampled rows, as in OmniSQL. Our changes:
   write years, months, days and relative periods.
 - Difficulty is described with EHRSQL-style features in place of OmniSQL's employee examples.
 - The model writes only the query. OmniSQL lets it reason step by step first; that took most of the
-  generation time (changed 2026-12-28). The prompt also gives the years the database covers.
+  generation time (changed 2026-12-28). The prompt also gives the years the database covers and
+  suggests one of them.
+- Prompts show SQLite's own time formats (`%Y`, `%J`); tidying turns them back into EHRSQL's `%y` and
+  `%j`. The model read `%y` as a 2-digit year (changed 2026-12-29).
 - Rows are sampled across each table with a fixed seed. OmniSQL always takes the first two.
 - Functions that make no sense in a read-only query (such as `CHANGES`) are left out.
 - The `<vital>_lower` / `<vital>_upper` placeholders are not requested. The Validation Agent
@@ -85,7 +88,8 @@ check cannot tell two empty answers apart. This also removes some valid "none fo
 queries often share it. The price: 165 of 1,000 random training queries return 1, among them the
 yes/no questions with the answer yes, so generated data will hold none of those.
 
-**Step 4, questions.** Five samples per query. Six of OmniSQL's nine styles: formal, colloquial,
+**Step 4, questions.** Five samples per query. A sample counts only if it names every year in the SQL
+(added 2026-12-29; true for all 2,352 `train` pairs with a year in the SQL). Six of OmniSQL's nine styles: formal, colloquial,
 imperative, interrogative, descriptive, concise. Vague, metaphorical and dialogue are left out
 because they add extra knowledge text or several turns, and EHRSQL uses single plain questions. The
 prompt includes three real training questions as style examples. The question whose embedding is

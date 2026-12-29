@@ -11,8 +11,9 @@ import yaml
 
 from agentic_pipeline.agents.data_generation.prompts import (
     CONVENTIONS, DIFFICULTIES, QUESTION_STYLES, SqlPromptBuilder, StylePool, build_question_prompt,
-    build_round_trip_prompt, load_column_descriptions, load_settings, sample_rows, table_columns, used_columns,
+    build_round_trip_prompt, load_column_descriptions, load_settings, sample_rows, standard_formats, table_columns, used_columns,
 )
+from agentic_pipeline.agents.data_generation.sql_filter import tidy_sql
 from agentic_pipeline.agents.validation.leakage import sql_keys
 from agentic_pipeline.agents.validation.run_leakage import REPO_ROOT, SFT_REPORT, SLICE_FILE
 from finetuning.harness.ehrsql_retrieval import build_store, load_store
@@ -50,7 +51,8 @@ def test_sql_prompt_holds_every_part(db_path, styles, settings, records):
         assert len(item["functions"]) <= settings["prompts"]["max_functions"]
         assert ("**SQL Functions**" in text) == bool(item["functions"])
         assert "Toy question" not in text
-        assert "2100 to 2105" in text and "without an explanation" in text and "step by step" not in text
+        assert "2100 to 2105" in text and f"use {item['year']}." in text and 2100 <= item["year"] <= 2105
+        assert "without an explanation" in text and "step by step" not in text
     assert seen == set(DIFFICULTIES)
 
 
@@ -121,7 +123,8 @@ def test_a_hidden_pattern_is_never_shown(styles, records):
     assert [record["id"] for record in shown] == ["b0", "b1", "b2", "b3"]  # a0, a1 and a2 share the pattern
 
 
-@pytest.mark.parametrize("name, value", [("style_examples", 0), ("column_count", 0), ("sample_rows", "4"), ("max_functions", 99)])
+@pytest.mark.parametrize("name, value", [("style_examples", 0), ("column_count", 0), ("sample_rows", "4"), ("max_functions", 99),
+                                         ("years", [2105, 2100]), ("years", "2100 to 2105")])
 def test_bad_settings_are_refused(tmp_path, name, value):
     settings = load_settings()
     settings["prompts"][name] = value
@@ -142,3 +145,17 @@ def test_real_style_store_leaves_out_the_slice():
     held_out = set(json.loads(SLICE_FILE.read_text(encoding="utf-8"))["slice_ids"])
     store = load_store(DATA_ROOT, SFT_REPORT, SLICE_FILE)
     assert len(store) == 8459 and not held_out & {record["id"] for record in store}
+
+
+def test_the_model_sees_standard_time_formats_and_stored_sql_keeps_ehrsql_formats(settings, db_path):
+    stored = "select strftime('%y-%m',admissions.admittime) , strftime('%j',current_time) from admissions"
+    assert "'%Y-%m'" in standard_formats(stored) and "'%J'" in standard_formats(stored)
+    assert tidy_sql(standard_formats(stored)) == stored
+    pool = StylePool([{"id": str(n), "question": f"Question {n}?", "query": stored + " limit 1" * n} for n in range(5)])
+    texts = [
+        SqlPromptBuilder(db_path, pool, settings).build(0)["prompt"],
+        build_question_prompt(stored, 0, pool, {}, settings)["prompt"],
+        build_round_trip_prompt("Question 9?", 0, "S", pool, settings)["prompt"],
+    ]
+    for text in texts:
+        assert "'%Y-%m'" in text and "%y" not in text and "%j" not in text
