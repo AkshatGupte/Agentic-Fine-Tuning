@@ -34,6 +34,12 @@ model:
   # Fixed here so the model's own defaults cannot change the sampling. Only temperature is active.
   sampling: {temperature: 0.8, top_p: 1.0, top_k: 0, repetition_penalty: 1.0}
 
+# Chosen with --model <key>. Each entry replaces parts of `model` above; the rest stays the same.
+other_models:
+  qwen3.5-9b:
+    name: Qwen/Qwen3.5-9B
+    chat_options: {enable_thinking: false}   # no reasoning text before the answer
+
 embedding_model: sentence-transformers/all-mpnet-base-v2   # same as OmniSQL; runs on the CPU
 
 # samples = replies per prompt; batch = prompts per model call (lower it if the GPU runs out of memory)

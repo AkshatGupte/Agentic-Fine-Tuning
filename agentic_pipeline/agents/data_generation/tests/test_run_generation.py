@@ -8,7 +8,7 @@ import random
 import pytest
 
 from agentic_pipeline.agents.data_generation import run_generation
-from agentic_pipeline.agents.data_generation.run_generation import _read_lines, parse_args, run
+from agentic_pipeline.agents.data_generation.run_generation import _read_lines, choose_model, parse_args, run
 
 SQLS = [
     "SELECT count(*)\nFROM patients;",
@@ -118,6 +118,28 @@ def test_half_written_line_is_generated_again(start):
     _, _, model = start("parts")
     assert model.calls == 1
     assert (parts / "generated.jsonl").read_bytes() == (whole / "generated.jsonl").read_bytes()
+
+
+def test_choosing_a_model_changes_only_the_model(settings):
+    default, other = choose_model(settings, None), choose_model(settings, "qwen3.5-9b")
+    assert default["model"] == settings["model"] and other["model"]["name"] == "Qwen/Qwen3.5-9B"
+    assert other["model"]["sampling"] == default["model"]["sampling"] and other["model"]["load_in_4bit"] is True
+    assert "other_models" not in default
+    assert {k: v for k, v in other.items() if k != "model"} == {k: v for k, v in default.items() if k != "model"}
+    with pytest.raises(ValueError, match="Unknown --model"):
+        choose_model(settings, "typo")
+
+
+def test_a_run_cannot_change_its_model(db_path, tmp_path, records, settings, monkeypatch):
+    monkeypatch.setattr(run_generation, "git_commit", lambda: "test")
+
+    def go(key):
+        return run(tmp_path / "run", db_path, records, choose_model(settings, key), 2, 0,
+                   FakeModel, lambda: embed, {"database": "hash"})
+
+    assert go("qwen3.5-9b")["settings"]["model"]["name"] == "Qwen/Qwen3.5-9B"
+    with pytest.raises(ValueError, match="other settings"):
+        go(None)
 
 
 def test_other_settings_cannot_resume_a_run(start):

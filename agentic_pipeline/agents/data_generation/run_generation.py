@@ -224,6 +224,19 @@ def run(
     return summary
 
 
+def choose_model(settings: Mapping[str, Any], key: str | None) -> dict[str, Any]:
+    """Return the settings with the chosen model in ``model``; no key keeps the default model.
+
+    The run saves these settings, so a run cannot be resumed with another model.
+    """
+    chosen = {name: value for name, value in settings.items() if name != "other_models"}
+    if key is not None:
+        if key not in settings["other_models"]:
+            raise ValueError(f"Unknown --model {key!r}; choose from {sorted(settings['other_models'])}.")
+        chosen["model"] = {**settings["model"], **settings["other_models"][key]}
+    return chosen
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--data-root", type=Path, required=True, help="EHRSQL folder with the database and train.json")
@@ -231,6 +244,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "data/generated")
     parser.add_argument("--prompts", type=int, help="Number of SQL prompts (default: pilot.prompts)")
     parser.add_argument("--check-records", type=int, help="Training pairs that test the round-trip check; 0 skips it")
+    parser.add_argument("--model", help="Key from other_models in the settings (default: the approved model)")
     parser.add_argument("--smoke", action="store_true", help=f"{SMOKE_COUNT} prompts and {SMOKE_COUNT} check records")
     args = parser.parse_args(argv)
     if Path(args.run_name).name != args.run_name or args.run_name in ("", ".", ".."):
@@ -245,7 +259,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    settings = P.load_settings()
+    settings = choose_model(P.load_settings(), args.model)
     n_prompts = settings["pilot"]["prompts"] if args.prompts is None else args.prompts
     n_check = settings["pilot"]["check_records"] if args.check_records is None else args.check_records
     if args.smoke:

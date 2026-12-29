@@ -631,6 +631,18 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `questions.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2026-12-29 | E1 | Repeated 40-prompt test: 8 final pairs; Qwen3.5-9B added as an option
+- What happened: `--prompts 40 --check-records 0`, commit `0144abf`, two T4s, same seed and settings as the previous test apart from the date fixes. Download in `~/AFT_artifacts/e1_yield40b/`.
+- Results: 40 prompts → 13 after the SQL filter (10 `blank_result`, 8 `no_such_column`, 5 `other`, 2 `result_is_one`, 1 `no_such_table`, 1 `no_sql_block`) → 13 with a question → **8 after the round trip** (5 `no_match`), all 8 with new patterns: 2 Simple, 3 Moderate, 2 Complex, 1 Highly Complex. Before the date fixes it was 3.
+- Speed: model time 1,045.4 s SQL, 467.8 s questions, 901.0 s round trip: about 302 s per final pair (839 s before), or about 84 h per 1,000 pairs. Peak memory of the first GPU 10,628.6 MB allocated / 10,988.0 MB reserved.
+- Dates: 1 of the 10 blank queries uses a year outside 2100 to 2105 (11 of 13 before).
+- Decision (user, 2026-12-29): 8 is under the guide of 12, so test Qwen3.5-9B (Apache 2.0) on the same 40 prompts. A 5-prompt test comes first, because this model has not been loaded before.
+- Changes: `--model qwen3.5-9b` in `run_generation.py`; the default stays Qwen2.5-Coder-7B. Same prompts, seeds, sampling settings and 4-bit loading; thinking is off. The saved settings name the model, so a run cannot be resumed with another one.
+- Checked in the documentation and source: transformers 5.20.2 (the version on Kaggle) includes the model. Without the optional `fla` and `causal-conv1d` packages it uses slower code; the 5-prompt test measures the speed without them.
+- Noticed, not changed: the shared loader leaves `bnb_4bit_compute_dtype` at its float32 default while the model is float16, which bitsandbytes warns is slow. The gain from changing it is not measured.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`llm.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions

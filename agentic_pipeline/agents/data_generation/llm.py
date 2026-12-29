@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from finetuning.harness.generate import _chat_prompts, load_model_and_tokenizer
+from finetuning.harness.generate import load_model_and_tokenizer
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,6 +34,7 @@ class LocalModel:
     def __init__(self, options: Mapping[str, Any]) -> None:
         self.name = options["name"]
         self.sampling = dict(options["sampling"])
+        self.chat_options = dict(options.get("chat_options", {}))
         self.model, self.tokenizer = load_model_and_tokenizer(self.name, options["load_in_4bit"])
         self.revision = cached_revision(self.name)
 
@@ -63,11 +64,16 @@ class LocalModel:
         second = self.generate(prompts, samples - half, max_new_tokens, seed + 1)
         return [first[0] + second[0]]
 
+    def _chat(self, prompt: str) -> str:
+        """Stage B's chat format for one prompt, plus the model's own options (such as thinking off)."""
+        return self.tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True, **self.chat_options)
+
     def _generate(self, prompts: Sequence[str], samples: int, max_new_tokens: int, seed: int) -> list[list[str]]:
         import torch
 
         torch.manual_seed(seed)
-        inputs = self.tokenizer(_chat_prompts(prompts, self.tokenizer), return_tensors="pt", padding=True)
+        inputs = self.tokenizer([self._chat(prompt) for prompt in prompts], return_tensors="pt", padding=True)
         inputs = {name: value.to(self.model.device) for name, value in inputs.items()}
         with torch.inference_mode():
             output = self.model.generate(

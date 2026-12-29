@@ -202,6 +202,9 @@ evaluation work the team may split later.
    **(a) Qwen2.5-Coder-7B-Instruct in 4-bit (recommended).** It ran on Kaggle in Stage A and scored
    higher than the 1.5B model there (Spider, Prompt B: 72.6% against 59.3%).
    (b) Qwen2.5-Coder-1.5B-Instruct: faster, but it scored 2.1% on EHRSQL `valid` with Prompt B.
+   **Added 2026-12-29 (user):** Qwen3.5-9B can be chosen with `--model qwen3.5-9b` (4-bit, thinking
+   off, same prompts, seeds and sampling settings) for a 40-prompt comparison. (a) stays the default
+   until the user decides from the results.
 2. **EHRSQL style.**
    **(a) Conventions block plus three training examples per prompt (recommended).**
    (b) OmniSQL's generic prompt: more variety, more clashes with our data.

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from agentic_pipeline.agents.data_generation import llm
+from agentic_pipeline.agents.data_generation.run_generation import choose_model
 
 
 class Grid(list):
@@ -26,18 +27,30 @@ class Grid(list):
 
 
 class Tokenizer:
-    chat_template = None
     pad_token_id = 0
 
+    def __init__(self):
+        self.chat_options, self.seen = [], []
+
+    def apply_chat_template(self, messages, tokenize, add_generation_prompt, **options):
+        assert tokenize is False and add_generation_prompt is True
+        self.chat_options.append(options)
+        return f"<{messages[0]['role']}>{messages[0]['content']}"
+
     def __call__(self, prompts, return_tensors, padding):
+        self.seen += prompts
         return {"input_ids": Grid([[1, 1, 1] for _ in prompts])}
 
     def batch_decode(self, rows, skip_special_tokens):
         return [f"reply {row[0]}" for row in rows]
 
 
-def test_generate_groups_replies_by_prompt_and_drops_the_prompt(monkeypatch, settings):
-    seeds, calls = [], []
+@pytest.mark.parametrize("key, name, chat_options", [
+    (None, "Qwen/Qwen2.5-Coder-7B-Instruct", {}),
+    ("qwen3.5-9b", "Qwen/Qwen3.5-9B", {"enable_thinking": False}),
+])
+def test_generate_groups_replies_by_prompt_and_drops_the_prompt(monkeypatch, settings, key, name, chat_options):
+    seeds, calls, loaded, tokenizer = [], [], [], Tokenizer()
 
     class Model:
         device = "cpu"
@@ -49,13 +62,14 @@ def test_generate_groups_replies_by_prompt_and_drops_the_prompt(monkeypatch, set
 
     monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(
         manual_seed=seeds.append, inference_mode=contextlib.nullcontext, OutOfMemoryError=MemoryError))
-    monkeypatch.setattr(llm, "load_model_and_tokenizer", lambda name, four_bit: (Model(), Tokenizer()))
+    monkeypatch.setattr(llm, "load_model_and_tokenizer", lambda *args: loaded.append(args) or (Model(), tokenizer))
     monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(
         try_to_load_from_cache=lambda name, file: f"/cache/snapshots/abc/{file}"))
-    model = llm.LocalModel(settings["model"])
+    model = llm.LocalModel(choose_model(settings, key)["model"])
     assert model.generate(["a", "b"], samples=3, max_new_tokens=9, seed=5) == [
         ["reply 100", "reply 101", "reply 102"], ["reply 103", "reply 104", "reply 105"]]
-    assert model.revision == "abc" and seeds == [5]
+    assert model.revision == "abc" and seeds == [5] and loaded == [(name, True)]
+    assert tokenizer.seen == ["<user>a", "<user>b"] and tokenizer.chat_options == [chat_options] * 2
     assert calls == [{"do_sample": True, "temperature": 0.8, "top_p": 1.0, "top_k": 0, "repetition_penalty": 1.0,
                       "num_return_sequences": 3, "max_new_tokens": 9, "pad_token_id": 0}]
 

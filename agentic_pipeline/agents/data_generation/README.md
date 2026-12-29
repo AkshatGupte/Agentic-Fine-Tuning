@@ -5,9 +5,8 @@ SQL first, the SQL is run, and the model then writes the question it answers. Th
 OmniSQL's SQL and question synthesis (Li et al. 2025), written as our own code.
 
 **Status:** in development. Spec approved 2026-12-26; build steps 1 to 4 done: all code is
-written. The
-round-trip check passes 16 of 20 correct pairs. A 40-prompt test gave only 3 final pairs, mostly
-because the model misread EHRSQL's `%y` years; that is fixed, and the test is repeated before the
+written. The round-trip check passes 16 of 20 correct pairs. A 40-prompt test gives 8 final pairs
+(3 before the year fix), under the guide of 12, so the same test is run with Qwen3.5-9B before the
 pilot.
 
 | File | Purpose | Status |
@@ -34,6 +33,9 @@ python -m agentic_pipeline.agents.data_generation.run_generation \
 python -m agentic_pipeline.agents.data_generation.run_generation \
     --data-root <ehrsql folder> --run-name pilot             # 200 prompts, 100 check records
 ```
+
+Add `--model qwen3.5-9b` to use Qwen3.5-9B instead of the default Qwen2.5-Coder-7B; use a new run
+name for each model.
 
 The same command resumes a stopped run. Output in `data/generated/<run-name>/`: `generated.jsonl`
 (pairs that passed), `dropped.jsonl` (with reasons), `summary.json` (counts only), plus the saved
