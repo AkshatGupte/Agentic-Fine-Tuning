@@ -672,6 +672,16 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none for Stage A/B.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`llm.py`, `round_trip.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2026-12-30 | E1 | float16 speed test: the same 8 pairs, about 2.5 times faster; pilot set to 300 prompts
+- What happened: `--prompts 40 --check-records 0`, commit `e1b8e33`, Qwen2.5-Coder-7B with float16 arithmetic, repair off, two T4s. Download in `~/AFT_artifacts/e1_yield40_float16/`.
+- Results: 40 prompts → 13 after the SQL filter → 13 with a question → **8 after the round trip**, with the same SQL as the 8 pairs of `yield40b`. 39 of the 40 first replies are identical.
+- Speed: model time 415.3 s SQL, 126.4 s questions, 439.7 s round trip: 981.4 s (2,414.2 s in `yield40b`), about 123 s per final pair, or about 34 h per 1,000 pairs. Peak memory of the first GPU 10,628.5 MB allocated / 11,008.0 MB reserved.
+- Decision (user, 2026-12-30): go to the pilot with 8 pairs from 40 prompts, without reaching the earlier target of 12 first. The user asked about that target; the alternative offered was to improve the SQL prompt until 12 is reached. Reason: the target stood for cost, and at this speed the time planned for 12 pairs (36 min) gives about 17.
+- Decision (user, 2026-12-30): the pilot has 300 prompts in place of 200, so that about 60 pairs are expected before the Validation Agent and the leakage filter, and 50 can be read. The pass rule does not change.
+- Limit: all 40-prompt tests use the same prompts, which are also the first 40 of the pilot. No generated pair has been read for quality yet.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`data_generation.yaml`, `README.md`, `docs/SPEC.md`), `docs/LOG.md`.
+
 ---
 
 ## Open questions

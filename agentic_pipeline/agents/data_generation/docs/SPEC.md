@@ -124,7 +124,8 @@ with the training data.
 
 ## 5. Pilot first
 
-**Pilot:** 200 SQL prompts through all seven steps. It reports the pairs left after each step, time
+**Pilot:** 300 SQL prompts through all seven steps (200 until 2026-12-30; the last test gives 8 pairs
+per 40 prompts, so 200 would leave fewer than the 50 pairs to read). It reports the pairs left after each step, time
 per step, peak GPU memory and the share of new patterns.
 
 Two checks of quality:
@@ -303,6 +304,8 @@ sets it after loading, so the frozen loader does not change.
 **Test.** The same 40 prompts, repair off, compared with `yield40b` (2,414 s of model time, 302 s per
 final pair). Replies will differ from `yield40b`, because the rounding differs. float16 can also
 overflow and produce unusable text, so the pairs are counted as well as the time.
+
+**Result (2026-12-30).** The same 8 final pairs in 981 s of model time, 123 s each. Next is the pilot.
 
 **Guide, proposed before the run:**
 

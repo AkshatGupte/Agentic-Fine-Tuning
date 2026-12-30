@@ -52,7 +52,7 @@ stages:
   round_trip: {samples: 3, max_new_tokens: 512, batch: 1}
 
 pilot:
-  prompts: 200
+  prompts: 300             # 200 in the first plan; raised so that about 50 pairs are left to read (SPEC §5)
   check_records: 100       # training pairs used to test the round-trip check (SPEC §5)
   review_pairs: 50         # final pairs written to review.csv for a person to read
   similar_from: 20         # hard test: the swapped SQL comes from the closest questions

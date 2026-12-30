@@ -8,8 +8,8 @@ OmniSQL's SQL and question synthesis (Li et al. 2025), written as our own code.
 written. The round-trip check passes 16 of 20 correct pairs. A 40-prompt test gives 8 final pairs
 (3 before the year fix), under the guide of 12. Qwen3.5-9B gives 1 on the same prompts, so
 Qwen2.5-Coder-7B stays. A repair try for failed
-queries gives no extra pairs and is switched off (SPEC §10). Next: a speed test with float16
-(SPEC §11), then the pilot.
+queries gives no extra pairs and is switched off (SPEC §10). With float16 (SPEC §11) the
+same 8 pairs take 123 s each instead of 302 s. Next: the pilot.
 
 | File | Purpose | Status |
 |---|---|---|
@@ -33,7 +33,7 @@ queries gives no extra pairs and is switched off (SPEC §10). Next: a speed test
 python -m agentic_pipeline.agents.data_generation.run_generation \
     --data-root <ehrsql folder> --run-name smoke --smoke     # 5 prompts, 5 check records
 python -m agentic_pipeline.agents.data_generation.run_generation \
-    --data-root <ehrsql folder> --run-name pilot             # 200 prompts, 100 check records
+    --data-root <ehrsql folder> --run-name pilot             # 300 prompts, 100 check records
 ```
 
 Add `--model qwen3.5-9b` to use Qwen3.5-9B instead of the default Qwen2.5-Coder-7B; use a new run
