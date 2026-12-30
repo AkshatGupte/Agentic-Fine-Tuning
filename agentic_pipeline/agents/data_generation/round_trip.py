@@ -1,7 +1,7 @@
 """Round-trip check: does the question lead the model back to the same answer? (docs/SPEC.md §3, step 5)
 
 The model writes SQL from the question alone. A pair passes if at least one attempt returns the
-same result as the original SQL under the Stage B comparison rule.
+same result as the original SQL. Row order counts only if the original SQL promises one.
 
 ``measure_check`` measures the check itself on real training pairs (SPEC §5): how often it passes a
 correct pair, and how often it passes a question whose SQL was swapped for another record's.
@@ -13,6 +13,7 @@ Example:
 from __future__ import annotations
 
 import random
+import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -39,11 +40,23 @@ def run_attempts(replies: Sequence[str], db_path: Path, timeout_s: float) -> lis
     return [None if sql is None else _run(sql, db_path, timeout_s) for sql in queries]
 
 
+def promises_order(sql: str) -> bool:
+    """Return whether the outermost query has an ORDER BY, so that its row order means something.
+
+    An ORDER BY inside brackets, as in ``dense_rank() over (order by ...)``, leaves the final row
+    order open. Stage B's ``has_order_by`` counts those too, which rejected correct "top N" pairs.
+    """
+    text, shorter = "", re.sub(r"'(?:[^']|'')*'", " ", sql)
+    while text != shorter:
+        text, shorter = shorter, re.sub(r"\([^()]*\)", " ", shorter)
+    return has_order_by(text)
+
+
 def matches(original_sql: str, original: Result, attempts: Sequence[Result | None]) -> int:
     """Count the attempts that return the original result."""
     if not original.ok:
         return 0
-    ordered = has_order_by(original_sql)
+    ordered = promises_order(original_sql)
     return sum(
         attempt is not None and attempt.ok and compare_results(original.rows or [], attempt.rows or [], ordered)
         for attempt in attempts

@@ -27,11 +27,12 @@ functions:
 
 sql_filter:
   timeout_s: 10            # same limit as the Stage B scorer (OmniSQL uses 2)
-  repair: true             # give a query that fails the filter one repair try (SPEC §10)
+  repair: false            # one repair try for a query that fails the filter (SPEC §10); gave no extra pairs
 
 model:
   name: Qwen/Qwen2.5-Coder-7B-Instruct
   load_in_4bit: true
+  compute_dtype: float16   # number format of the 4-bit layers' arithmetic; the loader's default is float32 (SPEC §11)
   # Fixed here so the model's own defaults cannot change the sampling. Only temperature is active.
   sampling: {temperature: 0.8, top_p: 1.0, top_k: 0, repetition_penalty: 1.0}
 

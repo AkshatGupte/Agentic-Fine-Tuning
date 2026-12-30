@@ -28,6 +28,21 @@ def cached_revision(name: str) -> str | None:
     return Path(path).parent.name if isinstance(path, str) else None
 
 
+def set_compute_dtype(model: Any, dtype: Any) -> None:
+    """Let every 4-bit layer of a loaded model calculate in ``dtype``.
+
+    The shared loader is frozen and leaves this at float32, which bitsandbytes warns is slow for a
+    float16 model. Its layers read ``compute_dtype`` on each call, so it can be set after loading.
+    """
+    layers = [module for module in model.modules() if hasattr(module, "compute_dtype")]
+    if not layers:
+        raise ValueError("compute_dtype is set, but the model has no 4-bit layers.")
+    for layer in layers:
+        layer.compute_dtype = dtype
+        layer.compute_type_is_set = True
+    LOGGER.info("%d 4-bit layers calculate in %s", len(layers), dtype)
+
+
 class LocalModel:
     """A Hugging Face chat model that samples several replies per prompt."""
 
@@ -36,6 +51,10 @@ class LocalModel:
         self.sampling = dict(options["sampling"])
         self.chat_options = dict(options.get("chat_options", {}))
         self.model, self.tokenizer = load_model_and_tokenizer(self.name, options["load_in_4bit"])
+        if options.get("compute_dtype"):
+            import torch
+
+            set_compute_dtype(self.model, getattr(torch, options["compute_dtype"]))
         self.revision = cached_revision(self.name)
 
     def generate(self, prompts: Sequence[str], samples: int, max_new_tokens: int, seed: int) -> list[list[str]]:

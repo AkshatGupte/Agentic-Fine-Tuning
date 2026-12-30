@@ -661,6 +661,17 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none. Whether repairs give more pairs is not measured yet.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2026-12-30 | E1 | Repair test: no extra pairs; repair off, row-order rule fixed, float16 speed test prepared
+- What happened: `--prompts 40 --check-records 0` with the repair try, commit `bfed228`, Qwen2.5-Coder-7B, two T4s. Download in `~/AFT_artifacts/e1_yield40_repair/`. All 40 first replies are identical to the last 7B test (`yield40b`).
+- Results: 40 prompts → 13 after the first try, 20 with repairs → 19 with a question (1 `year_missing`) → **8 after the round trip**, the same 8 pairs as in `yield40b`. Of 26 repairs, 7 passed the SQL filter and none became a final pair. 19 failed again: 12 `no_such_column`, 5 `blank_result`, 1 `no_such_table`, 1 `duplicate_pattern`; 3 came back unchanged.
+- Speed: model time 1,099.2 s SQL, 789.3 s repairs, 834.5 s questions, 1,408.4 s round trip: 4,131.4 s, about 516 s per pair (302 s in `yield40b`).
+- Bug found in the round-trip check: it compared row order whenever the original SQL contained `order by`, also inside `dense_rank() over (...)`, where it promises no order. It rejected 2 correct repaired pairs. With the corrected rule this run has 10 pairs; the three earlier 40-prompt runs do not change.
+- Decision (user, 2026-12-30): switch the repair try off, correct the row-order rule in E1, and test float16 arithmetic for speed on the same 40 prompts. This replaces the limit of 12 final pairs: an extra pair from repairs cost about 860 s even with the corrected rule, a first-try pair about 302 s.
+- Changes: `sql_filter.repair: false`; `promises_order` in `round_trip.py`; `model.compute_dtype: float16`, set in `llm.py` after loading. The shared loader and scorer (frozen) are unchanged. Guide for the speed test: SPEC §11.
+- Noticed, not changed: the Stage B scorer uses the same `order by` rule. 4,343 of the 8,459 training queries contain an `order by`, 2,073 of them in the outermost query. Whether this affected any Stage B score is not checked.
+- Effect on results: none for Stage A/B.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`llm.py`, `round_trip.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions

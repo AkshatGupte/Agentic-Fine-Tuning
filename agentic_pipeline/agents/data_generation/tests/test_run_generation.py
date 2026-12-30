@@ -67,7 +67,8 @@ def start(db_path, tmp_path, records, settings, monkeypatch):
     def _start(name="run", model=None, n_prompts=20, n_check=0, **changes):
         model = model or FakeModel()
         folder = tmp_path / name
-        summary = run(folder, db_path, records, {**settings, **changes}, n_prompts, n_check,
+        with_repair = {**settings, "sql_filter": {**settings["sql_filter"], "repair": True}}
+        summary = run(folder, db_path, records, {**with_repair, **changes}, n_prompts, n_check,
                       lambda: model, lambda: embed, {"database": "hash"})
         return folder, summary, model
 

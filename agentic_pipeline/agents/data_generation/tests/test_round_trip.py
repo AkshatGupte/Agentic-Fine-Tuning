@@ -6,7 +6,9 @@ import random
 
 import pytest
 
-from agentic_pipeline.agents.data_generation.round_trip import count_matches, draw_check_records, measure_check
+from agentic_pipeline.agents.data_generation.round_trip import (
+    count_matches, draw_check_records, measure_check, promises_order,
+)
 
 GENDER = "select patients.gender from patients where patients.subject_id = {}"
 COUNT = "select count(*) from patients"
@@ -30,6 +32,25 @@ def test_order_counts_only_when_the_original_orders(db_path):
     descending = [reply(ascending + " desc")]
     assert count_matches(ascending, descending, db_path, 5)["matches"] == 0
     assert count_matches("select admissions.hadm_id from admissions", descending, db_path, 5)["matches"] == 1
+
+
+@pytest.mark.parametrize("sql, expected", [
+    ("select a from t order by a", True),
+    ("select a from (select b from t) order by a desc limit 1", True),
+    ("select a from t where x in (select y from u order by count(*) desc limit 1)", False),
+    ("select a from (select a, dense_rank() over (order by count(*) desc) as r from t group by a) where r <= 3", False),
+    ("select a from t where b = 'order by :)' and c = 'it''s ('", False),
+    ("select a from t where b = '(' order by a", True),
+])
+def test_only_an_outer_order_by_promises_an_order(sql, expected):
+    assert promises_order(sql) is expected
+
+
+def test_a_ranking_matches_in_any_row_order(db_path):
+    ranking = ("select t1.hadm_id from (select admissions.hadm_id, dense_rank() over (order by admissions.hadm_id) as r "
+               "from admissions) as t1 where t1.r <= 3")
+    attempt = [reply("select admissions.hadm_id from admissions order by admissions.hadm_id desc")]
+    assert count_matches(ranking, attempt, db_path, 5)["matches"] == 1
 
 
 def test_broken_original_never_matches(db_path):

@@ -7,8 +7,9 @@ OmniSQL's SQL and question synthesis (Li et al. 2025), written as our own code.
 **Status:** in development. Spec approved 2026-12-26; build steps 1 to 4 done: all code is
 written. The round-trip check passes 16 of 20 correct pairs. A 40-prompt test gives 8 final pairs
 (3 before the year fix), under the guide of 12. Qwen3.5-9B gives 1 on the same prompts, so
-Qwen2.5-Coder-7B stays. A failed query now gets one repair try
-(SPEC §10); its effect is not measured yet. The same 40 prompts come next, then the pilot.
+Qwen2.5-Coder-7B stays. A repair try for failed
+queries gives no extra pairs and is switched off (SPEC §10). Next: a speed test with float16
+(SPEC §11), then the pilot.
 
 | File | Purpose | Status |
 |---|---|---|

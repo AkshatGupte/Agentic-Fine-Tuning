@@ -54,6 +54,10 @@ def test_generate_groups_replies_by_prompt_and_drops_the_prompt(monkeypatch, set
 
     class Model:
         device = "cpu"
+        layers = [SimpleNamespace(compute_dtype="float32"), SimpleNamespace(weight=1)]
+
+        def modules(self):
+            return self.layers
 
         def generate(self, input_ids, **options):
             calls.append(options)
@@ -61,7 +65,7 @@ def test_generate_groups_replies_by_prompt_and_drops_the_prompt(monkeypatch, set
             return Grid([[1, 1, 1, 100 + n] for n in range(total)])
 
     monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(
-        manual_seed=seeds.append, inference_mode=contextlib.nullcontext, OutOfMemoryError=MemoryError))
+        manual_seed=seeds.append, inference_mode=contextlib.nullcontext, OutOfMemoryError=MemoryError, float16="half"))
     monkeypatch.setattr(llm, "load_model_and_tokenizer", lambda *args: loaded.append(args) or (Model(), tokenizer))
     monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(
         try_to_load_from_cache=lambda name, file: f"/cache/snapshots/abc/{file}"))
@@ -69,9 +73,15 @@ def test_generate_groups_replies_by_prompt_and_drops_the_prompt(monkeypatch, set
     assert model.generate(["a", "b"], samples=3, max_new_tokens=9, seed=5) == [
         ["reply 100", "reply 101", "reply 102"], ["reply 103", "reply 104", "reply 105"]]
     assert model.revision == "abc" and seeds == [5] and loaded == [(name, True)]
+    assert Model.layers[0].compute_dtype == "half" and not hasattr(Model.layers[1], "compute_dtype")
     assert tokenizer.seen == ["<user>a", "<user>b"] and tokenizer.chat_options == [chat_options] * 2
     assert calls == [{"do_sample": True, "temperature": 0.8, "top_p": 1.0, "top_k": 0, "repetition_penalty": 1.0,
                       "num_return_sequences": 3, "max_new_tokens": 9, "pad_token_id": 0}]
+
+
+def test_compute_dtype_needs_4bit_layers():
+    with pytest.raises(ValueError, match="no 4-bit layers"):
+        llm.set_compute_dtype(SimpleNamespace(modules=lambda: [SimpleNamespace(weight=1)]), "half")
 
 
 @pytest.mark.parametrize("fits, expected_calls", [

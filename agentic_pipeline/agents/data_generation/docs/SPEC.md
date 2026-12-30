@@ -99,7 +99,8 @@ closest to the others is kept (`all-mpnet-base-v2`, as in OmniSQL).
 the model only the question, schema, conventions, required column count and the five training pairs
 with the most similar questions (BM25, as in Prompt C), and let it write SQL three times. The pair
 passes if at least one attempt returns the same result as the original SQL, using the Stage B
-comparison rule. Two limits are known:
+comparison of rows. Row order counts only if the outermost query has an `order by` (changed
+2026-12-30; Stage B's rule also counts one inside `dense_rank() over (...)`). Two limits are known:
 
 - It favours questions the model already finds easy.
 - A matching result can be a coincidence, and the model can repeat its own mistake.
@@ -233,7 +234,12 @@ evaluation work the team may split later.
 5. Kaggle smoke run and pilot (user runs), then the pilot report.
 6. Full run, only if the pilot passes.
 
-## 10. Repair try for failed SQL (approved 2026-12-30)
+## 10. Repair try for failed SQL (approved 2026-12-30; switched off after its test)
+
+**Result (2026-12-30).** 7 of 26 repaired queries passed the SQL filter and none became a final pair;
+2 would have with the corrected row-order rule of step 5. Model time rose from 2,414 s to 4,131 s.
+First tries give more pairs per hour, so the user chose to switch it off. The code stays, behind
+`sql_filter.repair`.
 
 **Why.** In the 40-prompt test with the 7B model (`yield40b`), the SQL filter dropped 27 of 40
 queries, and 26 of those held readable SQL. The model never learns what went wrong. This step tells
@@ -287,3 +293,23 @@ a stopped and resumed run gives the same files; the summary holds no SQL.
   likely good outcome is therefore the second row.
 - The model may repair an empty result by writing an easier query than its difficulty label says.
   The person reading the pairs in the pilot should watch for this.
+
+## 11. Speed test (approved 2026-12-30)
+
+**What changes.** `model.compute_dtype: float16` makes the 4-bit layers calculate in float16. The
+shared loader leaves them at float32, which bitsandbytes warns is slow for a float16 model. `llm.py`
+sets it after loading, so the frozen loader does not change.
+
+**Test.** The same 40 prompts, repair off, compared with `yield40b` (2,414 s of model time, 302 s per
+final pair). Replies will differ from `yield40b`, because the rounding differs. float16 can also
+overflow and produce unusable text, so the pairs are counted as well as the time.
+
+**Guide, proposed before the run:**
+
+| Result | Next step |
+|---|---|
+| 5 or more final pairs, 3 min or less each | pilot |
+| 5 or more final pairs, over 3 min each | faster engine, such as vLLM, or a slower pilot: the user decides |
+| under 5 final pairs | look at the replies; go back to float32 if float16 is the cause |
+
+The earlier limit of 12 pairs is dropped: a low pass rate is acceptable if each try is cheap.
