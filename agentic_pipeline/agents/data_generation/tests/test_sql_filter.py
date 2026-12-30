@@ -7,8 +7,9 @@ import sqlite3
 import pytest
 
 from agentic_pipeline.agents.data_generation.sql_filter import (
-    check_sql, extract_sql, filter_sqls, is_blank_result, reason_counts, tidy_sql,
+    check_sql, extract_sql, filter_sqls, is_blank_result, reason_counts, repair_problem, tidy_sql,
 )
+from agentic_pipeline.agents.validation.leakage import sql_keys
 
 GENDER = "select patients.gender from patients where patients.subject_id = {}"
 
@@ -94,6 +95,32 @@ def test_filter_keeps_one_query_per_pattern_and_records_every_drop(db_path, styl
     assert [(d["index"], d["reason"]) for d in dropped] == [
         (1, "duplicate_pattern"), (3, "no_such_column"), (4, "wrong_column_count")]
     assert reason_counts(dropped) == {"duplicate_pattern": 1, "no_such_column": 1, "wrong_column_count": 1}
+
+
+@pytest.mark.parametrize("sql, message", [
+    ("select patients.age from patients", "no such column: patients.age"),
+    ("select x from nowhere", "no such table: nowhere"),
+    ("select from where", "syntax error"),
+    ("select nofunction(1)", "no such function"),
+    (GENDER.format(999999), "finds nothing"),
+    ("select count(*)>0 from patients", "the number 1"),
+    ("select patients.subject_id, patients.gender from patients", "is 2, but it must be 1"),
+    ("select 1; select 2", "exactly one select"),
+    ("with recursive t(x) as (select 1 union all select x + 1 from t) select count(*) from t", "longer than 0.2 seconds"),
+    ("-- only a comment", None),
+    ("select '\ud800'", None),
+])
+def test_the_model_is_told_what_went_wrong(db_path, sql, message):
+    _, [drop] = filter_sqls([{"index": 0, "column_count": 1, "reply": reply(sql)}], db_path, 0.2, frozenset())
+    problem = repair_problem(drop, 1, 0.2)
+    assert problem is None if message is None else message in problem
+
+
+def test_a_pattern_kept_earlier_is_a_repeat(db_path):
+    item = {"index": 0, "column_count": 1, "reply": reply(GENDER.format(101))}
+    earlier = {sql_keys(GENDER.format(102))[1]}
+    kept, [drop] = filter_sqls([item], db_path, 5, frozenset(), earlier)
+    assert kept == [] and drop["reason"] == "duplicate_pattern" and repair_problem(drop, 1, 5) is None
 
 
 def test_a_failed_query_does_not_block_its_pattern(db_path):

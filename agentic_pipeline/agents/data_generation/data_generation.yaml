@@ -27,6 +27,7 @@ functions:
 
 sql_filter:
   timeout_s: 10            # same limit as the Stage B scorer (OmniSQL uses 2)
+  repair: true             # give a query that fails the filter one repair try (SPEC §10)
 
 model:
   name: Qwen/Qwen2.5-Coder-7B-Instruct
@@ -45,6 +46,7 @@ embedding_model: sentence-transformers/all-mpnet-base-v2   # same as OmniSQL; ru
 # samples = replies per prompt; batch = prompts per model call (lower it if the GPU runs out of memory)
 stages:
   sql:        {samples: 1, max_new_tokens: 512, batch: 4}
+  sql_repair: {samples: 1, max_new_tokens: 512, batch: 4}
   question:   {samples: 5, max_new_tokens: 512, batch: 2}
   round_trip: {samples: 3, max_new_tokens: 512, batch: 1}
 

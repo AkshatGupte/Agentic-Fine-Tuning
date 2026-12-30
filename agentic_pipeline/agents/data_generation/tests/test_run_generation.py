@@ -89,13 +89,14 @@ def test_full_run(start):
 
 
 def test_summary_holds_no_questions_or_sql(start):
-    folder, _, _ = start(n_check=2)
+    folder, summary, _ = start(n_check=2)
+    assert summary["repair"]["tried"]
     text = (folder / "summary.json").read_text(encoding="utf-8").lower()
     for secret in (MARKER, "from patients", "from admissions", "toy question", str(folder).lower()):
         assert secret not in text
 
 
-@pytest.mark.parametrize("stop_after", [0, 2, 5, 6, 7, 8])
+@pytest.mark.parametrize("stop_after", [0, 2, 5, 6, 7, 8, 9, 10])
 def test_resumed_run_equals_one_run(start, stop_after):
     whole, summary, model = start("whole", n_check=2)
     with pytest.raises(Stop):
@@ -161,6 +162,54 @@ def test_nothing_survives(start):
     assert (folder / "generated.jsonl").read_text() == ""
 
 
+class Repairer(FakeModel):
+    """Writes ``first`` in turn, and ``second`` in turn when asked to repair."""
+
+    def __init__(self, first, second):
+        super().__init__()
+        self.first, self.second, self.repair_prompts = iter(first), iter(second), []
+
+    def _reply(self, prompt, rng):
+        if "**Previous Query**" in prompt:
+            self.repair_prompts.append(prompt)
+            return f"```sql\n{next(self.second)}\n```"
+        if "Write one new, executable" in prompt:
+            return f"```sql\n{next(self.first)}\n```"
+        return FakeModel._reply(prompt, rng)
+
+
+def test_a_failed_query_gets_one_repair_try(start):
+    model = Repairer(["select broken", "select patients.dod from patients", SQLS[1], SQLS[1]],
+                     [SQLS[0], "select still_broken"])
+    folder, summary, _ = start(model=model, n_prompts=4)
+    assert len(model.repair_prompts) == 2  # not the repeated pattern, and no second repair
+    assert "no such column: broken" in model.repair_prompts[0] and "finds nothing" in model.repair_prompts[1]
+    assert summary["repair"] == {
+        "first_try_kept": 1, "tried": {"no_such_column": 1, "blank_result": 1},
+        "passed_sql_filter": {"no_such_column": 1}, "final_pairs": {"no_such_column": 1}}
+    assert summary["counts"]["after_sql_filter"] == 2
+    kept = {item["index"]: item for item in _read_lines(folder / "generated.jsonl")}
+    assert kept[0]["repaired_from"] == "no_such_column" and "repaired_from" not in kept[2]
+    dropped = {item["index"]: item for item in _read_lines(folder / "dropped.jsonl")}
+    assert set(dropped) == {1, 3}
+    assert (dropped[1]["reason"], dropped[1]["repaired_from"]) == ("no_such_column", "blank_result")
+    assert dropped[3]["reason"] == "duplicate_pattern" and "repaired_from" not in dropped[3]
+
+
+def test_a_first_try_query_wins_over_a_repaired_one(start):
+    model = Repairer(["select broken", SQLS[1]], [SQLS[1]])
+    folder, summary, _ = start(model=model, n_prompts=2)
+    assert [item["index"] for item in _read_lines(folder / "generated.jsonl")] == [1]
+    assert summary["dropped_by_step"]["sql_filter"] == {"duplicate_pattern": 1}
+
+
+def test_repair_can_be_switched_off(start, settings):
+    model = Repairer(["select broken", SQLS[1]], [])
+    _, summary, _ = start(model=model, n_prompts=2, sql_filter={**settings["sql_filter"], "repair": False})
+    assert summary["repair"] is None and model.repair_prompts == []
+    assert summary["dropped_by_step"]["sql_filter"] == {"no_such_column": 1}
+
+
 def test_wrong_number_of_replies_stops(start):
     class Short(FakeModel):
         def generate(self, prompts, samples, max_new_tokens, seed):
@@ -187,5 +236,5 @@ def test_bad_arguments(extra):
 
 def test_settings_file_has_every_stage(settings):
     json.dumps(settings)
-    assert set(settings["stages"]) == {"sql", "question", "round_trip"}
+    assert set(settings["stages"]) == {"sql", "sql_repair", "question", "round_trip"}
     assert all(set(stage) == {"samples", "max_new_tokens", "batch"} for stage in settings["stages"].values())

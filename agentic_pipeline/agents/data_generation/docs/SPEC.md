@@ -203,8 +203,8 @@ evaluation work the team may split later.
    higher than the 1.5B model there (Spider, Prompt B: 72.6% against 59.3%).
    (b) Qwen2.5-Coder-1.5B-Instruct: faster, but it scored 2.1% on EHRSQL `valid` with Prompt B.
    **Added 2026-12-29 (user):** Qwen3.5-9B can be chosen with `--model qwen3.5-9b` (4-bit, thinking
-   off, same prompts, seeds and sampling settings) for a 40-prompt comparison. (a) stays the default
-   until the user decides from the results.
+   off, same prompts, seeds and sampling settings) for a 40-prompt comparison.
+   **Decided 2026-12-30 (user):** (a) stays. Qwen3.5-9B gave 1 final pair from the 40 prompts, (a) gave 8.
 2. **EHRSQL style.**
    **(a) Conventions block plus three training examples per prompt (recommended).**
    (b) OmniSQL's generic prompt: more variety, more clashes with our data.
@@ -232,3 +232,58 @@ evaluation work the team may split later.
 4. Validation and leakage filter, tests.
 5. Kaggle smoke run and pilot (user runs), then the pilot report.
 6. Full run, only if the pilot passes.
+
+## 10. Repair try for failed SQL (approved 2026-12-30)
+
+**Why.** In the 40-prompt test with the 7B model (`yield40b`), the SQL filter dropped 27 of 40
+queries, and 26 of those held readable SQL. The model never learns what went wrong. This step tells
+it once and lets it try again.
+
+**Where.** Between steps 3 and 4, on Kaggle, with the same local model. It is our addition.
+
+1. Run the SQL filter as today.
+2. For each dropped query with readable SQL, build a repair prompt: the original SQL prompt, the
+   failed query and one sentence on the problem. Repeated patterns, and text that
+   SQLite cannot read, are not repaired.
+3. The model writes one new query, with the same sampling settings and token limit as step 2.
+4. The new query goes through the same SQL filter. If it fails again, it is dropped for good.
+5. Queries that passed the first time go first, so a repaired query with the same pattern is the one
+   dropped.
+
+| First problem | What the model is told |
+|---|---|
+| Unknown column or table, syntax error, other error | SQLite's error message |
+| Empty, NULL or 0 result | the query finds nothing; use fewer conditions or other listed values |
+| Result is only 1 | the answer is too general; ask for a name, a time or another value |
+| Wrong number of columns | the number found and the number required |
+| Timeout, or more than one statement | what the limit is |
+
+**Privacy.** Error messages and SQL go only to the local model and the git-ignored run folder.
+`summary.json` gains counts only: repairs tried and passed per first problem, final pairs that came
+from a repair, and repair time.
+
+**Settings and files.** `sql_filter.repair: true` and a `sql_repair` stage in `data_generation.yaml`;
+changes in `prompts.py`, `sql_filter.py`, `run_generation.py` and their tests. First-try prompts and
+seeds do not change, so the first tries can be compared with `yield40b`. No shared or Stage A/B file
+changes.
+
+**Tests (fake model).** Each problem gives the right message; a query is repaired at most once; a
+repaired query passes every filter; first-try queries win over repaired ones with the same pattern;
+a stopped and resumed run gives the same files; the summary holds no SQL.
+
+**Measuring it.** The same 40 prompts, judged by the guide set on 2026-12-29:
+
+| Final pairs | Next step |
+|---|---|
+| 12 or more, under 3 min each | pilot |
+| 12 or more, slower | work on speed |
+| under 12 | stop and bring options |
+
+**Known limits.**
+
+- Up to 26 extra model calls. At `yield40b`'s average of 26.1 s per query that is about 11 min more,
+  plus questions and round trips for the queries that are saved.
+- `yield40b` already took 2,414 s without repairs, so 12 pairs would take more than 3 min each. The
+  likely good outcome is therefore the second row.
+- The model may repair an empty result by writing an easier query than its difficulty label says.
+  The person reading the pairs in the pilot should watch for this.

@@ -643,6 +643,24 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`llm.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2026-12-30 | E1 | Qwen3.5-9B tests: 1 final pair from 40 prompts; Qwen2.5-Coder-7B stays; repair try planned
+- What happened: two runs with `--model qwen3.5-9b --check-records 0`, commit `f9465a8`, model revision `c202236`, two T4s. Prompts, filters, seed and sampling settings are the same as in the repeated 40-prompt test with the 7B model (`0144abf`). Downloads in `~/AFT_artifacts/e1_smoke_qwen35/` and `~/AFT_artifacts/e1_yield40_qwen35/`.
+- 5-prompt test: the model loads and thinking is off; 5 prompts → 0 after the SQL filter (3 `no_such_column`, 1 `blank_result`, 1 `other`). SQL time 157.7 s; peak memory of the first GPU 7,262.1 MB allocated / 7,538.0 MB reserved.
+- 40-prompt test: 40 prompts → 4 after the SQL filter (17 `no_such_column`, 8 `syntax_error`, 7 `blank_result`, 1 each `no_sql_block`, `no_such_table`, `other`, `timeout`) → 2 with a question (2 `year_missing`) → **1 after the round trip** (1 `no_match`). The 7B model gave 13 → 13 → **8**. All 4 queries that passed the SQL filter are Simple.
+- Speed: model time 1,609.9 s SQL, 172.4 s questions, 235.0 s round trip: 2,017.3 s for the one final pair (7B: about 302 s per pair). Peak memory of the first GPU 8,793.9 MB allocated / 9,006.0 MB reserved.
+- Limit: one run, with sampling settings first chosen for the 7B model. Other settings for the 9B model were not tested.
+- Decision (user, 2026-12-30): keep Qwen2.5-Coder-7B-Instruct as the generator and give a failed query one repair try. Other options offered: only make the 7B model faster; tune the 9B settings and rerun. `--model qwen3.5-9b` stays available.
+- Plan: SPEC §10, a draft that waits for approval. No code changed.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`README.md`, `docs/SPEC.md`), `docs/LOG.md`.
+
+### 2026-12-30 | E1 | Repair try for failed SQL built
+- Decision (user, 2026-12-30): SPEC §10 approved. Guide for the next 40-prompt test, unchanged: 12 or more final pairs and under 3 min per pair → pilot; 12 or more but slower → work on speed; under 12 → stop and bring options.
+- What happened: a query that fails the SQL filter goes back to the model once, with the problem named, and must then pass the same filter. New setting `sql_filter.repair` (on) and stage `sql_repair`; `summary.json` counts repairs per first problem. Tested with a fake model; not run on a GPU yet.
+- Check on real data (counts only, no model): the saved replies of the last 7B test (`yield40b`) give the same 13 kept and 27 dropped queries with the new code. 26 of the 27 would get a repair try (10 `blank_result`, 8 `no_such_column`, 5 `other`, 2 `result_is_one`, 1 `no_such_table`). The longest SQL prompt has 11,875 characters, the longest repair prompt 12,912.
+- Effect on results: none. Whether repairs give more pairs is not measured yet.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions

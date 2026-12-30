@@ -73,7 +73,8 @@ def check_sql(reply: str, db_path: Path, timeout_s: float) -> dict[str, Any]:
         return {"sql": sql, "reason": "invalid_text"}
     if not result.ok:
         not_select = (result.error_message or "").startswith("Only one SELECT")
-        return {"sql": sql, "reason": "not_one_select" if not_select else result.error_type}
+        return {"sql": sql, "reason": "not_one_select" if not_select else result.error_type,
+                "error": result.error_message}
     rows = result.rows or []
     if (reason := unusable_result(rows)) is not None:
         return {"sql": sql, "reason": reason}
@@ -85,15 +86,18 @@ def filter_sqls(
     db_path: Path,
     timeout_s: float,
     training_patterns: Collection[SqlKey],
+    kept_patterns: Collection[SqlKey] = (),
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return ``(kept, dropped)`` for prompt items that carry the model's ``reply``.
 
     Kept items lose the prompt and reply and gain ``sql``, ``row_count``, ``result_columns`` and
-    ``new_pattern`` (no training record has this pattern). The first query of a pattern is kept.
+    ``new_pattern`` (no training record has this pattern). The first query of a pattern is kept,
+    unless ``kept_patterns`` (from an earlier call) already holds the pattern. Dropped items also have
+    SQLite's ``error`` or the ``result_columns``, for the repair try.
     """
     kept: list[dict[str, Any]] = []
     dropped: list[dict[str, Any]] = []
-    seen: set[SqlKey] = set()
+    seen: set[SqlKey] = set(kept_patterns)
     for item in items:
         outcome = check_sql(item["reply"], db_path, timeout_s)
         reason, pattern = outcome.pop("reason"), None
@@ -107,12 +111,30 @@ def filter_sqls(
         if reason is None and pattern in seen:
             reason = "duplicate_pattern"
         if reason is not None:
-            dropped.append({"index": item["index"], "step": STEP, "reason": reason, "sql": outcome["sql"]})
+            details = {key: outcome[key] for key in ("error", "result_columns") if key in outcome}
+            dropped.append({"index": item["index"], "step": STEP, "reason": reason, "sql": outcome["sql"], **details})
             continue
         seen.add(pattern)
         details = {key: value for key, value in item.items() if key not in ("prompt", "reply")}
         kept.append({**details, **outcome, "new_pattern": pattern not in training_patterns})
     return kept, dropped
+
+
+def repair_problem(drop: Mapping[str, Any], column_count: int, timeout_s: float) -> str | None:
+    """Return what to tell the model about a dropped query, or None if it gets no repair try."""
+    reason = drop["reason"]
+    if reason in ("no_such_column", "no_such_table", "syntax_error", "other"):
+        return f"SQLite could not run it. Error message: {drop['error']}"
+    return {
+        "blank_result": "It runs, but it finds nothing: the result is empty, null or 0. Use fewer conditions, or "
+                        "other values from the sample rows and style examples.",
+        "result_is_one": "It runs, but the whole result is the number 1, which is too general. Ask for a name, a time "
+                         "or another value.",
+        "wrong_column_count": f"The number of columns in its result is {drop.get('result_columns')}, but it must be "
+                              f"{column_count}.",
+        "timeout": f"It was stopped because it ran longer than {timeout_s:g} seconds. Write a query that needs less work.",
+        "not_one_select": "It is not a single select statement. Write exactly one select statement and nothing else.",
+    }.get(reason)
 
 
 def reason_counts(dropped: Iterable[Mapping[str, Any]]) -> dict[str, int]:

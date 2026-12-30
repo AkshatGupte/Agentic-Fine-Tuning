@@ -19,12 +19,12 @@ import os
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Any, Callable, Mapping, Protocol, Sequence
+from typing import Any, Callable, Collection, Mapping, Protocol, Sequence
 
 from agentic_pipeline.agents.data_generation import prompts as P
 from agentic_pipeline.agents.data_generation.questions import Embed, parse_reply, pick_question
 from agentic_pipeline.agents.data_generation.round_trip import count_matches, draw_check_records, measure_check
-from agentic_pipeline.agents.data_generation.sql_filter import filter_sqls, reason_counts
+from agentic_pipeline.agents.data_generation.sql_filter import filter_sqls, reason_counts, repair_problem
 from agentic_pipeline.agents.validation.leakage import sql_keys
 from agentic_pipeline.agents.validation.run_leakage import REPO_ROOT, SFT_REPORT, SLICE_FILE, git_commit, sha256
 from common.datasets.ehrsql import _split_path, database_path
@@ -109,6 +109,46 @@ def _seconds(path: Path) -> float:
     return round(sum(line["seconds"] for line in _read_lines(path)), 1)
 
 
+def _repaired_counts(items: Sequence[Item]) -> dict[str, int]:
+    """Count repaired items per first reason."""
+    return dict(Counter(item["repaired_from"] for item in items if "repaired_from" in item))
+
+
+def _repair_sql(
+    run_dir: Path, items: Sequence[Item], first: Mapping[str, list[Item]], model: Model, settings: Mapping[str, Any],
+    db_path: Path, training_patterns: Collection[Any],
+) -> tuple[dict[str, list[Item]], dict[str, Any]]:
+    """Give each failed query one repair try (SPEC §10); return all kept and dropped queries, and counts.
+
+    First-try queries come first, so they win over a repaired query with the same pattern. A repaired
+    item, kept or dropped, has the first reason in ``repaired_from``.
+    """
+    timeout_s = settings["sql_filter"]["timeout_s"]
+    first_reason, repair_items = {}, []
+    for drop in first["dropped"]:
+        item = items[drop["index"]]
+        problem = repair_problem(drop, item["column_count"], timeout_s)
+        if problem is not None:
+            first_reason[drop["index"]] = drop["reason"]
+            repair_items.append(P.build_repair_prompt(item, drop["sql"], problem))
+    replies = model_replies(run_dir / "replies_sql_repair.jsonl", repair_items, model,
+                            settings["stages"]["sql_repair"], settings["seed"], "sql_repair")
+
+    def filter_step() -> dict[str, list[Item]]:
+        with_reply = [{**item, "reply": replies[item["index"]][0], "repaired_from": first_reason[item["index"]]}
+                      for item in repair_items]
+        kept, dropped = filter_sqls(with_reply, db_path, timeout_s, training_patterns,
+                                    {sql_keys(query["sql"])[1] for query in first["kept"]})
+        return {"kept": kept,
+                "dropped": [{**drop, "repaired_from": first_reason[drop["index"]]} for drop in dropped]}
+
+    repaired = saved(run_dir / "step3_repair.json", filter_step)
+    not_tried = [drop for drop in first["dropped"] if drop["index"] not in first_reason]
+    queries = {"kept": first["kept"] + repaired["kept"], "dropped": not_tried + repaired["dropped"]}
+    return queries, {"first_try_kept": len(first["kept"]), "tried": dict(Counter(first_reason.values())),
+                     "passed_sql_filter": _repaired_counts(repaired["kept"])}
+
+
 def _write_questions(
     kept: Sequence[Item], replies: Mapping[int, Sequence[str]], styles: Mapping[int, str], embed: Embed, seed: int
 ) -> dict[str, list[Item]]:
@@ -166,7 +206,9 @@ def run(
         kept, dropped = filter_sqls(with_reply, db_path, timeout_s, styles.patterns)
         return {"kept": kept, "dropped": dropped}
 
-    queries = saved(run_dir / "step3_sql.json", filter_step)
+    queries, repair = saved(run_dir / "step3_sql.json", filter_step), None
+    if settings["sql_filter"]["repair"]:
+        queries, repair = _repair_sql(run_dir, items, queries, model, settings, db_path, styles.patterns)
 
     descriptions = P.load_column_descriptions()
     question_items = [P.build_question_prompt(q["sql"], q["index"], styles, descriptions, settings) for q in queries["kept"]]
@@ -198,6 +240,8 @@ def run(
                                 lambda: measure_check(check_items, check_replies, db_path, timeout_s))
             check_seconds[f"check_{name}"] = _seconds(file)
 
+    if repair is not None:
+        repair["final_pairs"] = _repaired_counts(final["kept"])
     dropped = queries["dropped"] + pairs["dropped"] + final["dropped"]
     _write(run_dir / "generated.jsonl", _lines(final["kept"]))
     _write(run_dir / "dropped.jsonl", _lines(dropped))
@@ -210,11 +254,13 @@ def run(
                    "after_question": len(pairs["kept"]), "after_round_trip": len(final["kept"])},
         "dropped_by_step": {step: reason_counts([d for d in dropped if d["step"] == step])
                             for step in ("sql_filter", "question", "round_trip")},
+        "repair": repair,
         "kept_new_pattern": sum(pair["new_pattern"] for pair in final["kept"]),
         "kept_by_difficulty": dict(Counter(pair["difficulty"] for pair in final["kept"])),
         "kept_by_result_columns": {str(k): v for k, v in Counter(p["result_columns"] for p in final["kept"]).items()},
         "round_trip_test": check,
-        "model_seconds": {"sql": _seconds(sql_file), "question": _seconds(question_file),
+        "model_seconds": {"sql": _seconds(sql_file), "sql_repair": _seconds(run_dir / "replies_sql_repair.jsonl"),
+                          "question": _seconds(question_file),
                           "round_trip": _seconds(trip_file), **check_seconds},
         "gpu": gpu_info(),
         "peak_gpu_memory_mb_this_session": peak_gpu_memory_mb(),
@@ -275,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         args.output_dir / args.run_name, db_path, records, settings, n_prompts, n_check,
         lambda: LocalModel(settings["model"]), lambda: Embedder(settings["embedding_model"]), inputs,
     )
-    shown = ("counts", "dropped_by_step", "kept_new_pattern", "round_trip_test", "model_seconds",
+    shown = ("counts", "repair", "dropped_by_step", "kept_new_pattern", "round_trip_test", "model_seconds",
              "peak_gpu_memory_mb_this_session")
     print(json.dumps({key: summary[key] for key in shown}, indent=2))
     return 0

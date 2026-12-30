@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from agentic_pipeline.agents.data_generation.prompts import (
+    SQL_ANSWER, build_repair_prompt,
     CONVENTIONS, DIFFICULTIES, QUESTION_STYLES, SqlPromptBuilder, StylePool, build_question_prompt,
     build_round_trip_prompt, load_column_descriptions, load_settings, sample_rows, standard_formats, table_columns, used_columns,
 )
@@ -159,3 +160,13 @@ def test_the_model_sees_standard_time_formats_and_stored_sql_keeps_ehrsql_format
     ]
     for text in texts:
         assert "'%Y-%m'" in text and "%y" not in text and "%j" not in text
+
+
+def test_repair_prompt_keeps_the_task_and_adds_the_failed_query(db_path, styles, settings):
+    item = SqlPromptBuilder(db_path, styles, settings).build(0)
+    repair = build_repair_prompt(item, "select strftime('%y',x) from t", "It finds nothing.")
+    task = item["prompt"].removesuffix(SQL_ANSWER)
+    assert repair["prompt"].startswith(task) and repair["prompt"].endswith(SQL_ANSWER)
+    assert repair["prompt"].count("**Answer**") == 1
+    assert "strftime('%Y',x)" in repair["prompt"] and "It finds nothing." in repair["prompt"]
+    assert {k: v for k, v in repair.items() if k != "prompt"} == {k: v for k, v in item.items() if k != "prompt"}

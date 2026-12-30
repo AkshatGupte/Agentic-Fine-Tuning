@@ -69,6 +69,8 @@ DIFFICULTIES: dict[str, str] = {
 - Uses several conditions on time, stay or event type.""",
 }
 
+SQL_ANSWER = "**Answer**\nWrite only the query, in one ```sql code block, without an explanation."
+
 # Six of OmniSQL's nine styles (SPEC §3, step 4).
 QUESTION_STYLES: dict[str, str] = {
     "Formal": "Uses standard grammar and a neutral, professional tone.",
@@ -264,7 +266,7 @@ class SqlPromptBuilder:
             f"{self.last_year}. If the query needs a year, use {year}.\n"
             "3. Answer a question that hospital staff would really ask.\n"
             "4. The query must be a single select statement.",
-            "**Answer**\nWrite only the query, in one ```sql code block, without an explanation.",
+            SQL_ANSWER,
         ]
         return {
             "index": index,
@@ -275,6 +277,19 @@ class SqlPromptBuilder:
             "functions": [function.split("(")[0] for function in functions],
             "example_ids": [record["id"] for record in examples],
         }
+
+
+def build_repair_prompt(item: Mapping[str, Any], sql: str, problem: str) -> dict[str, Any]:
+    """Repair try (SPEC §10): the item's SQL prompt again, with the failed query and what went wrong."""
+    prompt = "\n\n".join([
+        item["prompt"].removesuffix(SQL_ANSWER).rstrip(),
+        f"**Previous Query**\nThis query was written for the task above, but it failed.\n\n{_sql_block(sql)}",
+        f"**Problem**\n{problem}",
+        "**Repair**\nWrite a corrected query that solves this problem and still meets the difficulty and every "
+        "requirement above.",
+        SQL_ANSWER,
+    ])
+    return {**item, "prompt": prompt}
 
 
 def used_columns(sql: str, descriptions: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
