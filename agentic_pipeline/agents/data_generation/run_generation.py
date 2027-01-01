@@ -124,9 +124,9 @@ def _repair_sql(
     item, kept or dropped, has the first reason in ``repaired_from``.
     """
     timeout_s = settings["sql_filter"]["timeout_s"]
-    first_reason, repair_items = {}, []
+    first_reason, repair_items, by_index = {}, [], {item["index"]: item for item in items}
     for drop in first["dropped"]:
-        item = items[drop["index"]]
+        item = by_index[drop["index"]]
         problem = repair_problem(drop, item["column_count"], timeout_s)
         if problem is not None:
             first_reason[drop["index"]] = drop["reason"]
@@ -175,19 +175,22 @@ def _round_trip(
         if result["matches"]:
             kept.append({**pair, "round_trip": result})
         else:
-            dropped.append({"index": pair["index"], "step": "round_trip", "reason": "no_match" if result["ran"]
-                            else "no_attempt_ran", "sql": pair["sql"], "question": pair["question"]})
+            dropped.append({"index": pair["index"], "step": "round_trip", "reason": "conditions_differ"
+                            if result["same_answer"] else "no_match" if result["ran"] else "no_attempt_ran", "sql": pair["sql"], "question": pair["question"]})
     return {"kept": kept, "dropped": dropped}
 
 
 def run(
     run_dir: Path, db_path: Path, records: Sequence[Mapping[str, Any]], settings: Mapping[str, Any],
     n_prompts: int, n_check: int, load_model: Callable[[], Model], load_embedder: Callable[[], Embed],
-    inputs: Mapping[str, str],
+    inputs: Mapping[str, str], first_prompt: int = 0,
 ) -> dict[str, Any]:
-    """Run or resume all steps in ``run_dir`` and return the summary."""
+    """Run or resume all steps in ``run_dir`` and return the summary.
+
+    The run uses the prompts ``first_prompt`` to ``first_prompt + n_prompts - 1``.
+    """
     run_dir.mkdir(parents=True, exist_ok=True)
-    plan = {"n_prompts": n_prompts, "n_check": n_check, "settings": settings, "inputs": dict(inputs)}
+    plan = {"first_prompt": first_prompt, "n_prompts": n_prompts, "n_check": n_check, "settings": settings, "inputs": dict(inputs)}
     if saved(run_dir / "plan.json", lambda: plan) != json.loads(json.dumps(plan)):
         raise ValueError(f"{run_dir} belongs to a run with other settings or inputs; use a new --run-name.")
 
@@ -197,7 +200,7 @@ def run(
     styles = P.StylePool(records)
 
     builder = P.SqlPromptBuilder(db_path, styles, settings)
-    items = [builder.build(index) for index in range(n_prompts)]
+    items = [builder.build(index) for index in range(first_prompt, first_prompt + n_prompts)]
     sql_file = run_dir / "replies_sql.jsonl"
     replies = model_replies(sql_file, items, model, stages["sql"], seed, "sql")
 
@@ -289,6 +292,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--run-name", required=True, help="Folder name of this run")
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "data/generated")
     parser.add_argument("--prompts", type=int, help="Number of SQL prompts (default: pilot.prompts)")
+    parser.add_argument("--first-prompt", type=int, default=0, help="Number of the first prompt (default: 0)")
     parser.add_argument("--check-records", type=int, help="Training pairs that test the round-trip check; 0 skips it")
     parser.add_argument("--model", help="Key from other_models in the settings (default: the approved model)")
     parser.add_argument("--smoke", action="store_true", help=f"{SMOKE_COUNT} prompts and {SMOKE_COUNT} check records")
@@ -297,6 +301,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--run-name must be a plain folder name")
     if args.prompts is not None and args.prompts < 1:
         parser.error("--prompts must be at least 1")
+    if args.first_prompt < 0:
+        parser.error("--first-prompt must be 0 or more")
     if args.check_records is not None and (args.check_records < 0 or args.check_records == 1):
         parser.error("--check-records must be 0, or at least 2")
     return args
@@ -320,6 +326,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = run(
         args.output_dir / args.run_name, db_path, records, settings, n_prompts, n_check,
         lambda: LocalModel(settings["model"]), lambda: Embedder(settings["embedding_model"]), inputs,
+        args.first_prompt,
     )
     shown = ("counts", "repair", "dropped_by_step", "kept_new_pattern", "round_trip_test", "model_seconds",
              "peak_gpu_memory_mb_this_session")

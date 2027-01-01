@@ -7,7 +7,7 @@ import random
 import pytest
 
 from agentic_pipeline.agents.data_generation.round_trip import (
-    count_matches, draw_check_records, measure_check, promises_order,
+    conditions, count_matches, draw_check_records, measure_check, promises_order,
 )
 
 GENDER = "select patients.gender from patients where patients.subject_id = {}"
@@ -20,7 +20,7 @@ def reply(sql: str) -> str:
 
 def test_one_matching_attempt_is_enough(db_path):
     replies = ["no sql here", reply("select broken"), reply("select count(patients.row_id) from patients")]
-    assert count_matches(COUNT, replies, db_path, 5) == {"attempts": 3, "ran": 1, "matches": 1}
+    assert count_matches(COUNT, replies, db_path, 5) == {"attempts": 3, "ran": 1, "same_answer": 1, "matches": 1}
 
 
 def test_other_answers_do_not_match(db_path):
@@ -46,10 +46,36 @@ def test_only_an_outer_order_by_promises_an_order(sql, expected):
     assert promises_order(sql) is expected
 
 
+def test_the_same_answer_with_other_conditions_does_not_match(db_path):
+    sql = "select count(*) from patients where patients.gender = 'f' and patients.subject_id >= 100"
+    fewer = reply("select count(*) from patients where patients.subject_id >= 100")
+    same = reply("select count(patients.row_id) from patients where subject_id >= 100 and gender = 'f'")
+    assert count_matches(sql, [fewer, fewer], db_path, 5) == {"attempts": 2, "ran": 2, "same_answer": 2, "matches": 0}
+    assert count_matches(sql, [fewer, same], db_path, 5)["matches"] == 1
+
+
+@pytest.mark.parametrize("one, other, same", [
+    ("select a from t where b = 1 and c = 'x'", "select a from t as u where u.c = 'x' and u.b = 1", True),
+    ("select a from t where b = 1", "select a from t where b = 2", False),
+    ("select a from t where b > 1", "select a from t where b < 1", False),
+    ("select a from t where b is null", "select a from t", False),
+    ("select a from t where b is null", "select a from t where b is not null", False),
+    ("select a from t where b in (select b from u where c = 1)", "select a from t join u on t.b = u.b where u.c = 1", True),
+    ("select a from t where b >= datetime(current_time,'-1 year')", "select a from t where b >= datetime(current_time,'-2 year')", False),
+    ("select a from t where b = 1 group by a having count(*) > 2", "select a from t where b = 1 group by a", False),
+])
+def test_conditions(one, other, same):
+    assert (conditions(one) == conditions(other)) is same
+
+
+def test_unreadable_sql_has_no_conditions():
+    assert conditions("select from where ((") is None
+
+
 def test_a_ranking_matches_in_any_row_order(db_path):
     ranking = ("select t1.hadm_id from (select admissions.hadm_id, dense_rank() over (order by admissions.hadm_id) as r "
                "from admissions) as t1 where t1.r <= 3")
-    attempt = [reply("select admissions.hadm_id from admissions order by admissions.hadm_id desc")]
+    attempt = [reply(ranking + " order by t1.hadm_id desc")]
     assert count_matches(ranking, attempt, db_path, 5)["matches"] == 1
 
 

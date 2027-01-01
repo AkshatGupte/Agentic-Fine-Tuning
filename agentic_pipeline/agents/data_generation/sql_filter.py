@@ -1,7 +1,8 @@
 """Filter the SQL that the model wrote (docs/SPEC.md §3, step 3). No model is called here.
 
 Checks, in order: a SQL block exists; it holds one SELECT; it runs in time after EHRSQL's rewrite;
-it returns something other than nothing, NULL, 0 or a single 1; it has the requested number of columns; its masked pattern has not been kept before.
+it returns something other than nothing, NULL, 0 or a single 1; it has the requested number of columns; a query on two lists of
+events names an event (SPEC §12); its masked pattern has not been kept before.
 The SQL is first tidied into EHRSQL's layout. The stored SQL is the text before the rewrite, as in
 EHRSQL's own training data.
 
@@ -16,13 +17,16 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Collection, Iterable, Mapping, Sequence
 
-from sqlglot.errors import TokenError
+from sqlglot import exp, parse_one
+from sqlglot.errors import SqlglotError, TokenError
 
 from agentic_pipeline.agents.validation.leakage import SqlKey, sql_keys
 from common.sql.executor import run_sql
 from finetuning.harness.ehrsql_rewrite import rewrite_ehrsql_sql
 
 STEP = "sql_filter"
+# Columns with the names of diagnoses, procedures, lab tests, items and drugs.
+EVENT_NAMES = frozenset({"short_title", "long_title", "label", "drug"})
 # A block holds no other code mark, so a doubled opening mark ("```sql ... ```sql") starts at the second.
 _SQL_BLOCK = re.compile(r"```sql\b((?:(?!```).)*)```(?!sql\b)", re.DOTALL | re.IGNORECASE)
 
@@ -60,6 +64,28 @@ def unusable_result(rows: Sequence[Sequence[object]]) -> str | None:
     if is_blank_result(rows):
         return "blank_result"
     return "result_is_one" if is_only_one(rows) else None
+
+
+def lacks_named_event(sql: str) -> bool:
+    """Return whether the SQL joins two lists of events and neither names an event.
+
+    EHRSQL asks "which drugs follow diagnosis X?"; the model copies that shape and leaves out X.
+    """
+    try:
+        tree = parse_one(sql, read="sqlite")
+    except SqlglotError:
+        return False
+    for select in tree.find_all(exp.Select):
+        # sqlglot names the FROM part "from" or "from_", depending on its version.
+        sources = [select.args.get("from") or select.args.get("from_"), *(select.args.get("joins") or [])]
+        lists = [source.this for source in sources if source is not None and isinstance(source.this, exp.Subquery)]
+        if len(lists) >= 2 and not any(
+            any(column.name.lower() in EVENT_NAMES for column in test.find_all(exp.Column))
+            and any(literal.is_string for literal in test.find_all(exp.Literal))
+            for part in lists for where in part.find_all(exp.Where) for test in where.find_all(exp.EQ, exp.In, exp.Like)
+        ):
+            return True
+    return False
 
 
 def check_sql(reply: str, db_path: Path, timeout_s: float) -> dict[str, Any]:
@@ -103,6 +129,8 @@ def filter_sqls(
         reason, pattern = outcome.pop("reason"), None
         if reason is None and outcome["result_columns"] != item["column_count"]:
             reason = "wrong_column_count"
+        if reason is None and lacks_named_event(outcome["sql"]):
+            reason = "no_named_event"
         if reason is None:
             try:
                 pattern = sql_keys(outcome["sql"])[1]

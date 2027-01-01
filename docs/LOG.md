@@ -682,6 +682,25 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`data_generation.yaml`, `README.md`, `docs/SPEC.md`), `docs/LOG.md`.
 
+### 2027-01-01 | E1 | First pilot failed (30 of 50 pairs match); stricter checks planned
+- What happened: 300 prompts and 100 check records, commit `6c827c7`, Qwen2.5-Coder-7B with float16, two T4s; then `run_filter.py` locally. Download in `~/AFT_artifacts/e1_pilot/`; filtered copy in `data/generated/pilot/` (git-ignored).
+- Results: 300 prompts → 118 after the SQL filter (76 `blank_result`, 52 `no_such_column`, 22 `other`, 11 `duplicate_pattern`, 21 for other reasons) → 114 with a question → 64 after the round trip → 64 accepted by the Validation Agent → **56 final pairs** (dropped: 5 `train_sql`, 1 `valid_sql`, 2 `generated_question`). 53 have new patterns; 18 Simple, 14 Moderate, 13 Complex, 11 Highly Complex.
+- **Human reading (user): 30 of 50 match, 45 were needed: the pilot fails.** Simple 13/15, Moderate 6/11, Complex 5/13, Highly Complex 6/11. Reasons for the 20 wrong pairs: 13 missing or wrong condition, 6 SQL nobody would ask for, 1 asks for something else.
+- Test of the round-trip check: random wrong pairs 0/100 accepted in both tests (limit 5): passed. Correct pairs 89/100 with all examples, 80/100 with patterns hidden; similar wrong pairs 10/98 and 8/98.
+- Speed: model time 3,406.5 s SQL, 1,244.0 s questions, 4,136.8 s round trip (about 157 s per final pair), 4,497.8 s and 4,539.4 s for the two check tests. Peak memory of the first GPU 14,001.2 MB allocated / 14,448.0 MB reserved.
+- Cause: the round trip compares answers only. In 11 of the 20 wrong pairs all three attempts gave the same answer as the original SQL.
+- Decision (user, 2027-01-01): add a stricter check, chosen over a better question prompt and over keeping Simple queries only. Draft in SPEC §12: compare the conditions as well, and drop "what follows X" queries without X. On the 50 read pairs this keeps 20, 19 of them correct; the checks were chosen with the same pairs, so a second pilot on new prompts must confirm it.
+- Effect on results: none. No generated pair is used for training.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`README.md`, `docs/SPEC.md`), `docs/LOG.md`.
+
+### 2027-01-01 | E1 | Stricter checks built; second pilot prepared
+- Decision (user, 2027-01-01): SPEC §12 approved.
+- What happened: the round trip now needs the same answer and the same conditions (`conditions_differ`); queries that join two lists of events without naming one are dropped (`no_named_event`); `--first-prompt` starts a run at a later prompt. Tested with a fake model; no new GPU run.
+- Check on saved data with the final code (counts only): of the 50 read pairs, 20 are kept and 19 of them are correct. Of the 100 check records, correct pairs accepted 82 (pattern hidden: 64), random wrong pairs 0 (0), similar wrong pairs 3 of 98 (2 of 98). Same numbers as in the spec.
+- Next: second pilot, 700 new prompts (300 to 999) without check records. Pass: at least 90% of the read pairs are correct.
+- Effect on results: none.
+- Files changed: `agentic_pipeline/agents/data_generation/` (`round_trip.py`, `sql_filter.py`, `run_generation.py`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
+
 ---
 
 ## Open questions

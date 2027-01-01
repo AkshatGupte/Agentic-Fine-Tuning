@@ -64,12 +64,12 @@ def embed(texts):
 def start(db_path, tmp_path, records, settings, monkeypatch):
     monkeypatch.setattr(run_generation, "git_commit", lambda: "test")
 
-    def _start(name="run", model=None, n_prompts=20, n_check=0, **changes):
+    def _start(name="run", model=None, n_prompts=20, n_check=0, first_prompt=0, **changes):
         model = model or FakeModel()
         folder = tmp_path / name
         with_repair = {**settings, "sql_filter": {**settings["sql_filter"], "repair": True}}
         summary = run(folder, db_path, records, {**with_repair, **changes}, n_prompts, n_check,
-                      lambda: model, lambda: embed, {"database": "hash"})
+                      lambda: model, lambda: embed, {"database": "hash"}, first_prompt)
         return folder, summary, model
 
     return _start
@@ -81,7 +81,7 @@ def test_full_run(start):
     assert {item["sql"] for item in kept} == {"select count(*) from patients", SQLS[1]}  # tidied text
     for item in kept:
         assert item["question"].startswith(MARKER) and item["new_pattern"] is True
-        assert item["usable_questions"] == 5 and item["round_trip"] == {"attempts": 3, "ran": 3, "matches": 3}
+        assert item["usable_questions"] == 5 and item["round_trip"] == {"attempts": 3, "ran": 3, "same_answer": 3, "matches": 3}
         assert item["result_columns"] == 1 and item["example_ids"] and item["difficulty"]
     assert summary["counts"] == {"prompts": 20, "after_sql_filter": 3, "after_question": 3, "after_round_trip": 2}
     assert len(kept) + len(dropped) == 20 and {item["index"] for item in kept + dropped} == set(range(20))
@@ -204,6 +204,29 @@ def test_a_first_try_query_wins_over_a_repaired_one(start):
     assert summary["dropped_by_step"]["sql_filter"] == {"duplicate_pattern": 1}
 
 
+def test_a_run_can_start_at_a_later_prompt(start):
+    model = Repairer(["select broken", SQLS[1]], [SQLS[0]])
+    folder, summary, _ = start(model=model, n_prompts=2, first_prompt=300)
+    assert {item["index"] for item in _read_lines(folder / "generated.jsonl")} == {300, 301}
+    assert summary["first_prompt"] == 300 and summary["counts"]["prompts"] == 2
+    with pytest.raises(ValueError, match="other settings"):
+        start(n_prompts=2)
+
+
+def test_a_question_that_loses_a_condition_is_dropped(start):
+    sql = "select count(*) from admissions where admissions.hadm_id > 1"  # true for every stay
+
+    class Forgetful(FakeModel):
+        @staticmethod
+        def _reply(prompt, rng):
+            if "Write the question" in prompt:
+                return f"[EXPLANATION-START]\nx\n[EXPLANATION-END]\n[QUESTION-START]\n{MARKER} 1?\n[QUESTION-END]"
+            return f"```sql\n{SQLS[1] if 'that answers' in prompt else sql}\n```"
+
+    _, summary, _ = start(model=Forgetful(), n_prompts=1)
+    assert summary["dropped_by_step"]["round_trip"] == {"conditions_differ": 1}
+
+
 def test_repair_can_be_switched_off(start, settings):
     model = Repairer(["select broken", SQLS[1]], [])
     _, summary, _ = start(model=model, n_prompts=2, sql_filter={**settings["sql_filter"], "repair": False})
@@ -229,7 +252,7 @@ def test_check_result_is_in_the_summary(start):
 
 
 @pytest.mark.parametrize("extra", [["--run-name", "../x"], ["--run-name", "a", "--prompts", "0"],
-                                   ["--run-name", "a", "--check-records", "1"]])
+                                   ["--run-name", "a", "--check-records", "1"], ["--run-name", "a", "--first-prompt", "-1"]])
 def test_bad_arguments(extra):
     with pytest.raises(SystemExit):
         parse_args(["--data-root", "x", *extra])

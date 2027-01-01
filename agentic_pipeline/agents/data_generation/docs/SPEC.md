@@ -316,3 +316,52 @@ overflow and produce unusable text, so the pairs are counted as well as the time
 | under 5 final pairs | look at the replies; go back to float32 if float16 is the cause |
 
 The earlier limit of 12 pairs is dropped: a low pass rate is acceptable if each try is cheap.
+
+## 12. Stricter checks after the first pilot (approved 2027-01-01)
+
+**Why.** The first pilot failed: 30 of 50 pairs were marked as matching, 45 were needed. The user gave
+each of the 20 wrong pairs a reason: 13 have a missing or wrong condition, 6 have SQL that nobody would
+ask for, 1 asks for something else. The round-trip check compares answers only, and a question without
+one of the conditions often leads to the same answer.
+
+**Check 1, same conditions (step 5).** An attempt counts as a match only if it gives the same result
+**and** has the same set of conditions as the original SQL. A condition is one part of a `where` or
+`having`: its column names, its kind of comparison and its values. Conditions that only hold a subquery,
+and join conditions without a value, are left out. A pair still passes with one matching attempt. New
+drop reason: `conditions_differ`.
+
+**Check 2, "what follows X" without X (step 3).** EHRSQL has queries that join two lists of events, such
+as the drugs given after diagnosis X. The model copies the shape and leaves out X. A query that joins two
+subqueries is dropped if neither names a diagnosis, procedure, drug, item or lab test. New drop reason:
+`no_named_event`.
+
+**Measured on saved data (no model run):**
+
+| Data | Now | With both checks |
+|---|---|---|
+| 50 pairs read by the user | 50 kept, 30 correct (60%) | 20 kept, 19 correct (95%) |
+
+| Check 1 on the 100 check records of the pilot | Answer only | Answer and conditions |
+|---|---|---|
+| Correct pairs accepted: all examples / pattern hidden | 89 / 80 of 100 | 82 / 64 of 100 |
+| Random wrong pairs accepted | 0 / 0 of 100 | 0 / 0 of 100 |
+| Similar wrong pairs accepted | 10 / 8 of 98 | 3 / 2 of 98 |
+
+Check 2 drops 5 of the 6 pairs with strange SQL. In a sample of 1,500 training queries it drops none,
+248 of which join two lists.
+
+**Limits.** The checks were chosen with the same 50 pairs, so 95% is probably too high. Check 1 also
+drops 11 of the 30 correct pairs, because the same condition can be written in different ways. It may
+favour questions with few conditions; the report counts pairs by number of conditions.
+
+**Files.** `round_trip.py`, `sql_filter.py`, `run_generation.py` and their tests. New option
+`--first-prompt`, so that a run can use prompts no earlier run has used. No shared or Stage A/B file
+changes.
+
+**Second pilot.** 700 new prompts, numbers 300 to 999, without the GPU test of the check, because the saved
+replies above already give its result. Expected from the first pilot: about 52 final pairs, about 5.7 h
+of model time. The user reads 50 pairs, or all if fewer remain. **Pass: at least 90% correct** (45 of 50), as
+before. The pairs of the first pilot are not used for training.
+
+If the second pilot fails, or if the cost of about 6.5 min per pair is too high, the next idea is a better
+question prompt that lists every condition for the model.

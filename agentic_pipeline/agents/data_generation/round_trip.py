@@ -1,7 +1,8 @@
 """Round-trip check: does the question lead the model back to the same answer? (docs/SPEC.md §3, step 5)
 
 The model writes SQL from the question alone. A pair passes if at least one attempt returns the
-same result as the original SQL. Row order counts only if the original SQL promises one.
+same result as the original SQL and has the same conditions (SPEC §12). Row order counts only if the
+original SQL promises one.
 
 ``measure_check`` measures the check itself on real training pairs (SPEC §5): how often it passes a
 correct pair, and how often it passes a question whose SQL was swapped for another record's.
@@ -16,6 +17,9 @@ import random
 import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+
+from sqlglot import exp, parse_one
+from sqlglot.errors import SqlglotError
 
 from agentic_pipeline.agents.data_generation.sql_filter import extract_sql, unusable_result
 from agentic_pipeline.agents.validation.leakage import sql_keys
@@ -52,24 +56,52 @@ def promises_order(sql: str) -> bool:
     return has_order_by(text)
 
 
-def matches(original_sql: str, original: Result, attempts: Sequence[Result | None]) -> int:
-    """Count the attempts that return the original result."""
+def conditions(sql: str) -> frozenset[tuple[Any, ...]] | None:
+    """Return the query's conditions as (column names, kind of comparison, values), or None if unreadable.
+
+    A condition is one part of a WHERE or HAVING that compares with a value or with ``current_time``,
+    or tests for NULL. Parts that hold a subquery are skipped; the subquery's own WHERE is read.
+    """
+    try:
+        tree = parse_one(sql, read="sqlite")
+    except SqlglotError:
+        return None
+    found = set()
+    for clause in tree.find_all(exp.Where, exp.Having):
+        whole = clause.this
+        for part in whole.flatten() if isinstance(whole, exp.And) else [whole]:
+            if part.find(exp.Select):
+                continue
+            columns = {column.name.lower() for column in part.find_all(exp.Column)} - {"current_time"}
+            values = {literal.this.lower() for literal in part.find_all(exp.Literal)}
+            if values or "current_time" in part.sql().lower() or isinstance(part, (exp.Is, exp.Not)):
+                found.add((tuple(sorted(columns)), type(part).__name__, tuple(sorted(values))))
+    return frozenset(found)
+
+
+def matches(
+    original_sql: str, replies: Sequence[str], attempts: Sequence[Result | None], db_path: Path, timeout_s: float
+) -> dict[str, int]:
+    """Count the attempts with the original result, and those that have the original conditions as well."""
+    original = _run(original_sql, db_path, timeout_s)
     if not original.ok:
-        return 0
-    ordered = promises_order(original_sql)
-    return sum(
-        attempt is not None and attempt.ok and compare_results(original.rows or [], attempt.rows or [], ordered)
-        for attempt in attempts
-    )
+        return {"same_answer": 0, "matches": 0}
+    ordered, wanted = promises_order(original_sql), conditions(original_sql)
+    same_answer = [
+        reply for reply, attempt in zip(replies, attempts)
+        if attempt is not None and attempt.ok and compare_results(original.rows or [], attempt.rows or [], ordered)
+    ]
+    same_conditions = sum(wanted is not None and conditions(extract_sql(reply)) == wanted for reply in same_answer)
+    return {"same_answer": len(same_answer), "matches": same_conditions}
 
 
 def count_matches(sql: str, replies: Sequence[str], db_path: Path, timeout_s: float) -> dict[str, int]:
-    """Return how many attempts ran and how many gave the original result."""
+    """Return how many attempts ran, gave the original answer, and matched fully."""
     attempts = run_attempts(replies, db_path, timeout_s)
     return {
         "attempts": len(attempts),
         "ran": sum(attempt is not None and attempt.ok for attempt in attempts),
-        "matches": matches(sql, _run(sql, db_path, timeout_s), attempts),
+        **matches(sql, replies, attempts, db_path, timeout_s),
     }
 
 
@@ -115,5 +147,6 @@ def measure_check(
         for name, count in counts.items():
             if item[name] is not None:
                 count["total"] += 1
-                count["passed"] += matches(item[name], _run(item[name], db_path, timeout_s), attempts) > 0
+                count["passed"] += matches(
+                    item[name], replies[item["index"]], attempts, db_path, timeout_s)["matches"] > 0
     return {"correct": counts["sql"], "random_swap": counts["random_sql"], "similar_swap": counts["similar_sql"]}

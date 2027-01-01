@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from agentic_pipeline.agents.data_generation.sql_filter import (
-    check_sql, extract_sql, filter_sqls, is_blank_result, reason_counts, repair_problem, tidy_sql,
+    check_sql, extract_sql, filter_sqls, is_blank_result, lacks_named_event, reason_counts, repair_problem, tidy_sql,
 )
 from agentic_pipeline.agents.validation.leakage import sql_keys
 
@@ -114,6 +114,32 @@ def test_the_model_is_told_what_went_wrong(db_path, sql, message):
     _, [drop] = filter_sqls([{"index": 0, "column_count": 1, "reply": reply(sql)}], db_path, 0.2, frozenset())
     problem = repair_problem(drop, 1, 0.2)
     assert problem is None if message is None else message in problem
+
+
+LISTS = ("select t2.drug from (select subject_id, charttime from diagnoses_icd{}) as t1 join "
+         "(select subject_id, drug, startdate from prescriptions{}) as t2 on t1.subject_id = t2.subject_id "
+         "where t1.charttime < t2.startdate")
+NAMED = " where icd9_code = (select icd9_code from d_icd_diagnoses where short_title = 'toy')"
+
+
+@pytest.mark.parametrize("sql, lacks", [
+    (LISTS.format("", ""), True),
+    (LISTS.format(" where strftime('%y',charttime) = '2104'", ""), True),
+    (LISTS.format(NAMED, ""), False),
+    (LISTS.format("", " where drug = 'toy'"), False),
+    ("select drug from (select drug, dense_rank() over (order by count(*) desc) as r from prescriptions group by drug) as t where r <= 3", False),
+    ("select patients.gender from patients join admissions on patients.subject_id = admissions.subject_id", False),
+    ("not sql ((", False),
+])
+def test_two_lists_need_a_named_event(sql, lacks):
+    assert lacks_named_event(sql) is lacks
+
+
+def test_a_query_without_a_named_event_is_dropped(db_path):
+    sql = ("select t2.hadm_id from (select subject_id from patients) as t1 join "
+           "(select subject_id, hadm_id from admissions) as t2 on t1.subject_id = t2.subject_id")
+    _, [drop] = filter_sqls([{"index": 0, "column_count": 1, "reply": reply(sql)}], db_path, 5, frozenset())
+    assert drop["reason"] == "no_named_event" and repair_problem(drop, 1, 5) is None
 
 
 def test_a_pattern_kept_earlier_is_a_repeat(db_path):

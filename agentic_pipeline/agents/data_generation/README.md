@@ -9,7 +9,9 @@ written. The round-trip check passes 16 of 20 correct pairs. A 40-prompt test gi
 (3 before the year fix), under the guide of 12. Qwen3.5-9B gives 1 on the same prompts, so
 Qwen2.5-Coder-7B stays. A repair try for failed
 queries gives no extra pairs and is switched off (SPEC §10). With float16 (SPEC §11) the
-same 8 pairs take 123 s each instead of 302 s. Next: the pilot.
+same 8 pairs take 123 s each instead of 302 s. The first pilot failed:
+30 of 50 pairs match, 45 were needed. Stricter checks are
+built (SPEC §12). Next: a second pilot on new prompts.
 
 | File | Purpose | Status |
 |---|---|---|
@@ -38,6 +40,8 @@ python -m agentic_pipeline.agents.data_generation.run_generation \
 
 Add `--model qwen3.5-9b` to use Qwen3.5-9B instead of the default Qwen2.5-Coder-7B; use a new run
 name for each model.
+
+Second pilot: `--run-name pilot2 --first-prompt 300 --prompts 700 --check-records 0`.
 
 The same command resumes a stopped run. Output in `data/generated/<run-name>/`: `generated.jsonl`
 (pairs that passed), `dropped.jsonl` (with reasons), `summary.json` (counts only), plus the saved
