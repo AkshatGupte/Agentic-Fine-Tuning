@@ -32,7 +32,10 @@ results in `docs/LOG.md` and `results/2026-12-08_validation_*.json`. M2b
 | `leakage.py` | Leakage check: normalization, matching, counting | done (M2b) |
 | `run_leakage.py` | Leakage check: command line and report | done (M2b) |
 | `run_leakage_ex.py` | EX on overlapping vs other questions | done (M2b) |
-| `tests/` | Tests on small fixture data (163 tests) | done |
+| `docs/NOISE_EXPERIMENT_SPEC.md` | Noise experiment (survey E2): errors, filters, rules | approved |
+| `noise.py`, `run_noise.py` | Noise experiment: wrong pairs, local filters, report | local filters run 2027-01-01 |
+| `score_confidence.py` | Noise experiment: confidence filter (Kaggle GPU) | built, not yet run |
+| `tests/` | Tests on small fixture data | done |
 
 ## Setup and tests (fish)
 
@@ -65,6 +68,15 @@ Leakage check (M2b; writes `results/<date>_leakage_*.json`, IDs and counts only)
     --source spider --train data/splits/train_sft.json --dev data/splits/dev_eval.json
 .venv-validation/bin/python -m agentic_pipeline.agents.validation.run_leakage_ex \
     --leakage-report results/2026-12-25_leakage_ehrsql.json
+```
+
+Noise experiment (data in `data/noise/`, git-ignored):
+
+```fish
+set run .venv-validation/bin/python -m agentic_pipeline.agents.validation.run_noise
+$run prepare --out data/noise/v1
+$run filter --out data/noise/v1
+$run report --out data/noise/v1
 ```
 
 `run_validation` output is in `validation_reports/<run_name>/` (git-ignored): `results.jsonl` (one

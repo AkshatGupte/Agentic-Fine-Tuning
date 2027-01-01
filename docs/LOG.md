@@ -701,6 +701,25 @@ Keep entries short. Newest entry at the bottom.
 - Effect on results: none.
 - Files changed: `agentic_pipeline/agents/data_generation/` (`round_trip.py`, `sql_filter.py`, `run_generation.py`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.
 
+### 2027-01-01 | Planning | 20-day plan for the first paper
+- Goal (user): most of the work done and a full paper draft by 2027-01-20, showing that the system is plausible for real-world use.
+- Decision (user, 2027-01-01): two tracks. **Track A (first paper)** uses MIMIC-III as its only hospital database: E1 capped at 300 pairs, a small-organization training test (a few hundred real pairs, with and without generated ones), the E2 noise experiment, Gatekeeper experiments with retry and rollback, small versions of E4 (simulated corrections) and E5 (one script), one full loop, and a cost table. **Track B (eICU)** runs beside it on its own branch, gets GPU time after track A, and has no fixed date; nothing is downloaded yet.
+- Reason for the cap: the first pilot and the stricter checks suggest about 9 good pairs per GPU hour (rough estimate), against about 30 GPU hours a week.
+- Postponed: Validation M3, the 256-token limit, generated impossible questions.
+- Claim limit: a working prototype, feasible on one hospital database. Not "ready for hospitals".
+- Next: approve `agentic_pipeline/agents/validation/docs/NOISE_EXPERIMENT_SPEC.md` (draft); the user runs `pilot2`.
+
+### 2027-01-01 | Validation (E2) | Noise experiment: local filters run
+- Decision (user, 2027-01-01): spec `agentic_pipeline/agents/validation/docs/NOISE_EXPERIMENT_SPEC.md` approved; branch `feature/validation-noise`.
+- Data: 500 clean pairs per set (MIMIC-III from EHRSQL `train`, Spider from `train_sft`), 0 skipped; 4,309 and 3,285 wrong copies, one error each. `pairs_sha256` 9ddc1524e1fe96a3f52eb83a9bf99fc43eeef7fe572368b08fd8f48b5763555a.
+- Stopped by the Validation Agent, MIMIC-III / Spider: structure errors 1,500/1,500 and 1,481/1,481; meaning errors 89/1,809 (4.9%) and 178/804 (22.1%); wrong questions 57/1,000 (5.7%) and 98/1,000 (9.8%); clean pairs 10/500 (2.0%) and 20/500 (4.0%).
+- Execution alone: all structure errors; meaning 43/1,809 and 1/804; wrong questions 0; clean pairs 0. Requiring a non-empty result: meaning 27.1% and 19.3%; clean pairs 0 and 11/500.
+- If 20% of the input is wrong, this share of the kept pairs is still wrong, MIMIC-III / Spider: no filter 20%, execution 14.7 / 14.9%, non-empty 12.8 / 14.0%, Validation Agent 14.5 / 13.2%.
+- A removed condition left the answer unchanged for 222 of 447 MIMIC-III pairs, so comparing answers alone cannot catch it.
+- Cost per 1,000 pairs: agent 37 s / 18 s, execution 12 s / 0.4 s. Reformatting by sqlglot changed no clean pair's status.
+- As expected before the run: the agent stops broken SQL and misses most wrong-meaning pairs. On MIMIC-III its meaning catch rate is close to its false-alarm rate.
+- Next: the user reads 50 clean pairs (`data/noise/v1/review.csv`); confidence run on Kaggle; then the final result file.
+
 ---
 
 ## Open questions
