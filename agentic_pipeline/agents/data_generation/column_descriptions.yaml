@@ -1,0 +1,132 @@
+# Meaning of each MIMIC-III column in the EHRSQL database: names and meanings only, no data values.
+# Used in question prompts, because the database schema has no comments.
+patients:
+  row_id: row number
+  subject_id: patient ID
+  gender: gender of the patient
+  dob: date of birth
+  dod: date of death; null if no death is recorded
+admissions:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  admittime: time the patient was admitted to the hospital
+  dischtime: time the patient was discharged; null if still in the hospital
+  admission_type: type of admission
+  admission_location: where the patient came from before admission
+  discharge_location: where the patient went after discharge
+  insurance: insurance type
+  language: language the patient speaks
+  marital_status: marital status
+  ethnicity: ethnicity
+  age: age of the patient at admission
+d_icd_diagnoses:
+  row_id: row number
+  icd9_code: ICD-9 code of the diagnosis
+  short_title: short name of the diagnosis
+  long_title: full name of the diagnosis
+d_icd_procedures:
+  row_id: row number
+  icd9_code: ICD-9 code of the procedure
+  short_title: short name of the procedure
+  long_title: full name of the procedure
+d_labitems:
+  row_id: row number
+  itemid: lab test ID
+  label: name of the lab test
+d_items:
+  row_id: row number
+  itemid: ID of a measured, given or collected item
+  label: name of the item
+  linksto: table in which the item is recorded
+diagnoses_icd:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  icd9_code: ICD-9 code of the diagnosis
+  charttime: time the diagnosis was recorded
+procedures_icd:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  icd9_code: ICD-9 code of the procedure
+  charttime: time the procedure was recorded
+labevents:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  itemid: lab test ID
+  charttime: time of the lab test
+  valuenum: numeric result of the lab test
+  valueuom: unit of the lab result
+prescriptions:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  startdate: start time of the prescription
+  enddate: end time of the prescription
+  drug: name of the drug
+  dose_val_rx: prescribed dose
+  dose_unit_rx: unit of the prescribed dose
+  route: how the drug is given
+cost:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  event_type: table that holds the charged event (diagnosis, procedure, lab test or prescription)
+  event_id: row number of the charged event in that table
+  chargetime: time of the charge
+  cost: amount charged
+chartevents:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  icustay_id: ICU stay ID
+  itemid: ID of the measured vital sign or body measurement
+  charttime: time of the measurement
+  valuenum: measured value
+  valueuom: unit of the measured value
+inputevents_cv:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  icustay_id: ICU stay ID
+  charttime: time of the intake
+  itemid: ID of the fluid or substance given
+  amount: amount given
+outputevents:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  icustay_id: ICU stay ID
+  charttime: time of the output
+  itemid: ID of the output type
+  value: amount of output
+microbiologyevents:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  charttime: time of the microbiology test
+  spec_type_desc: type of specimen tested
+  org_name: organism found; null if none was found
+icustays:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  icustay_id: ICU stay ID
+  first_careunit: first care unit of the ICU stay
+  last_careunit: last care unit of the ICU stay
+  first_wardid: first ward ID of the ICU stay
+  last_wardid: last ward ID of the ICU stay
+  intime: time the ICU stay began
+  outtime: time the ICU stay ended; null if still in the ICU
+transfers:
+  row_id: row number
+  subject_id: patient ID
+  hadm_id: hospital stay (admission) ID
+  icustay_id: ICU stay ID; null if the transfer was outside the ICU
+  eventtype: type of transfer event
+  careunit: care unit the patient was in
+  wardid: ward ID
+  intime: time the patient entered the unit
+  outtime: time the patient left the unit; null if still there

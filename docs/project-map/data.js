@@ -13,9 +13,9 @@ window.PROJECT_MAP = {
   meta: {
     title: "Agentic Fine-Tuning: Project Map",
     repo: "https://github.com/AkshatGupte/Agentic-Fine-Tuning",
-    branch: "main",
-    checkedCommit: "ba39241",
-    checkedDate: "2026-12-25",
+    branch: "feature/small-org-test",
+    checkedCommit: "1236642",
+    checkedDate: "2027-01-02",
     sources: ["docs/LOG.md", "handoff/HANDOFF.md", "results/", "source code"],
   },
 
@@ -153,12 +153,13 @@ window.PROJECT_MAP = {
         { name: "Phase 3b step 1: confidence cut-off (adapter + cut-off accepted as incumbent)", status: "completed", note: "2026-12-24" },
         { name: "Report-only test run of the incumbent (would win; test closed)", status: "completed", note: "2026-12-25" },
         { name: "Phase 3b step 2: train with generated impossible questions", status: "planned", note: "postponed by the user 2026-12-24 (GPU time); draft spec only" },
+        { name: "Small-organization test: do generated pairs help?", status: "in_progress", note: "built 2027-01-02; no model trained yet", unverified: true },
         { name: "B4 Optional 7B comparison", status: "planned", note: "optional" },
       ],
       connections: {
         from: [
           { id: "common", what: "SQL runner, schema reader, EHRSQL loader", built: true },
-          { id: "validation", what: "accepted training examples — not connected: user decided 2026-12-09 that Stage B3 keeps all 8,959 records", built: false },
+          { id: "validation", what: "accepted training examples — not connected: Stage B3 keeps all 8,959 records (decision 2026-12-09). The small-organization test will use this link first, with 59 approved generated pairs", built: false },
         ],
         to: [{ id: "gatekeeper", what: "prediction files (results/predictions/)", built: true }],
       },
@@ -185,6 +186,10 @@ window.PROJECT_MAP = {
         ["docs/PHASE7_REPORT.md", "Final exam report"],
         ["docs/PHASE3B_CONFIDENCE_SPEC.md", "Phase 3b step 1: confidence cut-off (spec)"],
         ["docs/PHASE3B_REPORT.md", "Phase 3b report, including the report-only test run"],
+        ["docs/SMALL_ORG_SPEC.md", "Small-organization test: sets, rules, limits"],
+        ["finetuning/train/make_small_org_data.py", "Small-organization test: the 9 training files"],
+        ["finetuning/harness/run_small_org.py", "Small-organization test: test one model on valid"],
+        ["finetuning/harness/small_org_report.py", "Small-organization test: differences and fixed rules"],
       ],
       flags: [
         { kind: "gap", text: "Refusal is improved, not solved: with the confidence cut-off the adapter still answers 125 of 362 impossible valid questions (201 of 588 on test). Phase 3b step 2 (generated impossible questions, postponed) could close more of the gap." },
@@ -219,6 +224,7 @@ window.PROJECT_MAP = {
           { id: "stage-a", what: "used by the Spider harness and trainers", built: true },
           { id: "stage-b", what: "used by the EHRSQL harness and trainers", built: true },
           { id: "validation", what: "schema reader, statement rules, EHRSQL paths", built: true },
+          { id: "data-generation", what: "SQL runner, schema reader", built: true },
         ],
       },
       files: [
@@ -262,21 +268,28 @@ window.PROJECT_MAP = {
         ["EHRSQL test (1,786)", "1,750 · 32 · 4"],
         ["EHRSQL train (9,318)", "9,090 · 149 · 79"],
         ["Spider dev_eval (300)", "290 · 10 · 0"],
+        ["Planted errors stopped (MIMIC-III / Spider)", "broken SQL 100% / 100% · wrong meaning 4.9% / 22.1% · wrong question 5.7% / 9.8%"],
+        ["Clean pairs stopped by mistake", "2.0% / 4.0% (500 pairs each)"],
+        ["Confidence filter, MIMIC-III only", "broken SQL 20.0% · wrong meaning 19.1% · wrong question 53.4% · clean pairs 4.8%"],
+        ["Wrong pairs left if 20% of the input is wrong (MIMIC-III)", "Validation Agent 14.5% · execution 14.7% · non-empty result 12.8% · confidence 16.4%"],
+        ["Hand check of clean training pairs", "45 of 50 correct"],
+        ["Train/test overlap (8,459 training pairs → valid)", "same question 2/1,122 · same SQL 117/760 · same SQL pattern 706/760"],
       ],
       parts: [
         { name: "M1 Deterministic validation", status: "completed", note: "2026-12-08" },
         { name: "M2a SQLDriller label check", status: "dropped", note: "dropped 2026-12-08" },
-        { name: "M3 Meaning checks (local only)", status: "planned", note: "Phase 8" },
-        { name: "E2 evaluation experiment", status: "planned", note: "Phase 9" },
+        { name: "M2b Train/test overlap check (report only)", status: "completed", note: "2026-12-25" },
+        { name: "E2 experiment: planted errors, several filters compared", status: "completed", note: "2027-01-02" },
+        { name: "M3 Version 2: meaning check (round trip), empty-result flag", status: "planned", note: "next; spec not written yet" },
       ],
       connections: {
         from: [
           { id: "common", what: "schema reader, statement rules, EHRSQL paths", built: true },
-          { id: "data-generation", what: "generated examples (survey loop)", built: false },
+          { id: "data-generation", what: "generated pairs, checked before the user reads them", built: true },
         ],
         to: [
           { id: "gate-sets", what: "accepted IDs of the valid / dev_eval splits", built: true },
-          { id: "stage-b", what: "accepted training examples — not connected (decision 2026-12-09)", built: false },
+          { id: "stage-b", what: "accepted training examples — not connected (decision 2026-12-09); the small-organization test will use it first", built: false },
         ],
       },
       files: [
@@ -287,9 +300,16 @@ window.PROJECT_MAP = {
         ["agentic_pipeline/agents/validation/validation.yaml", "Check settings"],
         ["agentic_pipeline/agents/validation/docs/DATA_CONTRACT.md", "Input/output format, codes (authoritative)"],
         ["agentic_pipeline/agents/validation/docs/PLAN.md", "Approach and milestones"],
+        ["agentic_pipeline/agents/validation/leakage.py", "Overlap between training and test data"],
+        ["agentic_pipeline/agents/validation/noise.py", "E2 experiment: plants one known error per pair"],
+        ["agentic_pipeline/agents/validation/run_noise.py", "E2 experiment: runs the filters, writes the report"],
+        ["agentic_pipeline/agents/validation/score_confidence.py", "E2 experiment: confidence filter (Kaggle)"],
+        ["agentic_pipeline/agents/validation/docs/NOISE_EXPERIMENT_SPEC.md", "E2 experiment: errors, filters, rules"],
       ],
-      flags: [],
-      sources: ["LOG 2026-12-06, 2026-12-08 (M1, rule decisions, Phase 1)"],
+      flags: [
+        { kind: "gap", text: "The agent stops broken SQL but misses most SQL that runs with the wrong meaning (4.9% stopped on MIMIC-III). Version 2 with a round-trip check is planned." },
+      ],
+      sources: ["LOG 2026-12-06, 2026-12-08 (M1, rule decisions, Phase 1)", "LOG 2026-12-25 (M2b)", "LOG 2027-01-01, 2027-01-02 (noise experiment)", "results/2027-01-02_noise_experiment_mimic_iii.json"],
     },
 
     {
@@ -396,30 +416,78 @@ window.PROJECT_MAP = {
       sources: ["LOG 2026-12-09 (Gatekeeper)", "LOG 2026-12-13 … 2026-12-20 (gates of Phases 3–5)", "agentic_pipeline/agents/gatekeeper/docs/SPEC.md"],
     },
 
-    // ------------------------------------------------------------ PROPOSED (survey only)
     {
       id: "data-generation",
       name: "Data generation",
       survey: "E1",
-      layer: "proposed",
-      status: "planned",
-      summary: "Survey proposal: turn an organization's schema and SQL logs into training examples.",
-      what: "Would create (question, schema, SQL) examples through schema-based generation and reverse labeling.",
-      why: "Generic datasets do not match an organization's own tables and habits.",
-      input: ["Schema metadata", "SQL logs (proposed)"],
-      steps: ["Not built: no design or code yet"],
-      output: ["Examples sent to Validation (proposed)"],
+      layer: "built",
+      status: "in_progress",
+      summary: "A local Qwen 7B model writes new question + SQL pairs for the hospital database; automatic checks and a person decide which ones are kept. Paused with 59 approved pairs.",
+      what: "Writes the SQL first, runs it, then writes the question it answers. A round-trip check asks the model to write the SQL again from the question alone: the answer and the conditions must match.",
+      why: "Generic datasets do not match an organization's own tables and habits, and writing pairs by hand takes expert time.",
+      input: [
+        "mimic_iii.sqlite database and a description of each column",
+        "8,459 EHRSQL training pairs, used as style examples",
+        "data_generation.yaml (settings)",
+      ],
+      steps: [
+        "Build a prompt: schema, difficulty, three example pairs",
+        "Qwen2.5-Coder-7B (4-bit, Kaggle) writes one SQL query",
+        "SQL filter: it runs, returns something useful, has a new pattern and names an event",
+        "The model writes 5 questions; the most typical one that names the year is kept",
+        "Round trip: 3 tries to write the SQL from the question; the same answer and the same conditions are needed",
+        "Validation Agent: accepted pairs only",
+        "Overlap filter: drop pairs already in train, valid or the held-out slice",
+        "A person reads the pairs; only those marked correct are used",
+      ],
+      output: [
+        "data/generated/<run>/ (git-ignored: holds hospital values)",
+        "59 pairs approved by the user: 30 from pilot 1, 29 from pilot 2",
+      ],
       example: null,
-      exampleNote: "Not built yet.",
-      parts: [],
+      exampleNote: "No example is shown: generated pairs contain hospital values and this repository is public.",
+      results: [
+        ["Pilot 1 (300 prompts)", "56 final pairs · 30 of 50 read were correct (60%)"],
+        ["Pilot 2 (700 prompts, stricter checks)", "37 final pairs · 29 of 37 were correct (78.4%); the rule asked for 90%"],
+        ["Model time per final pair", "157 s (pilot 1) · 493 s (pilot 2)"],
+        ["Stricter round-trip check on real pairs", "accepts 82 of 100 correct · 0 of 100 random wrong · 3 of 98 similar wrong"],
+        ["Generator comparison (same 40 prompts)", "Qwen2.5-Coder-7B 8 final pairs · Qwen3.5-9B 1"],
+      ],
+      parts: [
+        { name: "Spec and build steps 1–4", status: "completed", note: "2026-12-26" },
+        { name: "Small Kaggle tests; model choice; float16", status: "completed", note: "2026-12-26 … 12-30" },
+        { name: "Pilot 1 (failed the 90% rule)", status: "completed", note: "2027-01-01" },
+        { name: "Stricter checks; pilot 2 (failed the 90% rule)", status: "completed", note: "2027-01-02" },
+        { name: "Human review as the final check", status: "completed", note: "decision 2027-01-02; 59 approved pairs" },
+        { name: "Proof that the pairs improve the SQL model", status: "in_progress", note: "small-organization test, first run pending", unverified: true },
+        { name: "More pairs", status: "planned", note: "only with spare GPU time" },
+      ],
       connections: {
-        from: [{ id: "feedback", what: "focused retraining data", built: false }],
-        to: [{ id: "validation", what: "generated examples", built: false }],
+        from: [
+          { id: "common", what: "SQL runner, schema reader", built: true },
+          { id: "feedback", what: "focused retraining data", built: false },
+        ],
+        to: [{ id: "validation", what: "generated pairs, checked before the user reads them", built: true }],
       },
-      files: [],
-      flags: [],
-      sources: ["Survey §VI-B 1", "LOG 2026-12-21: Phase 3b step 2 may generate impossible training questions (planned)"],
+      files: [
+        ["agentic_pipeline/agents/data_generation/run_generation.py", "Steps 1–5 on Kaggle; resumable"],
+        ["agentic_pipeline/agents/data_generation/run_filter.py", "Steps 6–7 locally; writes the review sheet"],
+        ["agentic_pipeline/agents/data_generation/prompts.py", "SQL, question and round-trip prompts"],
+        ["agentic_pipeline/agents/data_generation/sql_filter.py", "Keeps useful SQL"],
+        ["agentic_pipeline/agents/data_generation/questions.py", "Picks the most typical question"],
+        ["agentic_pipeline/agents/data_generation/round_trip.py", "Same answer and same conditions"],
+        ["agentic_pipeline/agents/data_generation/llm.py", "Local model calls"],
+        ["agentic_pipeline/agents/data_generation/data_generation.yaml", "Settings"],
+        ["agentic_pipeline/agents/data_generation/docs/SPEC.md", "Approved spec and decisions"],
+      ],
+      flags: [
+        { kind: "gap", text: "Automatic checks alone reach 78% correct pairs, so a person must read every pair before it is used." },
+        { kind: "gap", text: "Whether the pairs improve the SQL model is not known yet; the small-organization test will measure it." },
+      ],
+      sources: ["LOG 2026-12-25 … 2027-01-02 (E1)", "agentic_pipeline/agents/data_generation/docs/SPEC.md"],
     },
+
+    // ------------------------------------------------------------ PROPOSED (survey only)
     {
       id: "deployment",
       name: "Deployed local model",
@@ -512,7 +580,7 @@ window.PROJECT_MAP = {
       { label: "Fine-tuning experiments (run on Kaggle)", x: 590, y: 240, w: 500, h: 250 },
     ],
     edges: {
-      "data-generation>validation": { label: "generated examples" },
+      "data-generation>validation": { label: "pairs" },
       "validation>gate-sets": { label: "accepted IDs" },
       "validation>stage-b": { label: "accepted training examples (not connected)", via: [[500, 200], [930, 200], [930, 392]], labelAt: [620, 200] },
       "gate-sets>gatekeeper": { label: "fixed question list" },
@@ -520,6 +588,7 @@ window.PROJECT_MAP = {
       "deployment>feedback": { label: "failures, corrections" },
       "feedback>data-generation": { label: "retraining data", via: [[1260, 560], [14, 560], [14, 110]] },
       "feedback>gatekeeper": { label: "protected questions" },
+      "common>data-generation": { label: "SQL runner, schema", via: [[280, 430], [280, 180]], labelAt: [280, 250] },
       "common>validation": { label: "schema, SQL rules" },
       "common>stage-a": { label: "SQL runner, schema" },
       "common>stage-b": { label: "SQL runner, EHRSQL loader" },
@@ -532,7 +601,7 @@ window.PROJECT_MAP = {
   // `focus` = built features to highlight; `edges` = layout edge keys ("from>to").
   // Built/proposed for each edge is read from the features' connections.
   walkthrough: {
-    intro: "Follow the EHRSQL questions through the work already in place.",
+    intro: "Follow the EHRSQL questions, and the new generated pairs, through the work already in place.",
     steps: [
       {
         title: "Check every question",
@@ -590,12 +659,30 @@ window.PROJECT_MAP = {
         source: "results/2026-12-24_gate_ehrsql_1.5b_routerB_adapter_vs_adapter_confidence_valid.json",
       },
       {
+        title: "Write new training pairs",
+        focus: ["data-generation", "validation"],
+        edges: ["common>data-generation", "data-generation>validation"],
+        input: "The hospital database and example pairs from the training set. Pilot 2 used 700 prompts on Kaggle.",
+        what: "A local 7B model writes SQL, then a question for it. The round-trip check, the Validation Agent and an overlap filter remove weak pairs; a person reads the rest.",
+        output: "Pilot 2: 700 prompts → 37 final pairs → 29 correct. With pilot 1, 59 approved pairs.",
+        source: "docs/LOG.md",
+      },
+      {
+        title: "Test the checks with planted errors",
+        focus: ["validation"],
+        edges: ["common>validation"],
+        input: "500 hospital and 500 Spider training pairs, copied with one known error each (7,594 wrong pairs).",
+        what: "Runs each filter and counts how many wrong pairs it stops and how many good ones it loses.",
+        output: "The Validation Agent stops all broken SQL but only 4.9% of wrong-meaning SQL on the hospital data. A meaning check is the next improvement.",
+        source: "results/2027-01-02_noise_experiment_local_filters_both_sets.json",
+      },
+      {
         title: "What happens next",
-        focus: ["gatekeeper"],
-        edges: ["gatekeeper>deployment", "feedback>gatekeeper"],
-        input: "The accepted adapter + confidence cut-off.",
-        what: "Optionally refuse more impossible questions (Phase 3b step 2). Release and user feedback are ideas for later; neither is built yet.",
-        output: "The written gate decision is the last step that exists today.",
+        focus: ["stage-b", "validation"],
+        edges: ["validation>stage-b", "gatekeeper>deployment", "feedback>gatekeeper"],
+        input: "59 approved generated pairs and 100 real pairs.",
+        what: "The small-organization test trains small models with and without the generated pairs. Then come Validation Agent version 2, retry and rollback for the Gatekeeper, and small versions of feedback and orchestration.",
+        output: "Not measured yet: the scripts are built, but no model has been trained for this test.",
         note: "Dashed parts are planned, not built.",
         source: "docs/LOG.md",
       },
@@ -629,6 +716,11 @@ window.PROJECT_MAP = {
     { id: "phase6", title: "Freeze for the final exam", status: "completed" },
     { id: "phase7", title: "Final exam on test", status: "completed" },
     { id: "phase3b", title: "Teaching the model to refuse", status: "completed" },
+    { id: "overlap", title: "Train/test overlap check", status: "completed" },
+    { id: "e1-build", title: "Data generation built and tested small", status: "completed" },
+    { id: "e1-pilots", title: "Data generation pilots", status: "completed" },
+    { id: "e2-noise", title: "Validation experiment", status: "completed" },
+    { id: "paper", title: "First paper and small-organization test", status: "in_progress" },
   ],
   historyNotes: {
     "2026-10-22 | Step 1 | Project setup and local Spider smoke test":
@@ -747,5 +839,49 @@ window.PROJECT_MAP = {
       { milestone: "phase3b", features: ["stage-b"], arch: "Plan only: rules fixed for one report-only test run of the incumbent." },
     "2026-12-25 | Phase 3b | Report-only `test` run of the incumbent (freeze §9); `test` closed":
       { milestone: "phase3b", features: ["stage-b"], arch: "Incumbent confirmed on test (862/1,198, unsafe 201 vs two-step 802, 356); test closed." },
+    "2026-12-25 | Phase 8 | Validation M2b: train/test leakage check (report only)":
+      { milestone: "overlap", features: ["validation", "stage-b"], arch: "Report-only overlap check added; 2 of 1,122 valid questions also appear in training." },
+    "2026-12-25 | Plan | Data generation (E1): scope override and method choice":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Plan only: build E1 with OmniSQL's method, own code and a local model." },
+    "2026-12-26 | E1 | Data generation spec approved; build step 1 (prompts)":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Data generation starts to exist: settings, column descriptions and prompts." },
+    "2026-12-26 | E1 | Build step 2: SQL filter and question picking":
+      { milestone: "e1-build", features: ["data-generation"], arch: "SQL filter and question picking added." },
+    "2026-12-26 | E1 | Build step 3: SQL tidying, model call, round-trip check, run script":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Model calls, round-trip check and a resumable run script added." },
+    "2026-12-26 | E1 | Build step 4: Validation Agent and leakage filter":
+      { milestone: "e1-build", features: ["data-generation", "validation"], arch: "Data generation now feeds the Validation Agent: the first real link between two agents." },
+    "2026-12-26 | E1 | Kaggle smoke run; round-trip check too strict; six fixes":
+      { milestone: "e1-build", features: ["data-generation"], arch: "First GPU run works end to end; six fixes to prompts and filters." },
+    "2026-12-27 | E1 | Second small Kaggle run; round-trip check still too strict; three changes":
+      { milestone: "e1-build", features: ["data-generation"], arch: "The round trip now shows the five most similar training pairs." },
+    "2026-12-28 | E1 | Third small Kaggle run: check improved, SQL writing is the bottleneck; four changes":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Round-trip check accepts 16 of 20 correct pairs; SQL prompts simplified." },
+    "2026-12-29 | E1 | 40-prompt test: 3 final pairs; the model misreads EHRSQL's `%y`; date fixes":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Prompts show standard date formats; questions must name the year." },
+    "2026-12-29 | E1 | Repeated 40-prompt test: 8 final pairs; Qwen3.5-9B added as an option":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Date fixes raise 3 final pairs to 8; a second generator can be chosen." },
+    "2026-12-30 | E1 | Qwen3.5-9B tests: 1 final pair from 40 prompts; Qwen2.5-Coder-7B stays; repair try planned":
+      { milestone: "e1-build", features: ["data-generation"], arch: "No code change: the 7B model stays the generator." },
+    "2026-12-30 | E1 | Repair try for failed SQL built":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Optional second try for SQL that fails the filter." },
+    "2026-12-30 | E1 | Repair test: no extra pairs; repair off, row-order rule fixed, float16 speed test prepared":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Repair switched off; row order counts only if the whole query is ordered." },
+    "2026-12-30 | E1 | float16 speed test: the same 8 pairs, about 2.5 times faster; pilot set to 300 prompts":
+      { milestone: "e1-build", features: ["data-generation"], arch: "Generation runs in float16: the same pairs, about 2.5 times faster." },
+    "2027-01-01 | E1 | First pilot failed (30 of 50 pairs match); stricter checks planned":
+      { milestone: "e1-pilots", features: ["data-generation"], arch: "Comparing answers alone lets missing conditions through." },
+    "2027-01-01 | E1 | Stricter checks built; second pilot prepared":
+      { milestone: "e1-pilots", features: ["data-generation"], arch: "The round trip now also compares the conditions of both queries." },
+    "2027-01-01 | Planning | 20-day plan for the first paper":
+      { milestone: "paper", features: ["data-generation", "validation", "gatekeeper", "feedback", "orchestration"], arch: "Plan only: first paper on MIMIC-III, a second hospital later." },
+    "2027-01-01 | Validation (E2) | Noise experiment: local filters run":
+      { milestone: "e2-noise", features: ["validation"], arch: "Planted errors show that the agent stops broken SQL and misses most wrong meaning." },
+    "2027-01-02 | E1 | Second pilot failed the 90% rule: 29 of 37 pairs correct":
+      { milestone: "e1-pilots", features: ["data-generation"], arch: "Stricter checks raise quality from 60% to 78%, at about three times the GPU time per pair." },
+    "2027-01-02 | Validation (E2) | Noise experiment: confidence run, experiment complete":
+      { milestone: "e2-noise", features: ["validation"], arch: "Confidence finds wrong questions (53.4%) better than wrong SQL; no filter is enough alone." },
+    "2027-01-02 | E1 | Human review replaces the 90% rule; small-organization test built":
+      { milestone: "paper", features: ["data-generation", "stage-b"], arch: "A person is now the last check; scripts to test the value of 59 approved pairs added." },
   },
 };

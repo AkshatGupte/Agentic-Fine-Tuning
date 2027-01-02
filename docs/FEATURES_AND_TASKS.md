@@ -63,8 +63,8 @@ Milestone M1, deterministic checks:
 
 Later milestones:
 
-- [ ] **Label quality (M2):** estimate wrong reference labels in Spider using SQLDriller's published corrections
-- [ ] **Leakage check (M2):** find the same question or SQL in both training and test data
+- [ ] **Label quality (M2a):** estimate wrong reference labels in Spider using SQLDriller's published corrections
+- [x] **Leakage check (M2b):** same question or SQL in both training and test data; report only, results logged 2026-12-25
 - [ ] **Meaning checks (M3):** local-only semantic checks; approach to be chosen first
 - [ ] **E2 evaluation:** noise-injection comparison of no filtering, confidence filtering, and execution filtering, with time and cost
 

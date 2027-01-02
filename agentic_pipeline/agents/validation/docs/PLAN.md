@@ -81,9 +81,10 @@ Done when:
 
 ### M2 — Label quality and leakage (after M1)
 
-- Compare Spider labels with SQLDriller's published corrections to estimate
+- **M2a (open):** Compare Spider labels with SQLDriller's published corrections to estimate
   label noise in `data/splits/`.
-- Detect train/test leakage: the same normalized question or SQL in both roles.
+- **M2b (done 2026-12-25):** Detect train/test leakage: the same normalized
+  question or SQL in both roles. Spec: `M2B_LEAKAGE_SPEC.md`; results: `docs/LOG.md`.
 
 ### M3 — Semantic validation (decision required first)
 

@@ -1,245 +1,231 @@
-# Project Handoff (2026-12-22) — Phases 1–7 done and on `main`; next: Phase 3b step 1 (confidence threshold)
+# Project Handoff (2026-12-30): E1 is built; next is the 40-prompt run with Qwen3.5-9B
 
-Start here in a new session. Project-level state and plan. Validation Agent
-details: `handoff/VALIDATION_HANDOFF.md`. Gatekeeper rules:
+Read this first in a new session. It covers the project state and the plan.
+E1 details: `agentic_pipeline/agents/data_generation/docs/SPEC.md` and its `README.md`.
+Validation Agent: `handoff/VALIDATION_HANDOFF.md`. Gatekeeper rules:
 `agentic_pipeline/agents/gatekeeper/docs/SPEC.md`. Full history: `docs/LOG.md`.
-Earlier versions of this file are in Git history (last: `2dc44fa`).
+The previous version of this file is in Git history (`f2db2c1`).
 
 **Where we left off:**
-1. **Phase 7 (final exam on `test`) is complete** and merged into `main`
-   (PR #7, `fa795c7`). Verdict under the frozen rule: the **two-step setup
-   wins** (Prompt B decides answer or `ABSTAIN`; the adapter writes the SQL):
-   802/1,198 answerable EX vs Prompt B 24/1,198, fixed 779, regressed 1,
-   one-sided McNemar p 1.2e-232, unsafe 356 = 356. Report:
-   `docs/PHASE7_REPORT.md`.
-2. **Project map updated** for Phases 3–7 and merged (PR #8, `83d446b`).
-   `CLAUDE.md` and `docs/PROJECT_OVERVIEW.md` §8 are current.
-3. **Next session's work: Phase 3b step 1, the confidence threshold.** Spec
-   approved 2026-12-21 (`docs/PHASE3B_CONFIDENCE_SPEC.md`, all §7 options a).
-   Nothing built yet. Branch `phase3b/confidence` does not exist yet (create
-   it from `main` as the first step; the user approved this branch).
-4. Working tree clean on `main`; nothing uncommitted.
+1. **All E1 code is written, tested and pushed** on `feature/data-generation`
+   (`f9465a8`, 10 commits ahead of `main`, no PR yet).
+2. **Qwen2.5-Coder-7B gave 8 final pairs from 40 prompts**, at about 302 s of
+   model time per pair. The guide asks for 12 before the pilot.
+3. **Qwen3.5-9B was added as an option** (`--model qwen3.5-9b`) to see if it
+   does better. Its 5-prompt test loaded and ran.
+4. **Waiting for:** the 40-prompt run with Qwen3.5-9B, `RUN = "yield40_qwen35"`,
+   which the user runs on Kaggle. No result had been seen when this was written.
 
 ## 0. First actions in the new session
 
-1. Read, in order: `CLAUDE.md`, this file, `docs/PHASE3B_CONFIDENCE_SPEC.md`,
-   `docs/PHASE7_REPORT.md`, `docs/STAGE_B_PROTOCOL.md`,
-   `agentic_pipeline/agents/gatekeeper/docs/SPEC.md`, and the `docs/LOG.md`
-   entries from 2026-12-20 onward.
+1. Read, in order: `CLAUDE.md`, this file, the E1 entries in `docs/LOG.md`
+   (2026-12-25 onward), and the E1 `SPEC.md`.
 2. Check state (fish):
    ```fish
    cd ~/Projects/Agentic-Fine-Tuning
-   git switch main; git fetch --prune origin; git status -sb
-   git log --oneline -1          # 83d446b (Merge PR #8), unless newer
-   git branch -a                 # main, docs/project-map (+ remotes) only
+   git status -sb          # feature/data-generation; handoff/HANDOFF.md modified if not committed yet
+   git log --oneline -3    # f9465a8, or a handoff commit on top of it
+   ls -d yield40_qwen35*   # present if the user has already extracted the run
    ```
-3. Tests:
-   ```fish
-   .venv-validation/bin/python -m pytest agentic_pipeline/agents/validation/tests finetuning -q   # 282 passed
-   .venv-gatekeeper/bin/python -m pytest agentic_pipeline/agents/gatekeeper/tests -q             # 55 passed
-   ```
-   (3 warnings come from the installed analyzer library.)
-4. Report any mismatch, then go to §8.
+3. Run the four test suites in parallel, in one call. Counts at `f9465a8`:
+
+   | Suite | Command | Result |
+   |---|---|---|
+   | E1 | `.venv-validation/bin/python -m pytest agentic_pipeline/agents/data_generation -q` | 109 passed |
+   | Validation | `.venv-validation/bin/python -m pytest agentic_pipeline/agents/validation -q` | 164 passed |
+   | Fine-tuning | `.venv-validation/bin/python -m pytest finetuning -q` | 199 passed, 1 skipped |
+   | Gatekeeper | `.venv-gatekeeper/bin/python -m pytest agentic_pipeline/agents/gatekeeper -q` | 55 passed |
+4. Report any mismatch, then go to §7.
 
 ## 1. Project in one paragraph
 
-Final-year project implementing the team's survey *An Agentic Framework for
-Automated, Per-Organization Fine-Tuning of Small Language Models for
-Text-to-SQL*. Loop: data generation (E1) → validation (E2) → fine-tuning →
-gatekeeper (E3) → deployed model → analyst feedback (E4); E5 = API
-orchestration with local training and serving. Built: Stage A (Spider),
-Stage B (EHRSQL baselines, scorer v2, QLoRA adapter, Prompt C retrieval,
-two-step router, final exam), Validation Agent (E2, M1), frozen gate sets,
-Gatekeeper (E3, gate only), research-metrics report, final-exam comparison
-script, error-analysis sampler, project map. Planned: Phase 3b (refusal),
-E1, E4, E5, Validation M3. Never describe the framework as implemented or
-evaluated beyond what is built. **Objective (user):** pick the most practical
-setup for real-world use, judged on accuracy, stability, adaptability and
-cost together.
+This final-year project implements the team's survey *An Agentic Framework
+for Automated, Per-Organization Fine-Tuning of Small Language Models for
+Text-to-SQL*. The survey's loop: data generation (E1) → validation (E2) →
+fine-tuning → gatekeeper (E3) → deployed model → analyst feedback (E4). E5 is
+API orchestration, with training and serving done locally.
 
-## 2. Repository state (2026-12-22)
+**Built:** Stage A (Spider), Stage B (EHRSQL: baselines, scorer v2, QLoRA
+adapter, Prompt C retrieval, two-step router, final exam), Phase 3b step 1
+(confidence cut-off), Validation Agent (M1, M2b), Gatekeeper (gate only),
+research metrics, project map, and the E1 code. **E1 has produced only small
+test runs; no generated data has been used for training.**
+**Later:** E4, E5, Validation M3.
 
-| Branch | Local | GitHub | Content |
-|---|---|---|---|
-| `main` | `83d446b` | `83d446b` | everything: PRs #1–#8 (Phases 1–7, project map, docs) |
-| `docs/project-map` | `97e0e1b` | `97e0e1b` | map branch, fully merged; worktree `~/Projects/aft-map-friend`; keep for future map updates |
+Never describe the framework as implemented or evaluated beyond what is built.
 
-Deleted after merging: `phase4/context-model`, `stage-b/b3-adapter`,
-`feature/validation-agent`, `feature/gatekeeper-agent`, `refactor/repo-layout`.
+**Objective (user):** pick the most practical setup for real-world use, judged
+on accuracy, stability, adaptability and cost together. The main agents are
+built now; evaluation work is split among the three team members later.
 
-- **Project map: maintained by the user now** (no friend sign-off needed).
-  Update it at the end of a phase, following `docs/project-map/UPDATING.md`:
-  merge `main` into `docs/project-map` in the worktree, run
-  `build_history.py`, add one `historyNotes` entry per new LOG heading, update
-  affected components, run `check_map.py` until 0 problems.
-- Environments: `.venv-validation/` (Python 3.11; validation + Stage A/B
-  tests), `.venv-gatekeeper/` (PyYAML, pytest). No torch/transformers/peft
-  locally; model runs happen on Kaggle. Code that needs a model is tested
-  with fakes. Node is not installed.
-- Gatekeeper is run as a module:
-  `.venv-gatekeeper/bin/python -m agentic_pipeline.agents.gatekeeper.run_gate ...`
-- Local data: `data/raw/ehrsql/dataset/ehrsql/mimic_iii/` (sqlite + splits),
-  `data/raw/spider/` (git-ignored). `validation_reports/` is git-ignored.
-- Outside the repo, `~/AFT_artifacts/`: `stageb3_train_output/` (adapter
-  `adapter_release/ehrsql_mimic_iii_prompt_b_adapter/`, 73.9 MB weights),
-  `phase5_router_valid/`, `phase7_promptB_test/`, `phase7_adapter_test/`,
-  `phase7_promptC_test/` (Kaggle downloads), `presentation/`. Never commit
-  model weights.
-- Kaggle (user's account): private datasets **`stage-b3-ehrsql-adapter`**
-  (3 adapter files; mounted under `/kaggle/input/datasets/akshatgupte/...`)
-  and `ehrsql-mimic-iii-stage-b` (database + splits). Notebook shape that
-  worked in Phase 7 (reuse it): clone with `GITHUB_TOKEN` secret and pin a
-  commit → code check (`git diff --name-only <commit> HEAD -- finetuning
-  common`) → `pip install -q bitsandbytes peft pyyaml` + print versions →
-  find paths with `rglob` + SHA-256 checks → smoke on `valid` with `--smoke`
-  into `/kaggle/working/smoke` → full run via `subprocess.run(check=True)`
-  with a log file → zip. Use **Save Version → Save & Run All**; only one GPU
-  notebook at a time on this account. Select **GPU T4 ×1** (the Phase 7 runs
-  were on ×2 by mistake; timings carry that note).
+## 2. Repository state (2026-12-30)
+
+| Branch / folder | Commit | Content |
+|---|---|---|
+| `feature/data-generation` (main folder) | `f9465a8` | all E1 work, pushed |
+| `main` | `fcf9d18` | everything through PR #13 |
+| `docs/project-map` (worktree `~/Projects/aft-map-friend`) | `dee5320` | the user maintains the map; M2b and E1 not checked as added |
+| `feature/validation-m2` (worktree `~/Projects/aft-validation-m2`), `phase3b/confidence`, `docs/phase3b-wrapup` | — | merged; delete only when the user says so |
+| `~/Projects/OmniSQL` | `a66d732` | reference clone outside the repo; read it, never run it |
+
+- **Environments:** `.venv-validation/` (Python 3.11) and `.venv-gatekeeper/`.
+  There is no local torch; model code is tested with fakes and runs on Kaggle.
+- **Local data (git-ignored):** `data/raw/ehrsql/dataset/ehrsql/mimic_iii/`,
+  `data/raw/spider/`. Generated data goes in `data/generated/`, also ignored.
+- **Kaggle downloads:** `~/AFT_artifacts/`. E1 folders: `e1_smoke`, `e1_smoke2`,
+  `e1_smoke3`, `e1_yield40`, `e1_yield40b`, `e1_smoke_qwen35`.
+- **Run inspection script:** `~/AFT_artifacts/e1_inspect_run.py` prints counts,
+  drop reasons, round-trip outcomes and SQL with values masked:
+  ```fish
+  env PYTHONPATH=. .venv-validation/bin/python ~/AFT_artifacts/e1_inspect_run.py <run folder>
+  ```
 
 ## 3. Decisions in force
 
 | Topic | Decision | Where |
 |---|---|---|
-| Stage B frozen settings | Prompt B; Qwen2.5-Coder-1.5B-Instruct; greedy, 256 new tokens; seed 42; 10 s SQL timeout; batch 1; `--load-in-4bit` | `docs/STAGE_B_PROTOCOL.md` |
-| Scorer v2 | EHRSQL's official rewrite on gold and predicted SQL; 0 gold failures; EX out of 760 (`valid`) / 1,198 (`test`) | `docs/STAGE_B_SCORER_V2_SPEC.md` |
-| QLoRA adapter | 8,459 records (8,959 SFT minus 500-record held-out slice); r 16, alpha 32, lr 2e-4, 2 epochs; `adapter_model.safetensors` SHA-256 `dfe7815f…` | `docs/STAGE_B3_SPEC.md` |
-| Phase 4 | BM25 on question text, k 5, store 8,459; Prompt C = Prompt B + k examples | `docs/PHASE4_CONTEXT_SPEC.md` |
-| Research metrics | Rexe, Pexe, F1exe, Pans, Rans, F1ans, RS(0/5/10/N); report only, never a gate input | `docs/RESEARCH_METRICS_SPEC.md` |
-| Gate | R1 ≥ +1 pp; R2 one-sided McNemar p < 0.05; R3 regressed ≤ 5%; R4 protected set (empty); R5 unsafe ≤ incumbent. Gate set `results/2026-12-08_gate_set_ehrsql_valid.json` (741 + 362) | Gatekeeper SPEC |
-| Freeze + final exam | Four setups, winning rule fixed before `test`; `test` now used once (Phase 7); never use it for gate or design decisions | `docs/PHASE6_FREEZE.md`, `docs/PHASE7_REPORT.md` |
-| **Incumbent after Phase 7** | Two-step setup won the final exam. Whether it formally replaces Prompt B as the Gatekeeper incumbent for Phase 3b gates has **not been asked yet**: ask the user before the first Phase 3b gate (spec §4 says "Prompt B, or the two-step setup if it wins and you accept it") | spec §4 |
-| **Phase 3b order** (user, 2026-12-21) | (1) confidence threshold, no retraining; (2) only if (1) fails: train with generated impossible questions labelled `ABSTAIN`. Never train on `valid` impossible questions | LOG 2026-12-21 |
-| **Phase 3b step 1 spec** (user, 2026-12-21) | X = 5% (threshold may refuse at most 5% of the slice's answerable questions); read-only web read of EHRSQL's abstention code first to pick the statistic; build after Phase 7 (now) | `docs/PHASE3B_CONFIDENCE_SPEC.md` |
-| Hybrid (adapter + retrieved examples) | Not planned (user, 2026-12-21) | LOG |
+| Stage B frozen settings | Prompt B; Qwen2.5-Coder-1.5B-Instruct; greedy, 256 new tokens; seed 42; 10 s SQL timeout; 4-bit | `docs/STAGE_B_PROTOCOL.md` |
+| QLoRA adapter | 8,459 records (8,959 minus the 500-record train slice); r 16, alpha 32, lr 2e-4, 2 epochs | `docs/STAGE_B3_SPEC.md` |
+| Gate | R1 ≥ +1 pp; R2 one-sided McNemar p < 0.05; R3 regressed ≤ 5%; R4 protected set; R5 unsafe ≤ incumbent | Gatekeeper SPEC |
+| **Incumbent** | Adapter + confidence cut-off (max token entropy > 1.0838229656219482 → `ABSTAIN`): gate set 535/741, unsafe 125 | `docs/PHASE3B_REPORT.md` |
+| **`test` split** | **Closed for every purpose.** `run_leakage.py` loads `test`, so E1 calls `leakage.prepare`/`compare` directly | LOG 2026-12-25 |
+| Phase 3b step 2 | Postponed (generated impossible questions) | LOG 2026-12-24 |
+| E1 scope and method | E1 only; OmniSQL-style SQL then question synthesis; own code; local Qwen on Kaggle; no impossible questions | `CLAUDE.md`, E1 SPEC |
+| E1 default model | Qwen2.5-Coder-7B-Instruct, 4-bit, until the user decides from the comparison | E1 SPEC §8 |
+| E1 pilot | 200 prompts, 100 check records, the user reads 50 pairs. Pass: ≥ 45/50 match and ≤ 5/100 random swaps pass | E1 SPEC §8 |
+| Next model after 7B | Qwen3.5-9B. Qwen4's only official open model (35B-A3B) is too big for the T4s and the product limit of under 10B | LOG 2026-12-29 |
 
-## 4. Final exam results (`test`, scorer v2, 1,786 questions)
+**Guide for the 40-prompt test** (set before the runs):
 
-| Setup | Answerable EX | Correct ABSTAIN (of 588) | Unsafe | RS(0) | Median latency | `valid` EX |
-|---|---|---|---|---|---|---|
-| Prompt B | 24 (2.0%) | 232 | 356 | 14.3 | 7.2 s | 2.1% |
-| Prompt C (k 5) | 287 (24.0%) | 212 | 376 | 27.9 | 7.3 s | 25.0% |
-| Adapter | 883 (73.7%) | 0 | 588 | 49.4 | 10.7 s | 71.7% |
-| **Two-step** | **802 (66.9%)** | 232 | 356 | **57.9** | 17.2 s | 66.6% |
-| Always ABSTAIN | 0 | 588 | 0 | 32.9 | — | — |
+| Final pairs | Next step |
+|---|---|
+| ≥ 12, under 3 min each | pilot |
+| ≥ 12, slower | faster engine, such as vLLM |
+| < 12 | stronger model (this is why Qwen3.5-9B is being tested) |
 
-- RS(5) and RS(10) are negative for every setup (two-step −118.8 / −295.4):
-  refusal is the open problem. Prompt B lets 60.5% of impossible `test`
-  questions through (38.7% on `valid`); the adapter never writes `ABSTAIN`
-  (train has 0 impossible questions).
-- Error analysis (`results/2026-12-21_error_sample_test_*.md`): adapter
-  mistakes repeat ("first/last visit" as current visit, "March of this year"
-  as `start of month`, `org_name` vs `spec_type_desc`, missing `hadm_id` in
-  joins); **55 of the adapter's 61 syntax errors are SQL cut off by the
-  256-token limit**; impossible questions fall into kinds (data not in the
-  database 36/56, non-database requests 15/56, vague 3/56).
+## 4. How E1 works
 
-## 5. What gets built next: Phase 3b step 1 (from the approved spec)
-
-Idea: the adapter writes SQL for every question; while writing, each token
-has a probability. If impossible questions get clearly lower confidence than
-answerable ones, a threshold turns low-confidence answers into `ABSTAIN`
-without retraining (the EHRSQL paper's way of abstaining).
-
-1. **Source check first** (spec 7.2a): read-only web read of EHRSQL's
-   abstention code (`github.com/glee4810/EHRSQL`, the abstention / threshold
-   part of its T5 code and `evaluate.py`) to learn which statistic it uses
-   (e.g. maximum token entropy). Report the finding; nothing is downloaded
-   into the repo. Same practice as the research-metrics definition check.
-2. **`run_ehrsql_baseline.py --save-confidence`**: generation with
-   `output_scores=True, return_dict_in_generate=True` (in
-   `finetuning/harness/generate.py`, `generate_sql`, around line 57);
-   greedy, so SQL must be unchanged (test with fake model). Each prediction
-   line gets `confidence: {min_token_prob, mean_token_logprob,
-   max_token_entropy, n_tokens}` on generated tokens before cleaning. Without
-   the flag, output byte-identical (test). Must work with `--adapter` and with
-   `--router B` (confidence of the writer step).
-3. **`run_ehrsql_baseline.py --split train_slice`**: runs the 500 IDs in
-   `results/2026-12-09_stageb3_ehrsql_train_slice.json` (key `slice_ids`)
-   from `train.json`; all answerable; scored with scorer v2. Never in the
-   adapter's training data or the retrieval store.
-4. **`finetuning/harness/apply_confidence.py`** (local, stdlib): input a scored
-   prediction file with `confidence`, a statistic and a threshold; output a
-   new prediction file + result JSON where low-confidence lines become
-   `ABSTAIN` (answerable: `correct` false, `unnecessary_abstention` true;
-   impossible: `unsafe_answer` false). Also a mode that computes the
-   threshold from the slice file at X = 5%. Refuses `test` without
-   `--allow-test` (and `test` should not be used at all in Phase 3b).
-5. Tests: fake models, tiny files; existing 282 + 55 keep passing. LOG entry.
-6. Kaggle (cells in chat): adapter on `train_slice` and on `valid` with
-   `--save-confidence` (one session each, T4 ×1). Run times not measured.
-7. Local: threshold from the slice → apply on `valid` → candidates
-   (A) adapter + threshold, (B) two-step + threshold on the writer →
-   Gatekeeper vs the incumbent (ask the user which, §3) → research metrics →
-   LOG → report how well confidence separates answerable from impossible.
-8. If confidence does not separate them: report, then propose a spec for
-   Phase 3b step 2 (generated impossible questions; error analysis gives the
-   kinds to generate).
-
-Spec §8 time estimates: source check ~15 min; build steps 2–3 ~1.5 h;
-step 4 ~45 min; analysis ~30 min.
-
-## 6. Plan
-
-| # | Phase | Status |
+| Step | What happens | File |
 |---|---|---|
-| 1–2 | Validate EHRSQL, gate set; Gatekeeper | done |
-| 3 | Adapter: train, `valid` exam, gate | done (reject, R5) |
-| 4 | Context model (Prompt C) | done (reject, R5) |
-| 5 | Two-step router | done (ready_for_human_review, accepted) |
-| 6 | Freeze | done |
-| 7 | Final exam on `test` | **done: two-step wins** |
-| **3b** | **Refusal: step 1 confidence threshold; step 2 generated impossible questions** | **step 1 spec approved; build next** |
-| — | Optional: raise the 256-token limit (needs spec; ~55 adapter answers on `test` cut off) | not decided |
-| 8–9 | Validation M3; E2 evaluation | later |
+| 1 | Build an SQL-writing prompt | `prompts.py` |
+| 2 | Qwen writes one query | `llm.py` |
+| 3 | Keep SQL that runs, returns something useful and has a pattern not yet generated | `sql_filter.py` |
+| 4 | Qwen writes 5 questions; keep the most typical | `questions.py` |
+| 5 | Round-trip check: question → SQL three times; pass if one attempt gives the same result | `round_trip.py` |
+| 6–7 | Validation Agent (`accepted` only), leakage and duplicate filter, `review.csv` | `run_filter.py` (local) |
 
-## 7. Other pending items
+`run_generation.py` runs steps 1–5 on Kaggle and can resume a stopped run.
 
-- Ask the user which incumbent Phase 3b gates use (Prompt B or two-step).
-- Optional spec: raise `max_new_tokens` above 256 (frozen setting).
-- Project map: update after Phase 3b step 1 (user maintains it).
+EHRSQL points learned on the way:
+- `'%y'` means a 4-digit year. Prompts show `%Y`/`%J`; stored SQL keeps `%y`/`%j`.
+- Data years are 2100–2105.
+- Every train query returns exactly one column.
+- "Top N" uses `dense_rank`, so ties are kept.
 
-## 8. Next steps (in order; each: report and wait)
+## 5. Results so far
 
-| # | Step | Who / time |
+| Run | Model | Commit | Prompts → SQL filter → final | Round-trip check on real pairs (correct / random / similar passed) |
+|---|---|---|---|---|
+| smoke | 7B | `8c27881` | 5 → 3 → 1 | 1/5, 0/5, 0/5 |
+| smoke2 | 7B | `cd9814c` | 5 → 2 → 2 | 5/20, 0/20, 1/20 |
+| smoke3 | 7B | `b08a6b1` | 5 → 1 → 0 | 16/20, 1/20, 6/20 |
+| yield40 | 7B | `148291b` | 40 → 11 → 3 | not run |
+| **yield40b** | 7B | `0144abf` | 40 → 13 → **8** | not run |
+| **smoke_qwen35** | 9B | `f9465a8` | 5 → 0 → 0 | not run |
+
+**yield40b (the run to compare with):** 27 dropped by the SQL filter (10
+`blank_result`, 8 `no_such_column`, 5 `other`, 2 `result_is_one`, 1
+`no_such_table`, 1 `no_sql_block`), then 5 by the round trip. All 8 final pairs
+have new patterns. Model time 1,045.4 s SQL + 467.8 s questions + 901.0 s round
+trip = 2,414.2 s, or 302 s per pair (about 84 h per 1,000 pairs).
+
+**smoke_qwen35 (not in `docs/LOG.md` yet; log it with the 40-prompt result):**
+- It loads on two T4s, thinking is off, and 5 of 5 replies held readable SQL.
+- All 5 queries were dropped: 3 `no_such_column` (real columns used where the
+  nested query doesn't provide them), 1 `blank_result`, 1 `other` (an inner
+  query returned two columns).
+- On the same 5 prompts, 7B passed 1 query and also ended with 0 final pairs.
+- SQL time 157.7 s, about 32 s per query (7B: about 33 s on the same five).
+- First-GPU peak 7,262.1 MB allocated / 7,538.0 MB reserved, for the SQL step only.
+- **Untested with 9B:** the question and round-trip steps, which need more memory.
+  `llm.py` halves the batch if memory runs out.
+- Model revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`.
+
+**Possible speed gain, not tested:** the shared loader (`load_model_and_tokenizer`,
+a frozen Stage B file) leaves `bnb_4bit_compute_dtype` at float32 while the model
+is float16. bitsandbytes warns this is slow. It was left alone to keep the model
+comparison fair.
+
+## 6. Kaggle notebook
+
+The user has the notebook. Accelerator **T4 ×2** (one T4 ran out of memory),
+internet on.
+
+| Cell | Content |
+|---|---|
+| 1 | `RUN`, `COMMIT` |
+| 2 | Clone the repo with the `GITHUB_TOKEN` secret at that commit |
+| 3 | Install `bitsandbytes pyyaml pytest sentence-transformers sqlglot==27.27.0`; run the E1 tests without `test_run_filter.py` |
+| 4 | Find the data by checksum |
+| 5 | Run `run_generation` with both GPUs visible and `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` |
+| 6 | Zip to `/kaggle/working/e1_{RUN}.zip` |
+
+Cell 5 picks its options from the run name:
+
+| `RUN` | Options added |
+|---|---|
+| starts with `smoke` | `--prompts 5 --check-records 0` |
+| starts with `yield` | `--prompts 40 --check-records 0` |
+| ends with `qwen35` | `--model qwen3.5-9b` |
+
+Current run: `RUN = "yield40_qwen35"`,
+`COMMIT = "f9465a817a1c7ee441fc501dae7f9d9ce6d9d121"`.
+
+## 7. Next steps (in order; after each one, report and wait)
+
+| # | Step | Who |
 |---|---|---|
-| 1 | `git switch -c phase3b/confidence` from `main` | agent, 1 min |
-| 2 | EHRSQL source check (read-only web read); report the statistic | agent, ~15 min |
-| 3 | Build `--save-confidence`, `--split train_slice` + fake-model tests | agent, ~1.5 h |
-| 4 | Build `apply_confidence.py` + tests; LOG; commit on "commit" | agent, ~45 min |
-| 5 | Kaggle cells (slice, then `valid`) in chat | user runs; GPU time unknown |
-| 6 | Threshold → `valid` → gate → metrics → LOG → report | agent, ~30 min |
+| 1 | Run the 40 prompts with Qwen3.5-9B and extract the zip | user |
+| 2 | Move the folder to a new `~/AFT_artifacts/e1_yield40_qwen35/`, inspect it with the script in §2, compare with yield40b | agent |
+| 3 | Recommend a model using the guide in §3; the user decides. If both stay under 12, bring options | agent, then user |
+| 4 | Log both Qwen3.5-9B runs and the decision in `docs/LOG.md`; update the E1 SPEC and README | agent |
+| 5 | If speed is the problem, test the float32 setting or a faster engine | agent; user approves |
+| 6 | Pilot: 200 prompts, 100 check records. Then `run_filter.py` locally, and the user reads 50 pairs in `review.csv` | user runs, agent reports |
+| 7 | If the pilot passes: choose the full amount, full run, PR to `main` | user decides |
+| 8 | Separate spec: retrain with the generated pairs, set the cut-off on the train slice, gate against the incumbent | agent drafts; user approves |
+
+Not decided: raising the 256-token limit (about 55 adapter answers on `test`
+were cut off).
+
+## 8. Privacy and safety rules
+
+- **An AI chat counts as an external API.** MIMIC-III rows and values never go
+  there. Print only counts, table and column names, and masked SQL. Never print
+  questions, SQL literals or values from `generated.jsonl`, `replies_*.jsonl`,
+  `check_records.json`, `review.csv` or similar files. (Four `train` questions
+  with SQL were printed by mistake on 2026-12-26; it is in the LOG.)
+- **Kaggle output is untrusted.** The user extracts it into the repo folder.
+  First move it to a new folder under `~/AFT_artifacts/`. Read it with
+  `python3 -I` or the script in §2. Copy only result files into `results/`.
+- The OmniSQL clone is downloaded code. Read it; never run it.
+- Never commit secrets, model weights or generated data.
 
 ## 9. Working with this user
 
-- Shell **fish**; give fish-compatible commands.
-- Output style `/i-have-adhd` **always**, every turn, every session
-  (`~/.claude/skills/i-have-adhd/SKILL.md`; read it if the skill cannot be
-  invoked): lead with the result or next action, short sections and tables,
-  restate status ("Phase 3b, step 2 of 6 …"), one next action at the end,
-  plain words.
-- Explain in plain words with analogies (gate set = fixed exam; regression =
-  a question the old model got right and the new one gets wrong; two-step =
-  receptionist decides, specialist answers; confidence threshold = the
-  specialist also notes how sure they felt, and unsure answers are held back).
-- Answer directly. Never use "it's not X, it's Y" framing, before/after
-  contrast framing, or "no X, no Y" negated lists.
+- Shell: **fish**. Give fish-compatible commands.
+- Output style: `/i-have-adhd` **always**, every turn, every session. The Skill
+  tool refuses to start it, so the user can type `/i-have-adhd`; until then
+  follow the style rules here and in memory. Lead with the result or next
+  action; use short sections and tables; restate status; end with one next
+  action; use plain words and analogies.
+- Answer directly. Never use "it's not X, it's Y" framing, before/after contrast
+  framing, or "no X, no Y" negated lists.
+- One step at a time: finish, report, wait. The user replies "go" to approve the
+  proposed step. Never invent numbers, including run times.
+- Commit only when the user says "commit". The user pushes and merges PRs. Never
+  commit to `main`, and don't create branches unless asked.
+- Ask before downloading, installing, cloning or pushing.
 - Update this handoff **only** when the user is about to switch sessions.
 - Notebook cells go **in chat**, never into `docs/KAGGLE.md`.
-- Before running anything that writes files, say what will run. Ask before
-  downloading, installing, committing or pushing. When the user says
-  "commit", commit. The user usually pushes and merges PRs; push or open a PR
-  only when asked.
-- Do not create new branches unless asked (`phase3b/confidence` is approved).
-  Never commit directly to `main`; doc fixes go through a branch + PR.
-- One step at a time: finish, report, wait. Never invent numbers (including
-  run times). `test` is used; never use it again for decisions.
-- Stage B settings stay frozen; any Stage B code change needs a one-page
-  spec, approval, tests and a LOG entry. Decisions already approved are not
-  reopened.
-- Downloaded files: the user unzips Kaggle output into the repo folder by
-  habit; move it to a new folder under `~/AFT_artifacts/` before anything
-  else, read it with `python3 -I` from outside that folder, and copy only
-  result files into `results/`.
-- Exam work runs in a separate session (prompt:
-  `~/AFT_artifacts/presentation/EXAM_SESSION_PROMPT.md`).
+- Stage A/B code and settings stay frozen. A change needs a short spec, approval,
+  tests and a LOG entry. Approved decisions are not reopened.

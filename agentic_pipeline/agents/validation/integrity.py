@@ -50,7 +50,7 @@ REQUIRED_FIELDS: tuple[str, ...] = tuple(FIELD_TYPES)
 ANALYZER_REQUIRED_FIELDS: tuple[str, ...] = tuple(f for f in REQUIRED_FIELDS if f != "original")
 FIELD_VALUES: dict[str, tuple[str, ...]] = {
     "role": ("train", "test"),
-    "source": ("spider", "ehrsql", "analyst_correction"),
+    "source": ("spider", "ehrsql", "analyst_correction", "generated"),
 }
 
 

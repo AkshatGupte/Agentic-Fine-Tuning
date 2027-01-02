@@ -49,7 +49,15 @@ seeds, splits) stay frozen.
   2026-12-08); further validation work is Phase 8.
 - This branch is allowed to build the Validation component (survey component E2).
   This overrides the "no agents" scope line in `AGENTS.md` **for validation only**.
-  Other agents (data generation, feedback loop) remain out of scope.
+  The feedback loop remains out of scope.
+- **Data generation (E1) approved (user, 2026-12-25):** survey component E1 may
+  be built in `agentic_pipeline/agents/data_generation/`. This overrides the
+  "no agents" scope line and the "Reverse labeling or synthetic data
+  generation" out-of-scope line in `AGENTS.md` **for E1 only**. Method:
+  OmniSQL's SQL synthesis + question synthesis steps (database synthesis
+  skipped; we use the existing MIMIC-III database), written as our own code,
+  with a local Qwen model. MIMIC-III rows and values never go to an external API.
+  OmniSQL is cloned at `~/Projects/OmniSQL` (outside this repo) as a reference.
 - **Gatekeeper (approved 2026-12-09; built on `feature/gatekeeper-agent`,
   merged in PR #3):** survey component E3, in
   `agentic_pipeline/agents/gatekeeper/`, following its approved

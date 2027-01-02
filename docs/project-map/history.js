@@ -2347,5 +2347,1290 @@ window.PROJECT_HISTORY = [
     "exists": true
    }
   ]
+ },
+ {
+  "date": "2026-12-25",
+  "area": "Phase 8",
+  "title": "Validation M2b: train/test leakage check (report only)",
+  "heading": "2026-12-25 | Phase 8 | Validation M2b: train/test leakage check (report only)",
+  "extra": [
+   {
+    "label": "Results, EHRSQL (evaluation records with a match)",
+    "text": "",
+    "sub": []
+   },
+   {
+    "label": "Results, Spider (`train_sft` 3,000 → `dev_eval` 300)",
+    "text": "0 matches at all levels, as expected with different databases in train and dev.",
+    "sub": []
+   },
+   {
+    "label": "EX with and without SQL overlap (scorer v2 prediction files; descriptive only)",
+    "text": "",
+    "sub": []
+   },
+   {
+    "label": "Reading",
+    "text": "leaving out the overlapping questions lowers adapter EX by 0.2–0.3 points, so SQL overlap explains little of its score. Prompt C is 11–19 points higher on them. Limits: Prompt B is near zero everywhere, so it cannot show whether the overlapping questions are easier; the leaked groups (2 and 5 questions) are too small to interpret; over 90% of the questions share a template with training, so EX on new query patterns is not measured.",
+    "sub": []
+   },
+   {
+    "label": "**Exception to the closed `test` split:** `docs/PHASE6_FREEZE.md` §9 closes `test` after the Phase 3b run (\"no further use for any purpose, report included\"). M2b used it after that",
+    "text": "the overlap check read the `test` questions and SQL, and the EX split read existing `test` predictions. The approved spec included `test`, but the conflict with §9 was noticed only after the numbers had been read. Decision (user, 2026-12-25): keep the `test` numbers and record this exception. No model was run on `test`, and no gate, threshold or model choice used these numbers. `test` stays closed.",
+    "sub": []
+   }
+  ],
+  "decision": "spec `agentic_pipeline/agents/validation/docs/M2B_LEAKAGE_SPEC.md` approved. Three match levels, always within the same `db_id`: same normalized question = **leakage**; same normalized SQL with values kept = **SQL overlap**; same SQL with values masked = **shared template** (context). Training side: the 8,459 records the adapter trained on (the Prompt C store uses the same IDs), with the full `train.json` next to it.",
+  "decision_label": "Decisions (user, 2026-12-25), made before any overlap was measured with these rules",
+  "what": "built `leakage.py`, `run_leakage.py`, `run_leakage_ex.py` on branch `feature/validation-m2`; 163 validation tests pass (44 new). Ran locally on the official EHRSQL files and the Spider `data/splits/` files; no model run. The user read sample matches and confirmed the rules behave as intended.",
+  "effect": "none. Splits, records, statuses, the DATA_CONTRACT and the incumbent are unchanged.",
+  "files_text": "`results/2026-12-25_leakage_ehrsql.json`, `results/2026-12-25_leakage_spider.json`, `results/2026-12-25_leakage_ehrsql_ex_split.json`, `agentic_pipeline/agents/validation/` (`leakage.py`, `run_leakage.py`, `run_leakage_ex.py`, their tests, `README.md`, `docs/M2B_LEAKAGE_SPEC.md`, `docs/PLAN.md`), `docs/FEATURES_AND_TASKS.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "results/2026-12-25_leakage_ehrsql.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-25_leakage_spider.json",
+    "exists": true
+   },
+   {
+    "path": "results/2026-12-25_leakage_ehrsql_ex_split.json",
+    "exists": true
+   },
+   {
+    "path": "agentic_pipeline/agents/validation/",
+    "exists": true
+   },
+   {
+    "path": "leakage.py",
+    "exists": false
+   },
+   {
+    "path": "run_leakage.py",
+    "exists": false
+   },
+   {
+    "path": "run_leakage_ex.py",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/M2B_LEAKAGE_SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/PLAN.md",
+    "exists": false
+   },
+   {
+    "path": "docs/FEATURES_AND_TASKS.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-25",
+  "area": "Plan",
+  "title": "Data generation (E1): scope override and method choice",
+  "heading": "2026-12-25 | Plan | Data generation (E1): scope override and method choice",
+  "extra": [
+   {
+    "label": "Source check (read-only) of the three E1 methods the survey cites (§VI-B.1, \"schema-based generation and reverse labeling\")",
+    "text": "",
+    "sub": [
+     "**OmniSQL** (Li et al. 2025): public `data_synthesis/` code; steps database → SQL → question → CoT synthesis; any LLM via a user-written `llm_inference()`. Dataset Apache 2.0; the repository has no LICENSE file for the code.",
+     "**SQaLe** (Wolff et al. 2025): dataset released, no code; Qwen3-30B and up to 100× H100.",
+     "**SQLord** (Cheng et al. 2025): reverse model trained on developers' (SQL, comment) pairs, then labels raw SQL logs; no code found; needs SQL logs we do not have."
+    ]
+   },
+   {
+    "label": "Next",
+    "text": "spec in `agentic_pipeline/agents/data_generation/`, built in a new session on its own branch.",
+    "sub": []
+   }
+  ],
+  "decision": "",
+  "decision_label": "Decisions (user, 2026-12-25)",
+  "decision_sub": [
+   "Build E1 (data generation). This overrides the out-of-scope lines in `AGENTS.md` (\"no agents\"; \"Reverse labeling or synthetic data generation\") and in `CLAUDE.md` **for E1 only**; the feedback loop stays out of scope.",
+   "Method A: OmniSQL's SQL synthesis + question synthesis on the existing MIMIC-III database (database synthesis skipped), written as our own code, with a local Qwen model on Kaggle. MIMIC-III rows and values are never sent to an external API.",
+   "The missing code license is not a blocker (user's call).",
+   "OmniSQL cloned to `~/Projects/OmniSQL` (commit a66d732), outside this repository, as a reference only; none of its code is run."
+  ],
+  "files_text": "`CLAUDE.md`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-26",
+  "area": "E1",
+  "title": "Data generation spec approved; build step 1 (prompts)",
+  "heading": "2026-12-26 | E1 | Data generation spec approved; build step 1 (prompts)",
+  "extra": [
+   {
+    "label": "Finding",
+    "text": "all 9,318 `train` queries select exactly one column, so prompts ask for one column (`column_count: 1`); OmniSQL draws a random number.",
+    "sub": []
+   },
+   {
+    "label": "Check on real data (counts only)",
+    "text": "2,060 SQL patterns among the 8,459 style records; 200 prompts built, all different, 8,389 to 11,167 characters.",
+    "sub": []
+   },
+   {
+    "label": "Privacy note",
+    "text": "while inspecting the SQL style, the agent printed 4 `train` questions with their SQL (patient IDs, a date, a diagnosis name) into the AI chat, against the rule on MIMIC-III values. From then on only counts, table definitions and masked SQL are printed.",
+    "sub": []
+   }
+  ],
+  "decision": "`agentic_pipeline/agents/data_generation/docs/SPEC.md` approved with all seven recommendations: Qwen2.5-Coder-7B-Instruct (4-bit) as generator; EHRSQL conventions plus three training examples per prompt; one query per SQL pattern, new patterns flagged; round-trip check, tested in the pilot; pilot of 200 prompts before choosing the full amount; pilot rule at least 45 of 50 read pairs match and at most 5 of 100 swapped pairs pass; no impossible questions. Using the training SQL as simulated company logs was discussed and not chosen.",
+  "decision_label": "Decision (user, 2026-12-26)",
+  "what": "built the settings, column descriptions (17 tables) and prompt builder with tests. No model run, no pairs generated.",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (new), `agentic_pipeline/README.md`, `.gitignore`, `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "agentic_pipeline/README.md",
+    "exists": true
+   },
+   {
+    "path": ".gitignore",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-26",
+  "area": "E1",
+  "title": "Build step 2: SQL filter and question picking",
+  "heading": "2026-12-26 | E1 | Build step 2: SQL filter and question picking",
+  "extra": [
+   {
+    "label": "Check on real data (counts only)",
+    "text": "300 random records of the 8,459 training records put through the SQL filter: 250 kept, 38 dropped as repeated patterns, 12 dropped for a result that is empty, NULL or 0 (4% of known-good queries: the price of that rule).",
+    "sub": []
+   }
+  ],
+  "what": "built `sql_filter.py` and `questions.py` with tests on a made-up database and made-up embeddings. No model run, no pairs generated.",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`sql_filter.py`, `questions.py`, `data_generation.yaml`, `README.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "sql_filter.py",
+    "exists": false
+   },
+   {
+    "path": "questions.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-26",
+  "area": "E1",
+  "title": "Build step 3: SQL tidying, model call, round-trip check, run script",
+  "heading": "2026-12-26 | E1 | Build step 3: SQL tidying, model call, round-trip check, run script",
+  "extra": [
+   {
+    "label": "",
+    "text": "Sampling settings are fixed in `data_generation.yaml` (temperature 0.8; top-p, top-k and repetition penalty off) so the model's own defaults do not apply.",
+    "sub": []
+   },
+   {
+    "label": "Test of the round-trip check, prepared for the pilot",
+    "text": "100 training pairs with a usable result, each also paired with the SQL of another random pair (the rule in SPEC §5) and, as an extra, with the SQL of the closest question with another pattern. With perfect SQL answers in place of a model: correct pairs 100/100 pass, random swaps 0/100, similar swaps 14/98 (different SQL, same result). No model run.",
+    "sub": []
+   }
+  ],
+  "decision": "kept SQL is tidied into EHRSQL's layout (lowercase, one line, no comments or final semicolon). Check: tidying leaves all 8,459 training queries unchanged.",
+  "decision_label": "Decision (user, 2026-12-26)",
+  "what": "built `llm.py`, `round_trip.py` and `run_generation.py` (SPEC steps 1 to 5, resumable). Tests use a fake model; a stopped and resumed run gives the same output files as one run. **`llm.py` has not run on a real GPU yet**; the Kaggle smoke run is its first real test. No pairs generated.",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`llm.py`, `round_trip.py`, `run_generation.py`, `sql_filter.py`, `prompts.py`, `data_generation.yaml`, `requirements.txt`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "llm.py",
+    "exists": false
+   },
+   {
+    "path": "round_trip.py",
+    "exists": false
+   },
+   {
+    "path": "run_generation.py",
+    "exists": false
+   },
+   {
+    "path": "sql_filter.py",
+    "exists": false
+   },
+   {
+    "path": "prompts.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "requirements.txt",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-26",
+  "area": "E1",
+  "title": "Build step 4: Validation Agent and leakage filter",
+  "heading": "2026-12-26 | E1 | Build step 4: Validation Agent and leakage filter",
+  "extra": [
+   {
+    "label": "Validation Agent change (approved with the spec)",
+    "text": "`source: generated` is an allowed value in `integrity.py` and `DATA_CONTRACT.md`, with role `train`.",
+    "sub": []
+   },
+   {
+    "label": "Check on real data (counts only, files deleted afterwards)",
+    "text": "150 EHRSQL pairs disguised as generated ones (50 each from `valid`, the slice and `train`; half with a new question text, so only the SQL gives them away). Validation accepted 148 and marked 2 `needs_review`; the leakage filter dropped all 148.",
+    "sub": []
+   }
+  ],
+  "what": "built `run_filter.py` (SPEC steps 6 and 7) with tests, one of which runs the real Validation Agent on a made-up database. It keeps `accepted` pairs only, then drops any pair whose question or SQL is in `valid`, the held-out slice, the rest of `train` (all 8,818 records, including the 359 dropped for length) or an earlier generated pair. It also writes `review.csv`, 50 random final pairs for the user to read. `test` is not read.",
+  "effect": "none. No model run, no pairs generated.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`run_filter.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `agentic_pipeline/agents/validation/` (`integrity.py`, `docs/DATA_CONTRACT.md`, `tests/test_integrity.py`), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "run_filter.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "agentic_pipeline/agents/validation/",
+    "exists": true
+   },
+   {
+    "path": "integrity.py",
+    "exists": false
+   },
+   {
+    "path": "docs/DATA_CONTRACT.md",
+    "exists": false
+   },
+   {
+    "path": "tests/test_integrity.py",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-26",
+  "area": "E1",
+  "title": "Kaggle smoke run; round-trip check too strict; six fixes",
+  "heading": "2026-12-26 | E1 | Kaggle smoke run; round-trip check too strict; six fixes",
+  "extra": [
+   {
+    "label": "Results",
+    "text": "5 prompts → 3 after the SQL filter (1 `not_one_select`, 1 `blank_result`) → 3 with a question → **1 after the round trip**.",
+    "sub": []
+   },
+   {
+    "label": "**Test of the round-trip check on 5 real training pairs",
+    "text": "correct pairs 1/5 passed**, random swaps 0/5, similar swaps 0/5. Of 15 attempts, 2 matched, 6 did not run (5 unknown column, 1 other), 4 gave another answer and 3 returned an extra column. Too few pairs for a rate, but the check is too strict for the pilot as it was.",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "model time 233.1 s SQL, 118.0 s questions, 205.6 s round trip, 411.7 s check; peak GPU memory 11,092.6 MB allocated / 13,918.0 MB reserved. Scaled to the pilot (200 prompts, 100 check pairs, same 60% pass rate of the SQL filter): about 8.5 h.",
+    "sub": []
+   },
+   {
+    "label": "Fixes (user, 2026-12-26)",
+    "text": "(1) the round-trip prompt states the required column count; (2) conventions say that \"top N\" includes ties; (3) conventions allow only listed columns; (4) a reply with a doubled code mark is read correctly; (5) SQL with another number of columns than requested is dropped (`wrong_column_count`); (6) the model revision is recorded (it was empty). The check test now draws other training pairs, because the fixes were based on the first five.",
+    "sub": []
+   },
+   {
+    "label": "Saved smoke replies through the new filter",
+    "text": "prompt 0 is recovered, prompt 1 (two columns) is dropped. Whether the check improves is not measured yet; next is a run with 5 prompts and 20 check pairs.",
+    "sub": []
+   }
+  ],
+  "what": "first GPU run of the generator (`run_generation.py --smoke`, commit `8c27881`, Qwen2.5-Coder-7B-Instruct 4-bit, one T4). SPEC steps 1 to 5 ran without error; steps 6 and 7 were not run on this output. Download moved from the repository folder to `~/AFT_artifacts/e1_smoke/`.",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `llm.py`, `run_generation.py`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "prompts.py",
+    "exists": false
+   },
+   {
+    "path": "sql_filter.py",
+    "exists": false
+   },
+   {
+    "path": "llm.py",
+    "exists": false
+   },
+   {
+    "path": "run_generation.py",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-27",
+  "area": "E1",
+  "title": "Second small Kaggle run; round-trip check still too strict; three changes",
+  "heading": "2026-12-27 | E1 | Second small Kaggle run; round-trip check still too strict; three changes",
+  "extra": [
+   {
+    "label": "Guide set before the run",
+    "text": "of 20 correct training pairs, 10 or more passed → run the pilot; 5 to 9 → improve the check first; under 5 → rethink it.",
+    "sub": []
+   },
+   {
+    "label": "Results",
+    "text": "5 prompts → 2 after the SQL filter (1 each `no_such_column`, `blank_result`, `wrong_column_count`) → 2 after the round trip. **Check: correct pairs 5/20**, random swaps 0/20, similar swaps 1/20. By the guide: improve first.",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "model time 227.2 s SQL, 63.0 s questions, 107.9 s round trip, 1,312.2 s check; peak GPU memory 9,558.9 MB allocated / 14,424.0 MB reserved.",
+    "sub": []
+   },
+   {
+    "label": "Changes (user, 2026-12-27)",
+    "text": "(1) the round-trip prompt shows the five training pairs with the most similar questions (BM25) in place of three random ones; (2) the conventions say how to write years, months, days and relative periods; (3) the check is tested twice, with all examples and with the examples of the tested SQL pattern hidden, because close examples exist for training patterns and not for new ones. Round-trip prompts run one at a time to save GPU memory. The test draws new training pairs again.",
+    "sub": []
+   },
+   {
+    "label": "Check on real data (100 training pairs, counts only, no model)",
+    "text": "a pair with the same SQL pattern is among the five examples for 55 with all examples and for 0 with the pattern hidden; the exact SQL for 8 and 0.",
+    "sub": []
+   }
+  ],
+  "what": "`run_generation.py --prompts 5 --check-records 20`, commit `cd9814c`, model revision `c03e6d3`, one T4. Download in `~/AFT_artifacts/e1_smoke2/`.",
+  "why": "6 match, 22 give an empty, NULL or 0 result, 14 another answer, 9 unknown column, 4 syntax error, 2 unknown table, 2 other error, 1 extra column. Part of the blank results comes from dates: the format and the value do not have the same parts (for example `'%y-%m'` compared with a year).",
+  "effect": "none. Whether the check improves is not measured yet.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`prompts.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "prompts.py",
+    "exists": false
+   },
+   {
+    "path": "run_generation.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-28",
+  "area": "E1",
+  "title": "Third small Kaggle run: check improved, SQL writing is the bottleneck; four changes",
+  "heading": "2026-12-28 | E1 | Third small Kaggle run: check improved, SQL writing is the bottleneck; four changes",
+  "extra": [
+   {
+    "label": "Guide set before the run",
+    "text": "10 or more of 20 correct pairs passed normally and 5 or more with patterns hidden → pilot; at most 1 of 20 random wrong pairs may pass in either test.",
+    "sub": []
+   },
+   {
+    "label": "Check results (of 20)",
+    "text": "correct pairs **16 with all examples, 16 with patterns hidden** (last run: 5); random swaps 1 and **2**; similar swaps 6 and 6. Correct-pair targets met, random-swap limit missed by one. All 3 random swaps that passed have the same answer as the correct SQL. With patterns hidden, near variants of the pattern can still be shown, so this is not a test on fully new query types.",
+    "sub": []
+   },
+   {
+    "label": "Generation results",
+    "text": "5 prompts → 1 after the SQL filter (2 `blank_result`, 2 `wrong_column_count`) → **0 final pairs**. All three runs together: 15 prompts → 3 pairs; 1,352.3 s of generation time, about 451 s per pair, or roughly 125 h for 1,000 pairs (extrapolated from 3 pairs).",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "model time 323.9 s SQL, 28.9 s questions, 44.7 s round trip, 1,691.6 s and 1,782.6 s for the two checks; peak memory of the first GPU 12,186.2 MB allocated / 12,628.0 MB reserved.",
+    "sub": []
+   },
+   {
+    "label": "Price of change (3), measured on 1,000 random training queries",
+    "text": "165 return 1 (among them yes/no questions with the answer yes) and 42 are blank.",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "40 prompts without the check test, to measure pass rate and speed.",
+    "sub": []
+   }
+  ],
+  "what": "`--prompts 5 --check-records 20`, commit `b08a6b1`, model revision `c03e6d3`. A first attempt on one T4 stopped with GPU out of memory (step not recorded); the run was made on two T4s with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. Download in `~/AFT_artifacts/e1_smoke3/`.",
+  "decision": "the pilot waits. Changes: (1) the model writes only the SQL, without step-by-step reasoning (departs from OmniSQL), limit 512 tokens; (2) the one-column rule comes first, conditions use only shown values, and the prompt names the years 2100 to 2105; (3) SQL whose whole result is 1 is dropped (`result_is_one`), also from the check test; (4) when the GPU runs out of memory, the work is halved and tried again.",
+  "decision_label": "Decision (user, 2026-12-28)",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `round_trip.py`, `llm.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "prompts.py",
+    "exists": false
+   },
+   {
+    "path": "sql_filter.py",
+    "exists": false
+   },
+   {
+    "path": "round_trip.py",
+    "exists": false
+   },
+   {
+    "path": "llm.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-29",
+  "area": "E1",
+  "title": "40-prompt test: 3 final pairs; the model misreads EHRSQL's `%y`; date fixes",
+  "heading": "2026-12-29 | E1 | 40-prompt test: 3 final pairs; the model misreads EHRSQL's `%y`; date fixes",
+  "extra": [
+   {
+    "label": "Guide set before the run",
+    "text": "12 or more final pairs and under 3 min per pair → pilot; 12 or more but slower → faster engine; under 12 → stronger model (such as Qwen3.5-9B).",
+    "sub": []
+   },
+   {
+    "label": "Results",
+    "text": "40 prompts → 11 after the SQL filter (13 `blank_result`, 7 `no_such_column`, 5 `other`, 4 `wrong_column_count`) → 11 with a question → **3 after the round trip**, 1 of them with a new pattern. Model time 1,060.5 s SQL, 472.8 s questions, 984.0 s round trip: about 839 s per final pair. SQL writing took 26.5 s per prompt (46.6, 45.4 and 64.8 s in the earlier runs). Peak memory of the first GPU 11,865.8 MB allocated / 12,288.0 MB reserved.",
+    "sub": []
+   },
+   {
+    "label": "Cause found (values not printed)",
+    "text": "11 of the 13 blank queries use a year outside 2100 to 2105. All 6 kept queries that name a year got a question with another year, often as a month and a year. EHRSQL writes a 4-digit year as `'%y'`, which normally means two digits, and the question prompt did not explain it. The round trip rejected 5 of these 6 wrong questions; **one passed**, so at most 2 of the 3 final pairs are good.",
+    "sub": []
+   },
+   {
+    "label": "Changes",
+    "text": "(1) prompts show `%Y` and `%J`; stored SQL keeps EHRSQL's `%y` and `%j`; (2) each SQL prompt suggests one year from 2100 to 2105; (3) a question counts only if it names every year in its SQL (`year_missing`).",
+    "sub": []
+   },
+   {
+    "label": "Checks on real data (counts only)",
+    "text": "in all 2,352 `train` pairs with a year in the SQL, the question names it; all 9,318 `train` queries are unchanged after showing standard formats and tidying; the wrong final pair of this run fails the new check and the other two pass.",
+    "sub": []
+   }
+  ],
+  "what": "`--prompts 40 --check-records 0`, commit `148291b`, two T4s. Download in `~/AFT_artifacts/e1_yield40/`.",
+  "decision": "fix the dates and repeat the test before trying a stronger model, which departs from the guide because the cause is in our prompts. If the repeated test gives under 12 pairs, test Qwen3.5-9B.",
+  "decision_label": "Decision (user, 2026-12-29)",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`prompts.py`, `questions.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "prompts.py",
+    "exists": false
+   },
+   {
+    "path": "questions.py",
+    "exists": false
+   },
+   {
+    "path": "run_generation.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-29",
+  "area": "E1",
+  "title": "Repeated 40-prompt test: 8 final pairs; Qwen3.5-9B added as an option",
+  "heading": "2026-12-29 | E1 | Repeated 40-prompt test: 8 final pairs; Qwen3.5-9B added as an option",
+  "extra": [
+   {
+    "label": "Results",
+    "text": "40 prompts → 13 after the SQL filter (10 `blank_result`, 8 `no_such_column`, 5 `other`, 2 `result_is_one`, 1 `no_such_table`, 1 `no_sql_block`) → 13 with a question → **8 after the round trip** (5 `no_match`), all 8 with new patterns: 2 Simple, 3 Moderate, 2 Complex, 1 Highly Complex. Before the date fixes it was 3.",
+    "sub": []
+   },
+   {
+    "label": "Speed",
+    "text": "model time 1,045.4 s SQL, 467.8 s questions, 901.0 s round trip: about 302 s per final pair (839 s before), or about 84 h per 1,000 pairs. Peak memory of the first GPU 10,628.6 MB allocated / 10,988.0 MB reserved.",
+    "sub": []
+   },
+   {
+    "label": "Dates",
+    "text": "1 of the 10 blank queries uses a year outside 2100 to 2105 (11 of 13 before).",
+    "sub": []
+   },
+   {
+    "label": "Changes",
+    "text": "`--model qwen3.5-9b` in `run_generation.py`; the default stays Qwen2.5-Coder-7B. Same prompts, seeds, sampling settings and 4-bit loading; thinking is off. The saved settings name the model, so a run cannot be resumed with another one.",
+    "sub": []
+   },
+   {
+    "label": "Checked in the documentation and source",
+    "text": "transformers 5.20.2 (the version on Kaggle) includes the model. Without the optional `fla` and `causal-conv1d` packages it uses slower code; the 5-prompt test measures the speed without them.",
+    "sub": []
+   },
+   {
+    "label": "Noticed, not changed",
+    "text": "the shared loader leaves `bnb_4bit_compute_dtype` at its float32 default while the model is float16, which bitsandbytes warns is slow. The gain from changing it is not measured.",
+    "sub": []
+   }
+  ],
+  "what": "`--prompts 40 --check-records 0`, commit `0144abf`, two T4s, same seed and settings as the previous test apart from the date fixes. Download in `~/AFT_artifacts/e1_yield40b/`.",
+  "decision": "8 is under the guide of 12, so test Qwen3.5-9B (Apache 2.0) on the same 40 prompts. A 5-prompt test comes first, because this model has not been loaded before.",
+  "decision_label": "Decision (user, 2026-12-29)",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`llm.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "llm.py",
+    "exists": false
+   },
+   {
+    "path": "run_generation.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-30",
+  "area": "E1",
+  "title": "Qwen3.5-9B tests: 1 final pair from 40 prompts; Qwen2.5-Coder-7B stays; repair try planned",
+  "heading": "2026-12-30 | E1 | Qwen3.5-9B tests: 1 final pair from 40 prompts; Qwen2.5-Coder-7B stays; repair try planned",
+  "extra": [
+   {
+    "label": "5-prompt test",
+    "text": "the model loads and thinking is off; 5 prompts → 0 after the SQL filter (3 `no_such_column`, 1 `blank_result`, 1 `other`). SQL time 157.7 s; peak memory of the first GPU 7,262.1 MB allocated / 7,538.0 MB reserved.",
+    "sub": []
+   },
+   {
+    "label": "40-prompt test",
+    "text": "40 prompts → 4 after the SQL filter (17 `no_such_column`, 8 `syntax_error`, 7 `blank_result`, 1 each `no_sql_block`, `no_such_table`, `other`, `timeout`) → 2 with a question (2 `year_missing`) → **1 after the round trip** (1 `no_match`). The 7B model gave 13 → 13 → **8**. All 4 queries that passed the SQL filter are Simple.",
+    "sub": []
+   },
+   {
+    "label": "Speed",
+    "text": "model time 1,609.9 s SQL, 172.4 s questions, 235.0 s round trip: 2,017.3 s for the one final pair (7B: about 302 s per pair). Peak memory of the first GPU 8,793.9 MB allocated / 9,006.0 MB reserved.",
+    "sub": []
+   },
+   {
+    "label": "Limit",
+    "text": "one run, with sampling settings first chosen for the 7B model. Other settings for the 9B model were not tested.",
+    "sub": []
+   },
+   {
+    "label": "Plan",
+    "text": "SPEC §10, a draft that waits for approval. No code changed.",
+    "sub": []
+   }
+  ],
+  "what": "two runs with `--model qwen3.5-9b --check-records 0`, commit `f9465a8`, model revision `c202236`, two T4s. Prompts, filters, seed and sampling settings are the same as in the repeated 40-prompt test with the 7B model (`0144abf`). Downloads in `~/AFT_artifacts/e1_smoke_qwen35/` and `~/AFT_artifacts/e1_yield40_qwen35/`.",
+  "decision": "keep Qwen2.5-Coder-7B-Instruct as the generator and give a failed query one repair try. Other options offered: only make the 7B model faster; tune the 9B settings and rerun. `--model qwen3.5-9b` stays available.",
+  "decision_label": "Decision (user, 2026-12-30)",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`README.md`, `docs/SPEC.md`), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-30",
+  "area": "E1",
+  "title": "Repair try for failed SQL built",
+  "heading": "2026-12-30 | E1 | Repair try for failed SQL built",
+  "extra": [
+   {
+    "label": "Check on real data (counts only, no model)",
+    "text": "the saved replies of the last 7B test (`yield40b`) give the same 13 kept and 27 dropped queries with the new code. 26 of the 27 would get a repair try (10 `blank_result`, 8 `no_such_column`, 5 `other`, 2 `result_is_one`, 1 `no_such_table`). The longest SQL prompt has 11,875 characters, the longest repair prompt 12,912.",
+    "sub": []
+   }
+  ],
+  "decision": "SPEC §10 approved. Guide for the next 40-prompt test, unchanged: 12 or more final pairs and under 3 min per pair → pilot; 12 or more but slower → work on speed; under 12 → stop and bring options.",
+  "decision_label": "Decision (user, 2026-12-30)",
+  "what": "a query that fails the SQL filter goes back to the model once, with the problem named, and must then pass the same filter. New setting `sql_filter.repair` (on) and stage `sql_repair`; `summary.json` counts repairs per first problem. Tested with a fake model; not run on a GPU yet.",
+  "effect": "none. Whether repairs give more pairs is not measured yet.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`prompts.py`, `sql_filter.py`, `run_generation.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "prompts.py",
+    "exists": false
+   },
+   {
+    "path": "sql_filter.py",
+    "exists": false
+   },
+   {
+    "path": "run_generation.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-30",
+  "area": "E1",
+  "title": "Repair test: no extra pairs; repair off, row-order rule fixed, float16 speed test prepared",
+  "heading": "2026-12-30 | E1 | Repair test: no extra pairs; repair off, row-order rule fixed, float16 speed test prepared",
+  "extra": [
+   {
+    "label": "Results",
+    "text": "40 prompts → 13 after the first try, 20 with repairs → 19 with a question (1 `year_missing`) → **8 after the round trip**, the same 8 pairs as in `yield40b`. Of 26 repairs, 7 passed the SQL filter and none became a final pair. 19 failed again: 12 `no_such_column`, 5 `blank_result`, 1 `no_such_table`, 1 `duplicate_pattern`; 3 came back unchanged.",
+    "sub": []
+   },
+   {
+    "label": "Speed",
+    "text": "model time 1,099.2 s SQL, 789.3 s repairs, 834.5 s questions, 1,408.4 s round trip: 4,131.4 s, about 516 s per pair (302 s in `yield40b`).",
+    "sub": []
+   },
+   {
+    "label": "Bug found in the round-trip check",
+    "text": "it compared row order whenever the original SQL contained `order by`, also inside `dense_rank() over (...)`, where it promises no order. It rejected 2 correct repaired pairs. With the corrected rule this run has 10 pairs; the three earlier 40-prompt runs do not change.",
+    "sub": []
+   },
+   {
+    "label": "Changes",
+    "text": "`sql_filter.repair: false`; `promises_order` in `round_trip.py`; `model.compute_dtype: float16`, set in `llm.py` after loading. The shared loader and scorer (frozen) are unchanged. Guide for the speed test: SPEC §11.",
+    "sub": []
+   },
+   {
+    "label": "Noticed, not changed",
+    "text": "the Stage B scorer uses the same `order by` rule. 4,343 of the 8,459 training queries contain an `order by`, 2,073 of them in the outermost query. Whether this affected any Stage B score is not checked.",
+    "sub": []
+   }
+  ],
+  "what": "`--prompts 40 --check-records 0` with the repair try, commit `bfed228`, Qwen2.5-Coder-7B, two T4s. Download in `~/AFT_artifacts/e1_yield40_repair/`. All 40 first replies are identical to the last 7B test (`yield40b`).",
+  "decision": "switch the repair try off, correct the row-order rule in E1, and test float16 arithmetic for speed on the same 40 prompts. This replaces the limit of 12 final pairs: an extra pair from repairs cost about 860 s even with the corrected rule, a first-try pair about 302 s.",
+  "decision_label": "Decision (user, 2026-12-30)",
+  "effect": "none for Stage A/B.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`llm.py`, `round_trip.py`, `data_generation.yaml`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "llm.py",
+    "exists": false
+   },
+   {
+    "path": "round_trip.py",
+    "exists": false
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2026-12-30",
+  "area": "E1",
+  "title": "float16 speed test: the same 8 pairs, about 2.5 times faster; pilot set to 300 prompts",
+  "heading": "2026-12-30 | E1 | float16 speed test: the same 8 pairs, about 2.5 times faster; pilot set to 300 prompts",
+  "extra": [
+   {
+    "label": "Results",
+    "text": "40 prompts → 13 after the SQL filter → 13 with a question → **8 after the round trip**, with the same SQL as the 8 pairs of `yield40b`. 39 of the 40 first replies are identical.",
+    "sub": []
+   },
+   {
+    "label": "Speed",
+    "text": "model time 415.3 s SQL, 126.4 s questions, 439.7 s round trip: 981.4 s (2,414.2 s in `yield40b`), about 123 s per final pair, or about 34 h per 1,000 pairs. Peak memory of the first GPU 10,628.5 MB allocated / 11,008.0 MB reserved.",
+    "sub": []
+   },
+   {
+    "label": "Limit",
+    "text": "all 40-prompt tests use the same prompts, which are also the first 40 of the pilot. No generated pair has been read for quality yet.",
+    "sub": []
+   }
+  ],
+  "what": "`--prompts 40 --check-records 0`, commit `e1b8e33`, Qwen2.5-Coder-7B with float16 arithmetic, repair off, two T4s. Download in `~/AFT_artifacts/e1_yield40_float16/`.",
+  "decision": "the pilot has 300 prompts in place of 200, so that about 60 pairs are expected before the Validation Agent and the leakage filter, and 50 can be read. The pass rule does not change.",
+  "decision_label": "Decision (user, 2026-12-30)",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`data_generation.yaml`, `README.md`, `docs/SPEC.md`), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "data_generation.yaml",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2027-01-01",
+  "area": "E1",
+  "title": "First pilot failed (30 of 50 pairs match); stricter checks planned",
+  "heading": "2027-01-01 | E1 | First pilot failed (30 of 50 pairs match); stricter checks planned",
+  "extra": [
+   {
+    "label": "Results",
+    "text": "300 prompts → 118 after the SQL filter (76 `blank_result`, 52 `no_such_column`, 22 `other`, 11 `duplicate_pattern`, 21 for other reasons) → 114 with a question → 64 after the round trip → 64 accepted by the Validation Agent → **56 final pairs** (dropped: 5 `train_sql`, 1 `valid_sql`, 2 `generated_question`). 53 have new patterns; 18 Simple, 14 Moderate, 13 Complex, 11 Highly Complex.",
+    "sub": []
+   },
+   {
+    "label": "**Human reading (user)",
+    "text": "30 of 50 match, 45 were needed: the pilot fails.** Simple 13/15, Moderate 6/11, Complex 5/13, Highly Complex 6/11. Reasons for the 20 wrong pairs: 13 missing or wrong condition, 6 SQL nobody would ask for, 1 asks for something else.",
+    "sub": []
+   },
+   {
+    "label": "Test of the round-trip check",
+    "text": "random wrong pairs 0/100 accepted in both tests (limit 5): passed. Correct pairs 89/100 with all examples, 80/100 with patterns hidden; similar wrong pairs 10/98 and 8/98.",
+    "sub": []
+   },
+   {
+    "label": "Speed",
+    "text": "model time 3,406.5 s SQL, 1,244.0 s questions, 4,136.8 s round trip (about 157 s per final pair), 4,497.8 s and 4,539.4 s for the two check tests. Peak memory of the first GPU 14,001.2 MB allocated / 14,448.0 MB reserved.",
+    "sub": []
+   },
+   {
+    "label": "Cause",
+    "text": "the round trip compares answers only. In 11 of the 20 wrong pairs all three attempts gave the same answer as the original SQL.",
+    "sub": []
+   }
+  ],
+  "what": "300 prompts and 100 check records, commit `6c827c7`, Qwen2.5-Coder-7B with float16, two T4s; then `run_filter.py` locally. Download in `~/AFT_artifacts/e1_pilot/`; filtered copy in `data/generated/pilot/` (git-ignored).",
+  "decision": "add a stricter check, chosen over a better question prompt and over keeping Simple queries only. Draft in SPEC §12: compare the conditions as well, and drop \"what follows X\" queries without X. On the 50 read pairs this keeps 20, 19 of them correct; the checks were chosen with the same pairs, so a second pilot on new prompts must confirm it.",
+  "decision_label": "Decision (user, 2027-01-01)",
+  "effect": "none. No generated pair is used for training.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`README.md`, `docs/SPEC.md`), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2027-01-01",
+  "area": "E1",
+  "title": "Stricter checks built; second pilot prepared",
+  "heading": "2027-01-01 | E1 | Stricter checks built; second pilot prepared",
+  "extra": [
+   {
+    "label": "Check on saved data with the final code (counts only)",
+    "text": "of the 50 read pairs, 20 are kept and 19 of them are correct. Of the 100 check records, correct pairs accepted 82 (pattern hidden: 64), random wrong pairs 0 (0), similar wrong pairs 3 of 98 (2 of 98). Same numbers as in the spec.",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "second pilot, 700 new prompts (300 to 999) without check records. Pass: at least 90% of the read pairs are correct.",
+    "sub": []
+   }
+  ],
+  "decision": "SPEC §12 approved.",
+  "decision_label": "Decision (user, 2027-01-01)",
+  "what": "the round trip now needs the same answer and the same conditions (`conditions_differ`); queries that join two lists of events without naming one are dropped (`no_named_event`); `--first-prompt` starts a run at a later prompt. Tested with a fake model; no new GPU run.",
+  "effect": "none.",
+  "files_text": "`agentic_pipeline/agents/data_generation/` (`round_trip.py`, `sql_filter.py`, `run_generation.py`, `README.md`, `docs/SPEC.md`, tests), `docs/LOG.md`.",
+  "files": [
+   {
+    "path": "agentic_pipeline/agents/data_generation/",
+    "exists": true
+   },
+   {
+    "path": "round_trip.py",
+    "exists": false
+   },
+   {
+    "path": "sql_filter.py",
+    "exists": false
+   },
+   {
+    "path": "run_generation.py",
+    "exists": false
+   },
+   {
+    "path": "README.md",
+    "exists": true
+   },
+   {
+    "path": "docs/SPEC.md",
+    "exists": false
+   },
+   {
+    "path": "docs/LOG.md",
+    "exists": true
+   }
+  ]
+ },
+ {
+  "date": "2027-01-01",
+  "area": "Planning",
+  "title": "20-day plan for the first paper",
+  "heading": "2027-01-01 | Planning | 20-day plan for the first paper",
+  "extra": [
+   {
+    "label": "Goal (user)",
+    "text": "most of the work done and a full paper draft by 2027-01-20, showing that the system is plausible for real-world use.",
+    "sub": []
+   },
+   {
+    "label": "Reason for the cap",
+    "text": "the first pilot and the stricter checks suggest about 9 good pairs per GPU hour (rough estimate), against about 30 GPU hours a week.",
+    "sub": []
+   },
+   {
+    "label": "Postponed",
+    "text": "Validation M3, the 256-token limit, generated impossible questions.",
+    "sub": []
+   },
+   {
+    "label": "Claim limit",
+    "text": "a working prototype, feasible on one hospital database. Not \"ready for hospitals\".",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "approve `agentic_pipeline/agents/validation/docs/NOISE_EXPERIMENT_SPEC.md` (draft); the user runs `pilot2`.",
+    "sub": []
+   }
+  ],
+  "decision": "two tracks. **Track A (first paper)** uses MIMIC-III as its only hospital database: E1 capped at 300 pairs, a small-organization training test (a few hundred real pairs, with and without generated ones), the E2 noise experiment, Gatekeeper experiments with retry and rollback, small versions of E4 (simulated corrections) and E5 (one script), one full loop, and a cost table. **Track B (eICU)** runs beside it on its own branch, gets GPU time after track A, and has no fixed date; nothing is downloaded yet.",
+  "decision_label": "Decision (user, 2027-01-01)",
+  "files": []
+ },
+ {
+  "date": "2027-01-01",
+  "area": "Validation (E2)",
+  "title": "Noise experiment: local filters run",
+  "heading": "2027-01-01 | Validation (E2) | Noise experiment: local filters run",
+  "extra": [
+   {
+    "label": "Data",
+    "text": "500 clean pairs per set (MIMIC-III from EHRSQL `train`, Spider from `train_sft`), 0 skipped; 4,309 and 3,285 wrong copies, one error each. `pairs_sha256` 9ddc1524e1fe96a3f52eb83a9bf99fc43eeef7fe572368b08fd8f48b5763555a.",
+    "sub": []
+   },
+   {
+    "label": "Stopped by the Validation Agent, MIMIC-III / Spider",
+    "text": "structure errors 1,500/1,500 and 1,481/1,481; meaning errors 89/1,809 (4.9%) and 178/804 (22.1%); wrong questions 57/1,000 (5.7%) and 98/1,000 (9.8%); clean pairs 10/500 (2.0%) and 20/500 (4.0%).",
+    "sub": []
+   },
+   {
+    "label": "Execution alone",
+    "text": "all structure errors; meaning 43/1,809 and 1/804; wrong questions 0; clean pairs 0. Requiring a non-empty result: meaning 27.1% and 19.3%; clean pairs 0 and 11/500.",
+    "sub": []
+   },
+   {
+    "label": "If 20% of the input is wrong, this share of the kept pairs is still wrong, MIMIC-III / Spider",
+    "text": "no filter 20%, execution 14.7 / 14.9%, non-empty 12.8 / 14.0%, Validation Agent 14.5 / 13.2%.",
+    "sub": []
+   },
+   {
+    "label": "",
+    "text": "A removed condition left the answer unchanged for 222 of 447 MIMIC-III pairs, so comparing answers alone cannot catch it.",
+    "sub": []
+   },
+   {
+    "label": "Cost per 1,000 pairs",
+    "text": "agent 37 s / 18 s, execution 12 s / 0.4 s. Reformatting by sqlglot changed no clean pair's status.",
+    "sub": []
+   },
+   {
+    "label": "As expected before the run",
+    "text": "the agent stops broken SQL and misses most wrong-meaning pairs. On MIMIC-III its meaning catch rate is close to its false-alarm rate.",
+    "sub": []
+   },
+   {
+    "label": "Hand check (user, 2027-01-01)",
+    "text": "45 of 50 clean pairs are correct (MIMIC-III 23/25, Spider 22/25), so some \"clean\" training pairs were already wrong.",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "confidence run on Kaggle; then the final result file.",
+    "sub": []
+   }
+  ],
+  "decision": "spec `agentic_pipeline/agents/validation/docs/NOISE_EXPERIMENT_SPEC.md` approved; branch `feature/validation-noise`.",
+  "decision_label": "Decision (user, 2027-01-01)",
+  "files": []
+ },
+ {
+  "date": "2027-01-02",
+  "area": "E1",
+  "title": "Second pilot failed the 90% rule: 29 of 37 pairs correct",
+  "heading": "2027-01-02 | E1 | Second pilot failed the 90% rule: 29 of 37 pairs correct",
+  "extra": [
+   {
+    "label": "Run",
+    "text": "`pilot2`, commit `7352140`, Kaggle T4 x2, prompts 300 to 999, no check records. Stored in `~/AFT_artifacts/e1_pilot2`; local copy `data/generated/pilot2/`.",
+    "sub": []
+   },
+   {
+    "label": "Counts",
+    "text": "700 prompts, 237 after the SQL filter, 232 with a question, 53 after the round trip, 51 after the Validation Agent (2 `needs_review`), 37 after the leakage filter (12 same SQL as `train`, 1 as the slice, 1 repeated question).",
+    "sub": []
+   },
+   {
+    "label": "New checks",
+    "text": "`conditions_differ` dropped 52, `no_named_event` dropped 20.",
+    "sub": []
+   },
+   {
+    "label": "Final pairs",
+    "text": "37 different SQL patterns; 1 shared with the first pilot. Difficulty 18 Simple, 11 Moderate, 4 Complex, 4 Highly Complex. 32 of 37 have at most 2 conditions.",
+    "sub": []
+   },
+   {
+    "label": "Cost",
+    "text": "18,244.8 s of model time (5.1 h), about 493 s per final pair, against 157 s in the first pilot.",
+    "sub": []
+   },
+   {
+    "label": "Saved first-pilot pairs that pass the stricter checks",
+    "text": "24 of 56.",
+    "sub": []
+   },
+   {
+    "label": "Hand check (user, all 37 pairs; 34 needed)",
+    "text": "**29 correct (78.4%, 95% interval 62.8 to 88.6)**, 8 wrong: 3 A (condition), 3 D (strange SQL), 1 B, 1 C. First pilot: 30 of 50, with 13 A.",
+    "sub": []
+   },
+   {
+    "label": "Observed afterwards, not a tested rule",
+    "text": "pairs where all 3 round-trip attempts matched were correct in 14 of 15 cases; with 1 or 2 matches, 15 of 22.",
+    "sub": []
+   },
+   {
+    "label": "For comparison",
+    "text": "45 of 50 original training pairs were judged correct in the noise experiment's hand check.",
+    "sub": []
+   },
+   {
+    "label": "Human-approved generated pairs so far",
+    "text": "59 (30 + 29).",
+    "sub": []
+   },
+   {
+    "label": "Privacy note",
+    "text": "an error message printed one generated SQL query with a year value in the AI chat (2027-01-02). The check script now hides error details.",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "the user decides how to continue E1.",
+    "sub": []
+   }
+  ],
+  "files": []
+ },
+ {
+  "date": "2027-01-02",
+  "area": "Validation (E2)",
+  "title": "Noise experiment: confidence run, experiment complete",
+  "heading": "2027-01-02 | Validation (E2) | Noise experiment: confidence run, experiment complete",
+  "extra": [
+   {
+    "label": "Run",
+    "text": "Kaggle T4, commit `04e80d6`, 5,009 pairs in 1,915.7 s (about 382 s per 1,000 pairs). Raw scores in `~/AFT_artifacts/e2_noise_confidence`.",
+    "sub": []
+   },
+   {
+    "label": "Stopped by confidence on MIMIC-III (cut-off set on 200 other clean pairs)",
+    "text": "structure 300/1,500 (20.0%), meaning 345/1,809 (19.1%), wrong questions 534/1,000 (53.4%; random 67.0%, similar 39.8%), clean 24/500 (4.8%).",
+    "sub": []
+   },
+   {
+    "label": "",
+    "text": "If 20% of the input is wrong, 16.4% of the kept pairs are still wrong (Validation Agent 14.5%, non-empty result 12.8%).",
+    "sub": []
+   },
+   {
+    "label": "AUROC against clean pairs",
+    "text": "random question 0.892, similar question 0.782, wrong value 0.748, missing condition 0.549, wrong comparison 0.532. The wrong copy scores below its own clean version in most cases (69% for a missing condition, 84% for broken syntax, above 95% for the rest), but scores differ so much between questions that one cut-off separates them poorly.",
+    "sub": []
+   },
+   {
+    "label": "Combination, looked at afterwards and not in the spec",
+    "text": "Validation Agent or confidence stops structure 100%, meaning 23.5%, wrong questions 55.9%, clean 6.8%; 11.4% wrong left at 20%.",
+    "sub": []
+   },
+   {
+    "label": "Fix",
+    "text": "`run_noise.database_path` now accepts the flat Kaggle folder and stops if a database is missing. The Kaggle run used a folder link instead; its pairs are identical.",
+    "sub": []
+   },
+   {
+    "label": "Files",
+    "text": "`results/2027-01-02_noise_experiment_mimic_iii.json`, `results/2027-01-02_noise_experiment_local_filters_both_sets.json` (counts only).",
+    "sub": []
+   }
+  ],
+  "decision": "the confidence run covers MIMIC-III only. Spider keeps its local-filter results; a second domain-specific dataset may come later (track B).",
+  "decision_label": "Decision (user, 2027-01-02)",
+  "files": []
+ },
+ {
+  "date": "2027-01-02",
+  "area": "E1",
+  "title": "Human review replaces the 90% rule; small-organization test built",
+  "heading": "2027-01-02 | E1 | Human review replaces the 90% rule; small-organization test built",
+  "extra": [
+   {
+    "label": "Built on branch `feature/small-org-test`",
+    "text": "data, evaluation and report scripts with 19 tests. The trainer and the scorer are unchanged.",
+    "sub": []
+   },
+   {
+    "label": "Rehearsal on real data without a tokenizer or model",
+    "text": "9 files of 960 lines, no slice record used; 671, 665 and 645 of 760 questions have a pattern that none of the draw's real pairs cover.",
+    "sub": []
+   },
+   {
+    "label": "",
+    "text": "`approved_pairs.jsonl` (59 pairs, sha256 843d363b4c496b49f77fb5412895aa8bebc446dc516ddaa866a2d5ee0c613a64) stays in `data/generated/`; it goes to Kaggle as a private dataset only.",
+    "sub": []
+   },
+   {
+    "label": "Next",
+    "text": "run draw 1 on Kaggle; write the spec of Validation Agent version 2 meanwhile.",
+    "sub": []
+   }
+  ],
+  "decision": "`docs/SMALL_ORG_SPEC.md` approved. 100 real pairs, with 59 generated or 59 more real ones, 3 draws, 9 models, 60 steps each, tested on the 760 answerable `valid` questions.",
+  "decision_label": "Decision (user, 2027-01-02)",
+  "files": []
  }
 ];

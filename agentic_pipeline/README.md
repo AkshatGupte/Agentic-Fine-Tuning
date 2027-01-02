@@ -21,7 +21,7 @@ the agents are run, not a separate step.
 
 | Component | Survey | Folder | Status |
 |---|---|---|---|
-| Data generation | E1 | `agents/data_generation/` | planned |
+| **Data generation** | **E1** | [`agents/data_generation/`](agents/data_generation/) | **in development (spec approved 2026-12-26)** |
 | **Validation** | **E2** | [`agents/validation/`](agents/validation/) | **in development (M1)** |
 | Fine-tuning | — | `finetuning/` (repository root) | Stage A/B code; not an agent yet |
 | **Gatekeeper**, rollback, retry | **E3** | [`agents/gatekeeper/`](agents/gatekeeper/) | **gate built (2026-12-09); rollback/retry later** |
