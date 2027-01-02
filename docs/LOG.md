@@ -762,6 +762,23 @@ Keep entries short. Newest entry at the bottom.
 - Version 1 is unchanged: same pairs file and same labels and codes on all 4,809 pairs of the noise experiment. 222 validation tests pass (15 new). The GPU run is tested with a fake model only.
 - Next: make the 200 new pairs and run the local checks, then the Kaggle run after the small-organization draws.
 
+### 2027-01-02 | Validation (E2) | Version 2: new pairs, local checks, and an API comparison run
+- 200 new pairs (seed 43, 827 earlier pairs left out) with 1,716 wrong copies; 395 questions. IDs: `results/2027-01-02_validation_v2_questions.json`.
+- Local checks, version 1 / version 2 without the round trip: structure 100% / 100% of 600, meaning 4.6% / 36.0% of 716, wrong questions 5.2% / 4.8% of 400, clean pairs stopped 1.5% / 1.0% of 200.
+- Decision (user, 2027-01-02): the round trip also runs with the Gemini API as a comparison (`V2_SPEC.md` §10). This is an exception to the rule against external APIs, for this test only and only for public EHRSQL questions, SQL and the database structure. The working system stays local, and the run with the local 7B model remains the result of version 2.
+- Checked: EHRSQL is released to the public under CC BY 4.0. PhysioNet forbids sending credentialed data, such as the original MIMIC-III, to such services, so database rows are never sent.
+- Built: `api_model.py` and `--api-model` in `run_round_trip.py`; tested with a fake server only.
+- Trial with `gemini-3.5-flash-lite`: 15 of 15 requests gave SQL that runs, about 3,180 input tokens each; the 3 attempts were identical for 5 of 5 questions. Decision (user), before any comparison: 1 attempt per question in the API run, 395 requests; the local run keeps 3.
+
+### 2027-01-02 | Validation (E2) | Version 2 with the Gemini API: all four targets met (comparison run)
+- Run: `gemini-3.5-flash-lite`, 395 questions, 1 attempt each, 408 requests (13 repeated after an error), 1,360,314 input tokens, 1,897 s. Every answer contains SQL. Answers stay in `data/noise/v2_api_attempts` (git-ignored).
+- Stopped, version 1 / version 2 with the API: structure 100% / 100% of 600, meaning 4.6% / 92.6% of 716 (95% interval 90.4 to 94.3), wrong questions 5.2% / 100% of 400, clean pairs 1.5% / 17.5% of 200 (12.9 to 23.4). Targets: 100%, 85%, 90%, at most 40%.
+- Weakest error type: wrong calculation, 32 of 51 stopped (62.7%). Missing condition 90.4%.
+- If 20% of the input is wrong, 1.7% of the kept pairs are still wrong (version 1: 14.5%).
+- Of the 34 clean pairs without a match, 19 attempts had the same answer with other conditions, 14 another answer, 1 did not run.
+- Limits: this measures the method with a hosted model, not the local system; planted errors suit the check; the model may have seen EHRSQL in training.
+- File: `results/2027-01-02_validation_v2_api.json` (counts only). Next: the local 7B run, then the hand check.
+
 ---
 
 ## Open questions

@@ -6,6 +6,7 @@ Steps, run from the repository root (fish):
     $py prepare --out data/noise/v2       # pairs, and results/<date>_validation_v2_questions.json (IDs only)
     $py local --out data/noise/v2         # version 1 and the local part of version 2
     $py full --out data/noise/v2 --attempts <folder of run_round_trip.py>   # also writes review.csv
+    $py api --out data/noise/v2 --attempts <folder>    # the same with an API model, as a comparison
     $py report --out data/noise/v2 [--marked review_marked.csv]             # results/<date>_validation_v2.json
 
 Pairs and errors come from ``run_noise.py``. ``data/noise/`` holds questions, SQL and values and is
@@ -38,7 +39,7 @@ BASE_PAIRS = 200
 REVIEW_PER_GROUP = 25
 LOCAL = {"normal_ranges": True, "empty_result": True}
 FULL = {**LOCAL, "round_trip": True}
-VERSIONS = {"v2_local": LOCAL, "v2_full": FULL}
+VERSIONS = {"v2_local": LOCAL, "v2_api": FULL, "v2_full": FULL}  # v2_api: comparison with an API model
 # Spec section 5: percent of pairs stopped by full version 2. Fixed before the run.
 TARGETS = {"structure": ("min", 100.0), "meaning": ("min", 85.0), "pairing": ("min", 90.0), "clean": ("max", 40.0)}
 USED_PAIRS = Path("data/noise/v1_mimic/pairs.jsonl")
@@ -110,7 +111,7 @@ def run_version(out: Path, name: str, db_root: Path, attempts: Mapping[str, Sequ
     if attempts is not None:
         missing = {pair["question_id"] for pair in pairs} - attempts.keys()
         if missing:
-            raise ValueError(f"{len(missing)} questions have no attempts; finish the Kaggle run first.")
+            raise ValueError(f"{len(missing)} questions have no attempts; finish the model run first.")
         replies = {pair["id"]: attempts[pair["question_id"]] for pair in pairs}
     agent = partial(run_noise.run_agent, version2=VERSIONS[name], attempts=replies)
     clean = [pair for pair in pairs if pair["error"] == "clean"]
@@ -145,10 +146,10 @@ def write_review(out: Path, per_group: int = REVIEW_PER_GROUP) -> dict[str, int]
 # --- report -------------------------------------------------------------------------------
 
 
-def target_results(numbers: Mapping[str, Any]) -> dict[str, Any]:
-    """Compare full version 2 with the targets of spec section 5."""
-    found = {**{group: values["v2_full"] for group, values in numbers["caught_by_group"].items()},
-             "clean": numbers["false_alarms"]["v2_full"]}
+def target_results(numbers: Mapping[str, Any], version: str = "v2_full") -> dict[str, Any]:
+    """Compare a version with the targets of spec section 5."""
+    found = {**{group: values[version] for group, values in numbers["caught_by_group"].items()},
+             "clean": numbers["false_alarms"][version]}
     results: dict[str, Any] = {}
     for name, (kind, limit) in TARGETS.items():
         percent = 100 * found[name]["stopped"] / found[name]["total"]
@@ -219,12 +220,15 @@ def report(out: Path, marked: Path | None = None) -> dict[str, Any]:
                  **json.loads((out / "cost_v2.json").read_text(encoding="utf-8"))},
         "numbers": numbers, "versions": versions, "targets": None, "clean_stopped_by_conditions": None, "hand_check": None,
     }
-    if "v2_full" in versions:
-        status = {line["id"]: line["status"] for line in run_noise.read_lines(out / "v2_full.jsonl")}
-        clean = [pair for pair in run_noise.read_lines(out / "pairs.jsonl") if pair["error"] == "clean"]
-        result["targets"] = target_results(numbers)
-        result["clean_stopped_by_conditions"] = by_conditions(clean, status)
-        result["hand_check"] = hand_check(marked, status) if marked else None
+    clean = [pair for pair in run_noise.read_lines(out / "pairs.jsonl") if pair["error"] == "clean"]
+    for name in ("v2_api", "v2_full"):
+        if name not in versions:
+            continue
+        status = {line["id"]: line["status"] for line in run_noise.read_lines(out / f"{name}.jsonl")}
+        result["targets"] = {**(result["targets"] or {}), name: target_results(numbers, name)}
+        result["clean_stopped_by_conditions"] = {**(result["clean_stopped_by_conditions"] or {}), name: by_conditions(clean, status)}
+        if name == "v2_full" and marked:
+            result["hand_check"] = hand_check(marked, status)
     return result
 
 
@@ -234,16 +238,16 @@ def report(out: Path, marked: Path | None = None) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("step", choices=("prepare", "local", "full", "report"))
+    parser.add_argument("step", choices=("prepare", "local", "api", "full", "report"))
     parser.add_argument("--out", type=Path, required=True, help="Run folder, for example data/noise/v2")
     parser.add_argument("--ehrsql-root", type=Path, default=run_noise.EHRSQL_ROOT)
     parser.add_argument("--artifacts", type=Path, default=Path.home() / "AFT_artifacts", help="prepare: earlier generation runs")
-    parser.add_argument("--attempts", type=Path, help="full: output folder of run_round_trip.py")
+    parser.add_argument("--attempts", type=Path, help="api and full: output folder of run_round_trip.py")
     parser.add_argument("--marked", type=Path, help="report: review.csv with your marks")
     parser.add_argument("--results-dir", type=Path, default=Path("results"))
     args = parser.parse_args(argv)
-    if args.step == "full" and args.attempts is None:
-        parser.error("full needs --attempts")
+    if args.step in ("api", "full") and args.attempts is None:
+        parser.error(f"{args.step} needs --attempts")
     today = date.today().isoformat()
     if args.step == "prepare":
         records = run_noise.load_sources(args.ehrsql_root, run_noise.SPIDER_TRAIN, run_noise.SLICE_FILE)["ehrsql"]
@@ -254,6 +258,8 @@ def main(argv: list[str] | None = None) -> int:
     elif args.step == "local":
         cost = run_noise.run_filters(args.out, {"ehrsql": args.ehrsql_root})
         print(json.dumps({"version_1": cost, "v2_local_s_per_1000": run_version(args.out, "v2_local", args.ehrsql_root)}, indent=2))
+    elif args.step == "api":
+        print("v2_api, seconds per 1,000 pairs:", run_version(args.out, "v2_api", args.ehrsql_root, load_attempts(args.attempts)))
     elif args.step == "full":
         print("v2_full, seconds per 1,000 pairs:", run_version(args.out, "v2_full", args.ehrsql_root, load_attempts(args.attempts)))
         print("pairs to read:", write_review(args.out))
@@ -262,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(run_noise.summary_lines({"sets": {"ehrsql": result["numbers"]}})))
         print("targets:", json.dumps(result["targets"]), "\nhand check:", json.dumps(result["hand_check"]))
         if result["targets"] is not None:
-            with (args.results_dir / f"{today}_validation_v2.json").open("x", encoding="utf-8") as file:
+            with (args.results_dir / f"{today}_validation_v2{'' if 'v2_full' in result['targets'] else '_api'}.json").open("x", encoding="utf-8") as file:
                 file.write(json.dumps(result, indent=2) + "\n")
     return 0
 

@@ -203,7 +203,11 @@ def test_v2_test_from_pairs_to_report(db_root, tmp_path, monkeypatch):
     numbers = result["numbers"]
     assert numbers["false_alarms"]["v2_full"]["stopped"] == 0
     assert numbers["caught_by_group"]["pairing"]["v2_full"]["percent"] == 100.0
-    assert result["targets"]["clean"]["met"] and result["targets"]["structure"]["met"]
+    assert set(result["targets"]) == {"v2_full"}
+    assert result["targets"]["v2_full"]["clean"]["met"] and result["targets"]["v2_full"]["structure"]["met"]
+    run_v2_test.run_version(out, "v2_api", db_root, attempts)
+    again = run_v2_test.report(out)
+    assert again["targets"]["v2_api"] == again["targets"]["v2_full"]
     assert result["hand_check"]["accepted"] == {"correct": 2, "wrong": 0}
     text = json.dumps(result)
     assert not any(question in text or sql in text for question, sql in QUERIES)

@@ -149,3 +149,24 @@ errors in the original data or only doubts good pairs.
 | 4 | Kaggle run, after the small-organization draws | user |
 | 5 | Read 50 clean pairs | user |
 | 6 | Report, log, project map | agent |
+
+## 10. Comparison run with an API model (added 2027-01-02, before any model run)
+
+Decision (user, 2027-01-02): the round trip also runs with Google's `gemini-3.5-flash-lite`, to see
+quickly how well the method works with another, hosted model.
+
+- **The working system stays local.** The result of version 2 is the run with the local 7B model (§5).
+  The API run is a separate comparison (`v2_api`). It is reported whatever it shows, and it does not
+  replace the local run or change any check, setting or target.
+- **What is sent:** the prompts of 395 `train` questions: the database structure, and questions and SQL
+  from EHRSQL, which its authors released to the public (CC BY 4.0). Database rows, original MIMIC-III
+  data and generated pairs are never sent. Google may use free-tier prompts to improve its products.
+- **Same as the local run:** questions, prompts, hidden examples, comparison, targets.
+- **Different:** the model ignores `temperature`, so its default variation is used; up to 2,048 output
+  tokens; **1 attempt per question instead of 3**, 395 requests in total.
+- Why 1 attempt (user, 2027-01-02, decided before any pair was compared): in the trial, all 3 attempts were
+  identical for 5 of 5 questions, and the free limit is 500 requests a day. If attempts do differ sometimes,
+  this stops more pairs than 3 attempts would, good and wrong ones.
+- The model may have seen EHRSQL during its training, because the dataset is public. The paper must say so.
+- The key is in a file outside the repository. Code: `api_model.py`, option `--api-model`.
+- Trial (2027-01-02): 5 questions, 15 requests, all answered with SQL that runs. Its answers are not reused.
