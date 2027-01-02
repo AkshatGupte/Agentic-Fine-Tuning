@@ -82,7 +82,11 @@ def load_sources(ehrsql_root: Path, spider_train: Path, slice_file: Path) -> dic
 
 
 def database_path(db_root: Path, db_id: str) -> Path:
-    return db_root / db_id / f"{db_id}.sqlite"
+    """Nested layout ``<root>/<db_id>/<db_id>.sqlite`` first, then flat, as ``run_validation`` does."""
+    for path in (db_root / db_id / f"{db_id}.sqlite", db_root / f"{db_id}.sqlite"):
+        if path.is_file():
+            return path
+    raise FileNotFoundError(f"No database {db_id!r} in {db_root}.")
 
 
 # --- prepare ----------------------------------------------------------------------------

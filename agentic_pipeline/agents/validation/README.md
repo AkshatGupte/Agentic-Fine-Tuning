@@ -33,8 +33,8 @@ results in `docs/LOG.md` and `results/2026-12-08_validation_*.json`. M2b
 | `run_leakage.py` | Leakage check: command line and report | done (M2b) |
 | `run_leakage_ex.py` | EX on overlapping vs other questions | done (M2b) |
 | `docs/NOISE_EXPERIMENT_SPEC.md` | Noise experiment (survey E2): errors, filters, rules | approved |
-| `noise.py`, `run_noise.py` | Noise experiment: wrong pairs, local filters, report | local filters run 2027-01-01 |
-| `score_confidence.py` | Noise experiment: confidence filter (Kaggle GPU) | built, not yet run |
+| `noise.py`, `run_noise.py` | Noise experiment: wrong pairs, local filters, report | done; `results/2027-01-02_noise_experiment_*.json` |
+| `score_confidence.py` | Noise experiment: confidence filter (Kaggle GPU) | run on MIMIC-III 2027-01-02 |
 | `tests/` | Tests on small fixture data | done |
 
 ## Setup and tests (fish)

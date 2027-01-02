@@ -141,3 +141,13 @@ def test_real_agent_on_toy_pairs(run_dir, db_root):
     numbers = run_noise.report(run_dir)["sets"]["spider"]
     for error in noise.GROUPS["structure"]:
         assert numbers["caught_by_error"][error]["validation_agent"]["percent"] == 100.0
+
+
+def test_database_can_be_nested_or_flat_but_not_missing(db_root, tmp_path):
+    nested = db_root / TOY_DB_ID / f"{TOY_DB_ID}.sqlite"
+    assert run_noise.database_path(db_root, TOY_DB_ID) == nested
+    flat = tmp_path / f"{TOY_DB_ID}.sqlite"
+    flat.write_bytes(nested.read_bytes())
+    assert run_noise.database_path(tmp_path, TOY_DB_ID) == flat
+    with pytest.raises(FileNotFoundError):
+        run_noise.database_path(tmp_path, "other")

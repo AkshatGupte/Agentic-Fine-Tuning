@@ -1,6 +1,7 @@
 # Noise experiment (survey E2): Specification (v1, 2027-01-01)
 
-Status: **approved by the user, 2027-01-01.** Built; local filters run 2027-01-01. Open: confidence run, hand check.
+Status: **approved by the user, 2027-01-01.** Built; local filters run 2027-01-01. Hand check done
+2027-01-01, confidence run (MIMIC-III only, user decision) 2027-01-02. **Complete.**
 Details fixed while building, before any real run, are in §9.
 
 ## 1. Question

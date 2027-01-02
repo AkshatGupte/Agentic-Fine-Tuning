@@ -718,7 +718,32 @@ Keep entries short. Newest entry at the bottom.
 - A removed condition left the answer unchanged for 222 of 447 MIMIC-III pairs, so comparing answers alone cannot catch it.
 - Cost per 1,000 pairs: agent 37 s / 18 s, execution 12 s / 0.4 s. Reformatting by sqlglot changed no clean pair's status.
 - As expected before the run: the agent stops broken SQL and misses most wrong-meaning pairs. On MIMIC-III its meaning catch rate is close to its false-alarm rate.
-- Next: the user reads 50 clean pairs (`data/noise/v1/review.csv`); confidence run on Kaggle; then the final result file.
+- Hand check (user, 2027-01-01): 45 of 50 clean pairs are correct (MIMIC-III 23/25, Spider 22/25), so some "clean" training pairs were already wrong.
+- Next: confidence run on Kaggle; then the final result file.
+
+### 2027-01-02 | E1 | Second pilot failed the 90% rule: 29 of 37 pairs correct
+- Run: `pilot2`, commit `7352140`, Kaggle T4 x2, prompts 300 to 999, no check records. Stored in `~/AFT_artifacts/e1_pilot2`; local copy `data/generated/pilot2/`.
+- Counts: 700 prompts, 237 after the SQL filter, 232 with a question, 53 after the round trip, 51 after the Validation Agent (2 `needs_review`), 37 after the leakage filter (12 same SQL as `train`, 1 as the slice, 1 repeated question).
+- New checks: `conditions_differ` dropped 52, `no_named_event` dropped 20.
+- Final pairs: 37 different SQL patterns; 1 shared with the first pilot. Difficulty 18 Simple, 11 Moderate, 4 Complex, 4 Highly Complex. 32 of 37 have at most 2 conditions.
+- Cost: 18,244.8 s of model time (5.1 h), about 493 s per final pair, against 157 s in the first pilot.
+- Saved first-pilot pairs that pass the stricter checks: 24 of 56.
+- Hand check (user, all 37 pairs; 34 needed): **29 correct (78.4%, 95% interval 62.8 to 88.6)**, 8 wrong: 3 A (condition), 3 D (strange SQL), 1 B, 1 C. First pilot: 30 of 50, with 13 A.
+- Observed afterwards, not a tested rule: pairs where all 3 round-trip attempts matched were correct in 14 of 15 cases; with 1 or 2 matches, 15 of 22.
+- For comparison: 45 of 50 original training pairs were judged correct in the noise experiment's hand check.
+- Human-approved generated pairs so far: 59 (30 + 29).
+- Privacy note: an error message printed one generated SQL query with a year value in the AI chat (2027-01-02). The check script now hides error details.
+- Next: the user decides how to continue E1.
+
+### 2027-01-02 | Validation (E2) | Noise experiment: confidence run, experiment complete
+- Decision (user, 2027-01-02): the confidence run covers MIMIC-III only. Spider keeps its local-filter results; a second domain-specific dataset may come later (track B).
+- Run: Kaggle T4, commit `04e80d6`, 5,009 pairs in 1,915.7 s (about 382 s per 1,000 pairs). Raw scores in `~/AFT_artifacts/e2_noise_confidence`.
+- Stopped by confidence on MIMIC-III (cut-off set on 200 other clean pairs): structure 300/1,500 (20.0%), meaning 345/1,809 (19.1%), wrong questions 534/1,000 (53.4%; random 67.0%, similar 39.8%), clean 24/500 (4.8%).
+- If 20% of the input is wrong, 16.4% of the kept pairs are still wrong (Validation Agent 14.5%, non-empty result 12.8%).
+- AUROC against clean pairs: random question 0.892, similar question 0.782, wrong value 0.748, missing condition 0.549, wrong comparison 0.532. The wrong copy scores below its own clean version in most cases (69% for a missing condition, 84% for broken syntax, above 95% for the rest), but scores differ so much between questions that one cut-off separates them poorly.
+- Combination, looked at afterwards and not in the spec: Validation Agent or confidence stops structure 100%, meaning 23.5%, wrong questions 55.9%, clean 6.8%; 11.4% wrong left at 20%.
+- Fix: `run_noise.database_path` now accepts the flat Kaggle folder and stops if a database is missing. The Kaggle run used a folder link instead; its pairs are identical.
+- Files: `results/2027-01-02_noise_experiment_mimic_iii.json`, `results/2027-01-02_noise_experiment_local_filters_both_sets.json` (counts only).
 
 ---
 

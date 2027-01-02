@@ -1,0 +1,1437 @@
+{
+  "run_name": "noise_experiment",
+  "date": "2027-01-02",
+  "spec": "agentic_pipeline/agents/validation/docs/NOISE_EXPERIMENT_SPEC.md",
+  "plan": {
+    "seed": 42,
+    "base": 500,
+    "calibration": 200,
+    "sets": {
+      "ehrsql": {
+        "available": 8818,
+        "skipped": 0,
+        "wrong_pairs": {
+          "broken_syntax": 500,
+          "unknown_table": 500,
+          "unknown_column": 500,
+          "wrong_column": 500,
+          "wrong_value": 461,
+          "missing_condition": 447,
+          "wrong_comparison": 272,
+          "wrong_calculation": 129,
+          "random_question": 500,
+          "similar_question": 500
+        }
+      },
+      "spider": {
+        "available": 3000,
+        "skipped": 0,
+        "wrong_pairs": {
+          "broken_syntax": 500,
+          "unknown_table": 500,
+          "unknown_column": 481,
+          "wrong_column": 481,
+          "wrong_value": 148,
+          "missing_condition": 18,
+          "wrong_comparison": 79,
+          "wrong_calculation": 78,
+          "random_question": 500,
+          "similar_question": 500
+        }
+      }
+    },
+    "pairs_sha256": "9ddc1524e1fe96a3f52eb83a9bf99fc43eeef7fe572368b08fd8f48b5763555a"
+  },
+  "cost": {
+    "ehrsql": {
+      "clean_pairs": 500,
+      "execution_s_per_1000": 11.94,
+      "agent_s_per_1000": 37.46,
+      "agent_stops_clean": {
+        "reformatted": 10,
+        "as_written": 10,
+        "different_status": 0
+      }
+    },
+    "spider": {
+      "clean_pairs": 500,
+      "execution_s_per_1000": 0.38,
+      "agent_s_per_1000": 18.37,
+      "agent_stops_clean": {
+        "reformatted": 20,
+        "as_written": 20,
+        "different_status": 0
+      }
+    }
+  },
+  "confidence": null,
+  "sets": {
+    "ehrsql": {
+      "false_alarms": {
+        "none": {
+          "stopped": 0,
+          "total": 500,
+          "percent": 0.0,
+          "interval_95": [
+            0.0,
+            0.8
+          ]
+        },
+        "execution": {
+          "stopped": 0,
+          "total": 500,
+          "percent": 0.0,
+          "interval_95": [
+            0.0,
+            0.8
+          ]
+        },
+        "execution_non_empty": {
+          "stopped": 0,
+          "total": 500,
+          "percent": 0.0,
+          "interval_95": [
+            0.0,
+            0.8
+          ]
+        },
+        "validation_agent": {
+          "stopped": 10,
+          "total": 500,
+          "percent": 2.0,
+          "interval_95": [
+            1.1,
+            3.6
+          ]
+        }
+      },
+      "caught_by_error": {
+        "broken_syntax": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          }
+        },
+        "unknown_table": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          }
+        },
+        "unknown_column": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          }
+        },
+        "wrong_column": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 42,
+            "total": 500,
+            "percent": 8.4,
+            "interval_95": [
+              6.3,
+              11.2
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 210,
+            "total": 500,
+            "percent": 42.0,
+            "interval_95": [
+              37.8,
+              46.4
+            ]
+          },
+          "validation_agent": {
+            "stopped": 61,
+            "total": 500,
+            "percent": 12.2,
+            "interval_95": [
+              9.6,
+              15.4
+            ]
+          }
+        },
+        "wrong_value": {
+          "none": {
+            "stopped": 0,
+            "total": 461,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 1,
+            "total": 461,
+            "percent": 0.2,
+            "interval_95": [
+              0.0,
+              1.2
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 201,
+            "total": 461,
+            "percent": 43.6,
+            "interval_95": [
+              39.1,
+              48.2
+            ]
+          },
+          "validation_agent": {
+            "stopped": 9,
+            "total": 461,
+            "percent": 2.0,
+            "interval_95": [
+              1.0,
+              3.7
+            ]
+          }
+        },
+        "missing_condition": {
+          "none": {
+            "stopped": 0,
+            "total": 447,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.9
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 447,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.9
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 9,
+            "total": 447,
+            "percent": 2.0,
+            "interval_95": [
+              1.1,
+              3.8
+            ]
+          },
+          "validation_agent": {
+            "stopped": 3,
+            "total": 447,
+            "percent": 0.7,
+            "interval_95": [
+              0.2,
+              2.0
+            ]
+          }
+        },
+        "wrong_comparison": {
+          "none": {
+            "stopped": 0,
+            "total": 272,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              1.4
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 272,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              1.4
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 71,
+            "total": 272,
+            "percent": 26.1,
+            "interval_95": [
+              21.2,
+              31.6
+            ]
+          },
+          "validation_agent": {
+            "stopped": 9,
+            "total": 272,
+            "percent": 3.3,
+            "interval_95": [
+              1.8,
+              6.2
+            ]
+          }
+        },
+        "wrong_calculation": {
+          "none": {
+            "stopped": 0,
+            "total": 129,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              2.9
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 129,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              2.9
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 0,
+            "total": 129,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              2.9
+            ]
+          },
+          "validation_agent": {
+            "stopped": 7,
+            "total": 129,
+            "percent": 5.4,
+            "interval_95": [
+              2.7,
+              10.8
+            ]
+          }
+        },
+        "random_question": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "validation_agent": {
+            "stopped": 35,
+            "total": 500,
+            "percent": 7.0,
+            "interval_95": [
+              5.1,
+              9.6
+            ]
+          }
+        },
+        "similar_question": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "validation_agent": {
+            "stopped": 22,
+            "total": 500,
+            "percent": 4.4,
+            "interval_95": [
+              2.9,
+              6.6
+            ]
+          }
+        }
+      },
+      "caught_by_group": {
+        "structure": {
+          "none": {
+            "stopped": 0,
+            "total": 1500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.3
+            ]
+          },
+          "execution": {
+            "stopped": 1500,
+            "total": 1500,
+            "percent": 100.0,
+            "interval_95": [
+              99.7,
+              100.0
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 1500,
+            "total": 1500,
+            "percent": 100.0,
+            "interval_95": [
+              99.7,
+              100.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 1500,
+            "total": 1500,
+            "percent": 100.0,
+            "interval_95": [
+              99.7,
+              100.0
+            ]
+          }
+        },
+        "meaning": {
+          "none": {
+            "stopped": 0,
+            "total": 1809,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.2
+            ]
+          },
+          "execution": {
+            "stopped": 43,
+            "total": 1809,
+            "percent": 2.4,
+            "interval_95": [
+              1.8,
+              3.2
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 491,
+            "total": 1809,
+            "percent": 27.1,
+            "interval_95": [
+              25.1,
+              29.2
+            ]
+          },
+          "validation_agent": {
+            "stopped": 89,
+            "total": 1809,
+            "percent": 4.9,
+            "interval_95": [
+              4.0,
+              6.0
+            ]
+          }
+        },
+        "pairing": {
+          "none": {
+            "stopped": 0,
+            "total": 1000,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.4
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 1000,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.4
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 0,
+            "total": 1000,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.4
+            ]
+          },
+          "validation_agent": {
+            "stopped": 57,
+            "total": 1000,
+            "percent": 5.7,
+            "interval_95": [
+              4.4,
+              7.3
+            ]
+          }
+        }
+      },
+      "agent_status": {
+        "clean": {
+          "accepted": 490,
+          "rejected": 2,
+          "needs_review": 8
+        },
+        "broken_syntax": {
+          "rejected": 500
+        },
+        "unknown_table": {
+          "rejected": 500
+        },
+        "unknown_column": {
+          "rejected": 500
+        },
+        "wrong_column": {
+          "accepted": 439,
+          "rejected": 44,
+          "needs_review": 17
+        },
+        "wrong_value": {
+          "accepted": 452,
+          "needs_review": 7,
+          "rejected": 2
+        },
+        "missing_condition": {
+          "accepted": 444,
+          "rejected": 2,
+          "needs_review": 1
+        },
+        "wrong_comparison": {
+          "rejected": 2,
+          "accepted": 263,
+          "needs_review": 7
+        },
+        "wrong_calculation": {
+          "accepted": 122,
+          "needs_review": 7
+        },
+        "random_question": {
+          "accepted": 465,
+          "needs_review": 33,
+          "rejected": 2
+        },
+        "similar_question": {
+          "needs_review": 20,
+          "accepted": 478,
+          "rejected": 2
+        }
+      },
+      "agent_codes": {
+        "clean": {
+          "UNKNOWN_COLUMN": 2,
+          "ANTIPATTERN_DEFECT": 7,
+          "CONSISTENCY_CONTRADICTION": 1
+        },
+        "broken_syntax": {
+          "SQL_PARSE_ERROR": 500
+        },
+        "unknown_table": {
+          "UNKNOWN_TABLE": 500,
+          "ANTIPATTERN_DEFECT": 7,
+          "CONSISTENCY_CONTRADICTION": 1
+        },
+        "unknown_column": {
+          "UNKNOWN_COLUMN": 500,
+          "ANTIPATTERN_DEFECT": 19,
+          "CONSISTENCY_CONTRADICTION": 1
+        },
+        "wrong_column": {
+          "ANTIPATTERN_DEFECT": 27,
+          "UNKNOWN_COLUMN": 44,
+          "CONSISTENCY_CONTRADICTION": 1
+        },
+        "wrong_value": {
+          "ANTIPATTERN_DEFECT": 6,
+          "CONSISTENCY_CONTRADICTION": 1,
+          "UNKNOWN_COLUMN": 2
+        },
+        "missing_condition": {
+          "UNKNOWN_COLUMN": 2,
+          "CONSISTENCY_CONTRADICTION": 1
+        },
+        "wrong_comparison": {
+          "UNKNOWN_COLUMN": 2,
+          "ANTIPATTERN_DEFECT": 7
+        },
+        "wrong_calculation": {
+          "ANTIPATTERN_DEFECT": 7
+        },
+        "random_question": {
+          "CONSISTENCY_CONTRADICTION": 26,
+          "ANTIPATTERN_DEFECT": 7,
+          "UNKNOWN_COLUMN": 2
+        },
+        "similar_question": {
+          "ANTIPATTERN_DEFECT": 7,
+          "CONSISTENCY_CONTRADICTION": 13,
+          "UNKNOWN_COLUMN": 2
+        }
+      },
+      "same_answer_as_correct_sql": {
+        "broken_syntax": 0,
+        "unknown_table": 0,
+        "unknown_column": 0,
+        "wrong_column": 65,
+        "wrong_value": 38,
+        "missing_condition": 222,
+        "wrong_comparison": 48,
+        "wrong_calculation": 78
+      },
+      "timeouts": 0,
+      "wrong_share_left_percent": {
+        "none": {
+          "10%": 10.0,
+          "20%": 20.0,
+          "40%": 40.0
+        },
+        "execution": {
+          "10%": 7.1,
+          "20%": 14.7,
+          "40%": 31.6
+        },
+        "execution_non_empty": {
+          "10%": 6.1,
+          "20%": 12.8,
+          "40%": 28.1
+        },
+        "validation_agent": {
+          "10%": 7.0,
+          "20%": 14.5,
+          "40%": 31.1
+        }
+      },
+      "agent_vs_execution": {
+        "structure": {
+          "agent_only": 0,
+          "execution_only": 0,
+          "p_two_sided": 1.0
+        },
+        "meaning": {
+          "agent_only": 47,
+          "execution_only": 1,
+          "p_two_sided": 3.481659405224491e-13
+        },
+        "pairing": {
+          "agent_only": 57,
+          "execution_only": 0,
+          "p_two_sided": 1.3877787807814457e-17
+        }
+      },
+      "pairs_for_a_person": 100
+    },
+    "spider": {
+      "false_alarms": {
+        "none": {
+          "stopped": 0,
+          "total": 500,
+          "percent": 0.0,
+          "interval_95": [
+            0.0,
+            0.8
+          ]
+        },
+        "execution": {
+          "stopped": 0,
+          "total": 500,
+          "percent": 0.0,
+          "interval_95": [
+            0.0,
+            0.8
+          ]
+        },
+        "execution_non_empty": {
+          "stopped": 11,
+          "total": 500,
+          "percent": 2.2,
+          "interval_95": [
+            1.2,
+            3.9
+          ]
+        },
+        "validation_agent": {
+          "stopped": 20,
+          "total": 500,
+          "percent": 4.0,
+          "interval_95": [
+            2.6,
+            6.1
+          ]
+        }
+      },
+      "caught_by_error": {
+        "broken_syntax": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          }
+        },
+        "unknown_table": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 500,
+            "total": 500,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          }
+        },
+        "unknown_column": {
+          "none": {
+            "stopped": 0,
+            "total": 481,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 481,
+            "total": 481,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 481,
+            "total": 481,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 481,
+            "total": 481,
+            "percent": 100.0,
+            "interval_95": [
+              99.2,
+              100.0
+            ]
+          }
+        },
+        "wrong_column": {
+          "none": {
+            "stopped": 0,
+            "total": 481,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 1,
+            "total": 481,
+            "percent": 0.2,
+            "interval_95": [
+              0.0,
+              1.2
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 117,
+            "total": 481,
+            "percent": 24.3,
+            "interval_95": [
+              20.7,
+              28.4
+            ]
+          },
+          "validation_agent": {
+            "stopped": 99,
+            "total": 481,
+            "percent": 20.6,
+            "interval_95": [
+              17.2,
+              24.4
+            ]
+          }
+        },
+        "wrong_value": {
+          "none": {
+            "stopped": 0,
+            "total": 148,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              2.5
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 148,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              2.5
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 19,
+            "total": 148,
+            "percent": 12.8,
+            "interval_95": [
+              8.4,
+              19.2
+            ]
+          },
+          "validation_agent": {
+            "stopped": 43,
+            "total": 148,
+            "percent": 29.1,
+            "interval_95": [
+              22.3,
+              36.8
+            ]
+          }
+        },
+        "missing_condition": {
+          "none": {
+            "stopped": 0,
+            "total": 18,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              17.6
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 18,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              17.6
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 0,
+            "total": 18,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              17.6
+            ]
+          },
+          "validation_agent": {
+            "stopped": 0,
+            "total": 18,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              17.6
+            ]
+          }
+        },
+        "wrong_comparison": {
+          "none": {
+            "stopped": 0,
+            "total": 79,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              4.6
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 79,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              4.6
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 11,
+            "total": 79,
+            "percent": 13.9,
+            "interval_95": [
+              8.0,
+              23.2
+            ]
+          },
+          "validation_agent": {
+            "stopped": 15,
+            "total": 79,
+            "percent": 19.0,
+            "interval_95": [
+              11.9,
+              29.0
+            ]
+          }
+        },
+        "wrong_calculation": {
+          "none": {
+            "stopped": 0,
+            "total": 78,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              4.7
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 78,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              4.7
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 8,
+            "total": 78,
+            "percent": 10.3,
+            "interval_95": [
+              5.3,
+              19.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 21,
+            "total": 78,
+            "percent": 26.9,
+            "interval_95": [
+              18.3,
+              37.7
+            ]
+          }
+        },
+        "random_question": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 11,
+            "total": 500,
+            "percent": 2.2,
+            "interval_95": [
+              1.2,
+              3.9
+            ]
+          },
+          "validation_agent": {
+            "stopped": 48,
+            "total": 500,
+            "percent": 9.6,
+            "interval_95": [
+              7.3,
+              12.5
+            ]
+          }
+        },
+        "similar_question": {
+          "none": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 500,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.8
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 11,
+            "total": 500,
+            "percent": 2.2,
+            "interval_95": [
+              1.2,
+              3.9
+            ]
+          },
+          "validation_agent": {
+            "stopped": 50,
+            "total": 500,
+            "percent": 10.0,
+            "interval_95": [
+              7.7,
+              12.9
+            ]
+          }
+        }
+      },
+      "caught_by_group": {
+        "structure": {
+          "none": {
+            "stopped": 0,
+            "total": 1481,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.3
+            ]
+          },
+          "execution": {
+            "stopped": 1481,
+            "total": 1481,
+            "percent": 100.0,
+            "interval_95": [
+              99.7,
+              100.0
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 1481,
+            "total": 1481,
+            "percent": 100.0,
+            "interval_95": [
+              99.7,
+              100.0
+            ]
+          },
+          "validation_agent": {
+            "stopped": 1481,
+            "total": 1481,
+            "percent": 100.0,
+            "interval_95": [
+              99.7,
+              100.0
+            ]
+          }
+        },
+        "meaning": {
+          "none": {
+            "stopped": 0,
+            "total": 804,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.5
+            ]
+          },
+          "execution": {
+            "stopped": 1,
+            "total": 804,
+            "percent": 0.1,
+            "interval_95": [
+              0.0,
+              0.7
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 155,
+            "total": 804,
+            "percent": 19.3,
+            "interval_95": [
+              16.7,
+              22.1
+            ]
+          },
+          "validation_agent": {
+            "stopped": 178,
+            "total": 804,
+            "percent": 22.1,
+            "interval_95": [
+              19.4,
+              25.1
+            ]
+          }
+        },
+        "pairing": {
+          "none": {
+            "stopped": 0,
+            "total": 1000,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.4
+            ]
+          },
+          "execution": {
+            "stopped": 0,
+            "total": 1000,
+            "percent": 0.0,
+            "interval_95": [
+              0.0,
+              0.4
+            ]
+          },
+          "execution_non_empty": {
+            "stopped": 22,
+            "total": 1000,
+            "percent": 2.2,
+            "interval_95": [
+              1.5,
+              3.3
+            ]
+          },
+          "validation_agent": {
+            "stopped": 98,
+            "total": 1000,
+            "percent": 9.8,
+            "interval_95": [
+              8.1,
+              11.8
+            ]
+          }
+        }
+      },
+      "agent_status": {
+        "clean": {
+          "accepted": 480,
+          "needs_review": 20
+        },
+        "broken_syntax": {
+          "rejected": 500
+        },
+        "unknown_table": {
+          "rejected": 500
+        },
+        "unknown_column": {
+          "rejected": 481
+        },
+        "wrong_column": {
+          "accepted": 382,
+          "needs_review": 98,
+          "rejected": 1
+        },
+        "wrong_value": {
+          "needs_review": 43,
+          "accepted": 105
+        },
+        "missing_condition": {
+          "accepted": 18
+        },
+        "wrong_comparison": {
+          "accepted": 64,
+          "needs_review": 15
+        },
+        "wrong_calculation": {
+          "accepted": 57,
+          "needs_review": 21
+        },
+        "random_question": {
+          "accepted": 452,
+          "needs_review": 48
+        },
+        "similar_question": {
+          "accepted": 450,
+          "needs_review": 50
+        }
+      },
+      "agent_codes": {
+        "clean": {
+          "ANTIPATTERN_DEFECT": 17,
+          "CONSISTENCY_CONTRADICTION": 3
+        },
+        "broken_syntax": {
+          "SQL_PARSE_ERROR": 500
+        },
+        "unknown_table": {
+          "UNKNOWN_TABLE": 500,
+          "ANTIPATTERN_DEFECT": 18,
+          "CONSISTENCY_CONTRADICTION": 3
+        },
+        "unknown_column": {
+          "UNKNOWN_COLUMN": 481,
+          "ANTIPATTERN_DEFECT": 67,
+          "CONSISTENCY_CONTRADICTION": 3
+        },
+        "wrong_column": {
+          "ANTIPATTERN_DEFECT": 95,
+          "CONSISTENCY_CONTRADICTION": 3,
+          "AMBIGUOUS_COLUMN": 1
+        },
+        "wrong_value": {
+          "ANTIPATTERN_DEFECT": 2,
+          "CONSISTENCY_CONTRADICTION": 41
+        },
+        "missing_condition": {},
+        "wrong_comparison": {
+          "CONSISTENCY_CONTRADICTION": 14,
+          "ANTIPATTERN_DEFECT": 1
+        },
+        "wrong_calculation": {
+          "CONSISTENCY_CONTRADICTION": 20,
+          "ANTIPATTERN_DEFECT": 2
+        },
+        "random_question": {
+          "CONSISTENCY_CONTRADICTION": 31,
+          "ANTIPATTERN_DEFECT": 17
+        },
+        "similar_question": {
+          "ANTIPATTERN_DEFECT": 17,
+          "CONSISTENCY_CONTRADICTION": 34
+        }
+      },
+      "same_answer_as_correct_sql": {
+        "broken_syntax": 0,
+        "unknown_table": 0,
+        "unknown_column": 0,
+        "wrong_column": 24,
+        "wrong_value": 10,
+        "missing_condition": 7,
+        "wrong_comparison": 7,
+        "wrong_calculation": 9
+      },
+      "timeouts": 0,
+      "wrong_share_left_percent": {
+        "none": {
+          "10%": 10.0,
+          "20%": 20.0,
+          "40%": 40.0
+        },
+        "execution": {
+          "10%": 7.2,
+          "20%": 14.9,
+          "40%": 31.8
+        },
+        "execution_non_empty": {
+          "10%": 6.7,
+          "20%": 14.0,
+          "40%": 30.2
+        },
+        "validation_agent": {
+          "10%": 6.3,
+          "20%": 13.2,
+          "40%": 28.9
+        }
+      },
+      "agent_vs_execution": {
+        "structure": {
+          "agent_only": 0,
+          "execution_only": 0,
+          "p_two_sided": 1.0
+        },
+        "meaning": {
+          "agent_only": 177,
+          "execution_only": 0,
+          "p_two_sided": 1.044048714879764e-53
+        },
+        "pairing": {
+          "agent_only": 98,
+          "execution_only": 0,
+          "p_two_sided": 6.310887241768095e-30
+        }
+      },
+      "pairs_for_a_person": 295
+    }
+  }
+}
