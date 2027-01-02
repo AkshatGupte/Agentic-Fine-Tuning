@@ -22,80 +22,13 @@ window.PROJECT_MAP = {
   features: [
     // ------------------------------------------------------------ BUILT
     {
-      id: "stage-a",
-      name: "Stage A — Spider pipeline test",
-      layer: "built",
-      status: "completed",
-      summary: "Proved the fine-tuning pipeline works end to end on the Spider benchmark.",
-      what: "Runs a small model (Qwen2.5-Coder 1.5B and 7B) on 300 fixed Spider questions, scores its SQL by running it, and trains a QLoRA adapter to compare with prompting alone.",
-      why: "Before building any agent, the pipeline (data → prompt → Kaggle training → scoring) had to be shown to work.",
-      input: [
-        "Spider: questions, gold SQL, SQLite databases",
-        "Fixed samples (seed 42): data/splits/train_sft.json (3,000), dev_eval.json (300)",
-      ],
-      steps: [
-        "Read the database schema",
-        "Build the frozen prompt (Prompt B: 3 fixed examples)",
-        "Model writes SQL (greedy, max 256 tokens)",
-        "Run predicted and gold SQL read-only, 10 s limit",
-        "Compare rows → correct / wrong + error type",
-        "Train a QLoRA adapter on train_sft; score it the same way",
-      ],
-      output: [
-        "One result JSON per run in results/",
-        "One line per question in results/predictions/ (question, gold_sql, predicted_sql, correct, error_type)",
-      ],
-      example: {
-        source: "results/predictions/step3_promptB_qwen2.5-coder-1.5b.jsonl, line 1",
-        input: "Question: “Give the code of the airport with the least flights.” + schema of database flight_2",
-        process: [
-          "Model wrote: SELECT AirportCode FROM airports ORDER BY COUNT(*) ASC LIMIT 1",
-          "Gold SQL joins AIRPORTS and FLIGHTS, groups by AirportCode",
-          "Scorer runs both and compares the results",
-        ],
-        output: "correct: false · error_type: \"other\"",
-      },
-      results: [
-        ["1.5B Prompt A", "EX 12.7% (38/300)"],
-        ["1.5B Prompt B (frozen)", "EX 59.3% (178/300)"],
-        ["1.5B Prompt B + adapter", "EX 59.7% (179/300)"],
-        ["7B Prompt B", "EX 72.6% (217/299)"],
-        ["7B Prompt B + adapter", "EX 72.7% (218/300)"],
-      ],
-      parts: [
-        { name: "Prompt A vs B; Prompt B frozen", status: "completed", note: "2026-10-22" },
-        { name: "1.5B QLoRA adapter", status: "completed", note: "2026-10-23" },
-        { name: "7B QLoRA adapter", status: "completed", note: "2026-10-24" },
-      ],
-      connections: {
-        from: [{ id: "common", what: "SQL runner, schema reader", built: true }],
-        to: [{ id: "gatekeeper", what: "prediction files (results/predictions/)", built: true }],
-      },
-      files: [
-        ["finetuning/data/prepare_spider.py", "Make the fixed train_sft / dev_eval samples"],
-        ["finetuning/harness/prompts.py", "Frozen Prompt A/B templates, SQL cleanup"],
-        ["finetuning/harness/generate.py", "Model generates SQL"],
-        ["finetuning/harness/scorer.py", "Execution-accuracy (EX) scoring"],
-        ["finetuning/harness/run_baseline.py", "Run + score a prompt-only baseline"],
-        ["finetuning/harness/check_gold.py", "Check that gold SQL runs"],
-        ["finetuning/train/make_sft_data.py", "Build training records"],
-        ["finetuning/train/train_qlora.py", "Train the QLoRA adapter"],
-        ["finetuning/train/eval_adapter.py", "Score the adapter on dev_eval"],
-        ["finetuning/configs/base.yaml", "Frozen settings"],
-        ["docs/PROTOCOL.md", "Stage A protocol"],
-      ],
-      flags: [],
-      sources: ["LOG 2026-10-22 … 2026-10-24 (Steps 1–5)"],
-    },
-
-    {
       id: "stage-b",
       name: "Stage B — EHRSQL hospital-records fine-tuning",
       layer: "built",
       status: "in_progress",
-      summary: "Same pipeline on one realistic domain (MIMIC-III hospital records), plus questions the database cannot answer. Final exam done; a confidence cut-off now lets the adapter refuse, and adapter + cut-off is the current incumbent (confirmed once on test, report only).",
-      what: "Runs the Stage A pipeline on EHRSQL (MIMIC-III) with a safety rule: an impossible question must get exactly ABSTAIN. Four setups were compared and given one final exam on the untouched test split. Phase 3b step 1 then let the adapter refuse: answers it was unsure about become ABSTAIN.",
-      why: "Spider is generic. A real domain shows whether fine-tuning helps on one organization's own database, and whether the model refuses questions it cannot answer.",
+      summary: "Fine-tunes a small model on one realistic domain (MIMIC-III hospital records), including questions the database cannot answer. Final exam done; a confidence cut-off now lets the adapter refuse, and adapter + cut-off is the current incumbent (confirmed once on test, report only).",
+      what: "Trains and scores a small model (Qwen2.5-Coder 1.5B) on EHRSQL (MIMIC-III) with a safety rule: an impossible question must get exactly ABSTAIN. Four setups were compared and given one final exam on the untouched test split. Phase 3b step 1 then let the adapter refuse: answers it was unsure about become ABSTAIN.",
+      why: "A real domain shows whether fine-tuning helps on one organization's own database, and whether the model refuses questions it cannot answer.",
       input: [
         "EHRSQL v1.5.0 MIMIC-III official splits: train 9,318 · valid 1,122 (362 impossible) · test 1,786 (588 impossible)",
         "mimic_iii.sqlite database",
@@ -166,6 +99,8 @@ window.PROJECT_MAP = {
       files: [
         ["common/datasets/ehrsql.py", "Load + validate the official split files"],
         ["finetuning/harness/ehrsql_prompts.py", "Prompt A/B/C for EHRSQL"],
+        ["finetuning/harness/prompts.py", "Shared SQL cleanup"],
+        ["finetuning/harness/scorer.py", "Shared result comparison"],
         ["finetuning/harness/ehrsql_retrieval.py", "BM25 store of 8,459 training examples (Prompt C)"],
         ["finetuning/harness/ehrsql_output.py", "Clean model output, keep ABSTAIN"],
         ["finetuning/harness/ehrsql_rewrite.py", "EHRSQL's official SQL rewrite (scorer v2)"],
@@ -216,12 +151,11 @@ window.PROJECT_MAP = {
       ],
       output: ["Query rows or error category", "Schema text for prompts", "Validated EHRSQL records"],
       example: null,
-      exampleNote: "No standalone example: this code runs inside the Stage A, Stage B and Validation examples.",
+      exampleNote: "No standalone example: this code runs inside the Stage B and Validation examples.",
       parts: [],
       connections: {
         from: [],
         to: [
-          { id: "stage-a", what: "used by the Spider harness and trainers", built: true },
           { id: "stage-b", what: "used by the EHRSQL harness and trainers", built: true },
           { id: "validation", what: "schema reader, statement rules, EHRSQL paths", built: true },
           { id: "data-generation", what: "SQL runner, schema reader", built: true },
@@ -245,7 +179,7 @@ window.PROJECT_MAP = {
       summary: "Checks every Text-to-SQL example before use and labels it accepted, rejected or needs_review.",
       what: "Reads a dataset, runs a chain of checks on each question + SQL pair, and labels it. It reports; it never changes the data or “fixes” gold SQL.",
       why: "Broken examples teach broken SQL, and broken gold answers give wrong scores. The survey notes that reference SQL itself can be wrong.",
-      input: ["A dataset file (Spider JSON or an EHRSQL split)", "The SQLite databases", "validation.yaml (check settings)"],
+      input: ["A dataset file (an EHRSQL split or generated pairs)", "The SQLite databases", "validation.yaml (check settings)"],
       steps: [
         "adapters.py: rewrite records into one shape, role train / test",
         "integrity.py: fields present, one read-only statement, unique IDs",
@@ -267,12 +201,11 @@ window.PROJECT_MAP = {
         ["EHRSQL valid (1,122)", "1,103 accepted · 15 needs_review · 4 rejected"],
         ["EHRSQL test (1,786)", "1,750 · 32 · 4"],
         ["EHRSQL train (9,318)", "9,090 · 149 · 79"],
-        ["Spider dev_eval (300)", "290 · 10 · 0"],
-        ["Planted errors stopped (MIMIC-III / Spider)", "broken SQL 100% / 100% · wrong meaning 4.9% / 22.1% · wrong question 5.7% / 9.8%"],
-        ["Clean pairs stopped by mistake", "2.0% / 4.0% (500 pairs each)"],
-        ["Confidence filter, MIMIC-III only", "broken SQL 20.0% · wrong meaning 19.1% · wrong question 53.4% · clean pairs 4.8%"],
+        ["Planted errors stopped (MIMIC-III)", "broken SQL 100% · wrong meaning 4.9% · wrong question 5.7%"],
+        ["Clean pairs stopped by mistake", "2.0% (10 of 500)"],
+        ["Confidence filter (MIMIC-III)", "broken SQL 20.0% · wrong meaning 19.1% · wrong question 53.4% · clean pairs 4.8%"],
         ["Wrong pairs left if 20% of the input is wrong (MIMIC-III)", "Validation Agent 14.5% · execution 14.7% · non-empty result 12.8% · confidence 16.4%"],
-        ["Hand check of clean training pairs", "45 of 50 correct"],
+        ["Hand check of clean training pairs", "23 of 25 correct"],
         ["Train/test overlap (8,459 training pairs → valid)", "same question 2/1,122 · same SQL 117/760 · same SQL pattern 706/760"],
       ],
       parts: [
@@ -288,13 +221,13 @@ window.PROJECT_MAP = {
           { id: "data-generation", what: "generated pairs, checked before the user reads them", built: true },
         ],
         to: [
-          { id: "gate-sets", what: "accepted IDs of the valid / dev_eval splits", built: true },
+          { id: "gate-sets", what: "accepted IDs of the valid split", built: true },
           { id: "stage-b", what: "accepted training examples — not connected (decision 2026-12-09); the small-organization test will use it first", built: false },
         ],
       },
       files: [
         ["agentic_pipeline/agents/validation/run_validation.py", "Command line; runs the whole chain"],
-        ["agentic_pipeline/agents/validation/adapters.py", "Spider / EHRSQL → one record shape"],
+        ["agentic_pipeline/agents/validation/adapters.py", "Dataset records → one record shape"],
         ["agentic_pipeline/agents/validation/integrity.py", "Record integrity checks"],
         ["agentic_pipeline/agents/validation/verdict.py", "Check results → final label"],
         ["agentic_pipeline/agents/validation/validation.yaml", "Check settings"],
@@ -320,11 +253,10 @@ window.PROJECT_MAP = {
       summary: "Fixed lists of validated question IDs every new model is tested on. Never used for training.",
       what: "The “fixed exam”: the IDs of the questions the Validation Agent accepted, frozen in a file so every comparison uses the same questions.",
       why: "If the questions changed between rounds, a score change could come from easier questions, not a better model.",
-      input: ["Validation results.jsonl for EHRSQL valid / Spider dev_eval"],
+      input: ["Validation results.jsonl for EHRSQL valid"],
       steps: ["Keep only accepted records", "Split into answerable and impossible", "Save IDs with source run, commit and date"],
       output: [
         "results/2026-12-08_gate_set_ehrsql_valid.json — 741 answerable + 362 impossible",
-        "results/2026-12-09_gate_set_spider_dev_eval.json — 290 (development only)",
       ],
       example: {
         source: "results/2026-12-08_gate_set_ehrsql_valid.json",
@@ -339,7 +271,6 @@ window.PROJECT_MAP = {
       },
       files: [
         ["results/2026-12-08_gate_set_ehrsql_valid.json", "EHRSQL gate set"],
-        ["results/2026-12-09_gate_set_spider_dev_eval.json", "Spider development gate set"],
       ],
       flags: [
         { kind: "gap", text: "The script that generated the gate sets was a one-off and is not stored in the repository. Each file records its source run instead." },
@@ -373,14 +304,12 @@ window.PROJECT_MAP = {
         "results/YYYY-MM-DD_gate_<name>.json: decision, each rule, fixed / regressed / new-unsafe IDs, file hashes",
       ],
       example: {
-        source: "results/2026-12-09_gate_spider_1.5b_promptB_vs_adapter.json",
-        input: "Old: 1.5B Prompt B · New: 1.5B + adapter · Spider gate set (290)",
-        process: ["Correct: 174 → 175", "Fixed 37, regressed 36 (12.4%)", "McNemar p = 0.5"],
-        output: "decision: reject · failed R1, R2, R3",
+        source: "results/2026-12-20_gate_ehrsql_1.5b_promptB_vs_routerB_adapter_valid.json",
+        input: "Old: 1.5B Prompt B · New: two-step setup · EHRSQL gate set (741 answerable + 362 impossible)",
+        process: ["Correct: 16 → 505 of 741", "Fixed 490, regressed 1 (0.1%)", "McNemar p 7.7e-146", "Unsafe answers 140 → 140"],
+        output: "decision: ready_for_human_review · all 5 rules passed",
       },
       results: [
-        ["Spider 1.5B Prompt B → adapter", "reject (37 fixed / 36 regressed)"],
-        ["Spider 7B Prompt B → adapter", "reject (24 / 23)"],
         ["EHRSQL Prompt A → Prompt B (scorer v2)", "reject (2 / 6; unsafe 268 → 140)"],
         ["EHRSQL Prompt B → adapter", "reject on R5 (525 / 1; unsafe 140 → 362)"],
         ["EHRSQL Prompt B → Prompt C", "reject on R5 (179 / 5; unsafe 140 → 191)"],
@@ -396,7 +325,6 @@ window.PROJECT_MAP = {
       connections: {
         from: [
           { id: "gate-sets", what: "fixed question list", built: true },
-          { id: "stage-a", what: "Spider prediction files", built: true },
           { id: "stage-b", what: "EHRSQL prediction files", built: true },
           { id: "feedback", what: "protected questions (R4)", built: false },
         ],
@@ -571,13 +499,12 @@ window.PROJECT_MAP = {
       "gatekeeper": [980, 110],
       "deployment": [1260, 110],
       "orchestration": [140, 330],
-      "stage-a": [700, 300],
       "feedback": [1260, 330],
       "common": [420, 430],
       "stage-b": [980, 430],
     },
     regions: [
-      { label: "Fine-tuning experiments (run on Kaggle)", x: 590, y: 240, w: 500, h: 250 },
+      { label: "Fine-tuning experiments (run on Kaggle)", x: 845, y: 362, w: 280, h: 150 },
     ],
     edges: {
       "data-generation>validation": { label: "pairs" },
@@ -590,9 +517,7 @@ window.PROJECT_MAP = {
       "feedback>gatekeeper": { label: "protected questions" },
       "common>data-generation": { label: "SQL runner, schema", via: [[280, 430], [280, 180]], labelAt: [280, 250] },
       "common>validation": { label: "schema, SQL rules" },
-      "common>stage-a": { label: "SQL runner, schema" },
       "common>stage-b": { label: "SQL runner, EHRSQL loader" },
-      "stage-a>gatekeeper": { label: "Spider predictions", labelAt: [800, 232] },
       "stage-b>gatekeeper": { label: "EHRSQL predictions" },
     },
   },
@@ -671,10 +596,10 @@ window.PROJECT_MAP = {
         title: "Test the checks with planted errors",
         focus: ["validation"],
         edges: ["common>validation"],
-        input: "500 hospital and 500 Spider training pairs, copied with one known error each (7,594 wrong pairs).",
+        input: "500 hospital training pairs, copied with one known error each (4,309 wrong pairs).",
         what: "Runs each filter and counts how many wrong pairs it stops and how many good ones it loses.",
         output: "The Validation Agent stops all broken SQL but only 4.9% of wrong-meaning SQL on the hospital data. A meaning check is the next improvement.",
-        source: "results/2027-01-02_noise_experiment_local_filters_both_sets.json",
+        source: "results/2027-01-02_noise_experiment_mimic_iii.json",
       },
       {
         title: "What happens next",
@@ -724,19 +649,19 @@ window.PROJECT_MAP = {
   ],
   historyNotes: {
     "2026-10-22 | Step 1 | Project setup and local Spider smoke test":
-      { milestone: "stage-a", features: ["stage-a", "common"], arch: "Created the fixed Spider samples and the schema reader that later stages reuse." },
+      { milestone: "stage-a", features: ["common"], arch: "Created the fixed Spider samples and the schema reader that later stages reuse." },
     "2026-10-22 | Step 1 | Dev model and Spider license confirmed":
-      { milestone: "stage-a", features: ["stage-a"], arch: "No code change. Fixed the development model (Qwen2.5-Coder-1.5B-Instruct)." },
+      { milestone: "stage-a", features: [], arch: "No code change. Fixed the development model (Qwen2.5-Coder-1.5B-Instruct)." },
     "2026-10-22 | Step 1 | Kaggle setup check passed":
-      { milestone: "stage-a", features: ["stage-a"], arch: "No code change. Confirmed Kaggle as the place where real runs happen." },
+      { milestone: "stage-a", features: [], arch: "No code change. Confirmed Kaggle as the place where real runs happen." },
     "2026-10-22 | Step 2 | Local gold-query validation passed":
-      { milestone: "stage-a", features: ["stage-a", "common"], arch: "SQL runner and EX scorer verified (300/300) before any model run." },
+      { milestone: "stage-a", features: ["common"], arch: "SQL runner and EX scorer verified (300/300) before any model run." },
     "2026-10-22 | Step 3 | Prompt B frozen after Kaggle baseline comparison":
-      { milestone: "stage-a", features: ["stage-a"], arch: "Fixed the Spider prompt used by all later training and evaluation." },
+      { milestone: "stage-a", features: [], arch: "Fixed the Spider prompt used by all later training and evaluation." },
     "2026-10-23 | Step 4 | First Prompt-B QLoRA adapter run":
-      { milestone: "stage-a", features: ["stage-a"], arch: "First full training loop: training data → QLoRA on Kaggle → same scorer. These predictions later fed the Gatekeeper." },
+      { milestone: "stage-a", features: [], arch: "First full training loop: training data → QLoRA on Kaggle → same scorer. These predictions later fed the Gatekeeper." },
     "2026-10-24 | Step 5 | 7B Prompt-B QLoRA run completed":
-      { milestone: "stage-a", features: ["stage-a"], arch: "Showed the 7B model fits on a Kaggle GPU with memory-saving settings." },
+      { milestone: "stage-a", features: [], arch: "Showed the 7B model fits on a Kaggle GPU with memory-saving settings." },
     "2026-10-28 | Stage B | EHRSQL MIMIC-III selected and verified":
       { milestone: "stage-b01", features: ["stage-b"], arch: "Added a second, realistic domain and the ABSTAIN rule for impossible questions." },
     "2026-10-28 | Stage B1 | EHRSQL loader, abstention scorer, and smoke test":
@@ -766,7 +691,7 @@ window.PROJECT_MAP = {
     "2026-12-08 | Validation Agent | Rule decisions: CONSISTENCY_UNRESOLVED and scalar_subquery_cardinality":
       { milestone: "validation-m1", features: ["validation"], arch: "Two noisy checks became warnings (set in validation.yaml); EHRSQL valid moved to 1,103 accepted." },
     "2026-12-08 | Repository layout | Fine-tuning code and shared code separated":
-      { milestone: "layout", features: ["common", "stage-a", "stage-b"], arch: "Code split into common/, finetuning/ and agentic_pipeline/; shared SQL and dataset code moved to common/." },
+      { milestone: "layout", features: ["common", "stage-b"], arch: "Code split into common/, finetuning/ and agentic_pipeline/; shared SQL and dataset code moved to common/." },
     "2026-12-08 | Validation Agent | Phase 1: EHRSQL train and test validated; gate set frozen":
       { milestone: "phase1", features: ["validation", "gate-sets"], arch: "First link between parts: Validation output became the frozen EHRSQL gate set." },
     "2026-12-09 | Gatekeeper | E3 built (spec, gate.py, run_gate.py) and run on existing predictions":
