@@ -745,6 +745,14 @@ Keep entries short. Newest entry at the bottom.
 - Fix: `run_noise.database_path` now accepts the flat Kaggle folder and stops if a database is missing. The Kaggle run used a folder link instead; its pairs are identical.
 - Files: `results/2027-01-02_noise_experiment_mimic_iii.json`, `results/2027-01-02_noise_experiment_local_filters_both_sets.json` (counts only).
 
+### 2027-01-02 | E1 | Human review replaces the 90% rule; small-organization test built
+- Decision (user, 2027-01-02): data generation is paused. The user's review is the final check in place of the 90% rule; 59 approved pairs are used. More pairs may be made later with spare GPU time.
+- Decision (user, 2027-01-02): `docs/SMALL_ORG_SPEC.md` approved. 100 real pairs, with 59 generated or 59 more real ones, 3 draws, 9 models, 60 steps each, tested on the 760 answerable `valid` questions.
+- Built on branch `feature/small-org-test`: data, evaluation and report scripts with 19 tests. The trainer and the scorer are unchanged.
+- Rehearsal on real data without a tokenizer or model: 9 files of 960 lines, no slice record used; 671, 665 and 645 of 760 questions have a pattern that none of the draw's real pairs cover.
+- `approved_pairs.jsonl` (59 pairs, sha256 843d363b4c496b49f77fb5412895aa8bebc446dc516ddaa866a2d5ee0c613a64) stays in `data/generated/`; it goes to Kaggle as a private dataset only.
+- Next: run draw 1 on Kaggle; write the spec of Validation Agent version 2 meanwhile.
+
 ---
 
 ## Open questions

@@ -1,0 +1,19 @@
+# Small-organization test (docs/SMALL_ORG_SPEC.md): the frozen Stage B QLoRA settings, read once.
+# Each data file already holds 960 lines (60 steps of 16), so all models train equally long.
+seed: 42
+model_name: Qwen/Qwen2.5-Coder-1.5B-Instruct
+data_file: SET_WITH_--data-file
+output_dir: /kaggle/working/small_org/adapter
+max_seq_length: 2048
+learning_rate: 0.0002
+num_train_epochs: 1
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 16
+warmup_ratio: 0.03
+save_steps: 1000
+logging_steps: 10
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+load_in_4bit: true
+fp16: true
