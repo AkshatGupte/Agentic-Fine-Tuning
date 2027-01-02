@@ -132,6 +132,14 @@ Codes are stable; downstream code must use codes, not messages.
 | `ANTIPATTERN_REMARK` | antipattern | warning (also listed defect patterns) |
 | `CONSISTENCY_UNRESOLVED` | consistency | warning (confirmed 2026-12-08) |
 | `SCHEMA_DATABASE_ISSUE` | database | warning (database-level, e.g. FK type mismatch) |
+| `EMPTY_RESULT_REVIEW` | empty_result (version 2) | needs_review (no rows or only NULL) |
+| `ROUND_TRIP_NO_MATCH` | round_trip (version 2) | needs_review |
+| `NORMAL_RANGES_REPLACED` | empty_result (version 2) | warning (names such as `systolic_bp_lower` were replaced by numbers in the checked copy) |
+
+Version 2 (`validation_v2.yaml`, `V2_SPEC.md`, approved 2027-01-02) adds the checks `empty_result` and
+`round_trip` to `checks` of answerable records. `round_trip` also has `matches`: how many of the model's
+attempts match (0 to 3), or null without attempts. Both are `skipped` if the SQL failed or timed out. With
+`validation.yaml` (version 1) the output has neither check.
 
 Decisions of 2026-12-08 (`docs/LOG.md`), from the M1 step 4 runs:
 

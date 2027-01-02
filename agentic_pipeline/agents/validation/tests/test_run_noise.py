@@ -79,8 +79,8 @@ def test_wrong_question_needs_another_answer(db_root):
     ])]
     questions = run_noise.WrongQuestions("spider", records, db_root)
     pair = {"base_id": "0", "db_id": TOY_DB_ID, "question": records[0]["question"], "sql": records[0]["sql"]}
-    assert questions.similar(pair) == "What age does Cleo have?"
-    assert questions.random(pair, run_noise.random.Random(0)) == "What age does Cleo have?"
+    assert questions.similar(pair)["question"] == "What age does Cleo have?"
+    assert questions.random(pair, run_noise.random.Random(0))["question"] == "What age does Cleo have?"
 
 
 def test_filter_and_report(run_dir, db_root):

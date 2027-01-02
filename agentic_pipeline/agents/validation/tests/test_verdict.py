@@ -87,7 +87,7 @@ def test_accepted_record_shape() -> None:
 
 def test_every_contract_code_has_an_effect() -> None:
     assert set(verdict.CODE_EFFECTS.values()) == {"rejected", "needs_review", "warning"}
-    assert len(verdict.CODE_EFFECTS) == 24  # DATA_CONTRACT section 5
+    assert len(verdict.CODE_EFFECTS) == 27  # DATA_CONTRACT section 5
 
 
 # --- Integrity ------------------------------------------------------------------------

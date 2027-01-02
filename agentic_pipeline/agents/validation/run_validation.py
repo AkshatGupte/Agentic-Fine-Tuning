@@ -25,6 +25,9 @@ Run from the repository root (fish):
     # EHRSQL valid split (database found under --data-root, nested or flat layout)
     .venv-validation/bin/python -m agentic_pipeline.agents.validation.run_validation \\
         --source ehrsql --data-root data/raw/ehrsql/dataset/ehrsql --split valid --limit 200
+
+Version 2 (docs/V2_SPEC.md): add ``--config <this folder>/validation_v2.yaml`` and, for the round-trip
+check, ``--attempts <folder of run_round_trip.py>``.
 """
 
 from __future__ import annotations
@@ -39,12 +42,13 @@ import tempfile
 import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Mapping, Sequence
 
 import yaml
 
-from agentic_pipeline.agents.validation import adapters, integrity, verdict
+from agentic_pipeline.agents.validation import adapters, integrity, meaning, verdict
 from agentic_pipeline.agents.validation.verdict import DbCheck
 from common.sql.schema import get_schema
 
@@ -160,10 +164,13 @@ def run_analyzer(
 
 
 def load_config(config_path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return ``(runner_settings, analyzer_config)`` from validation.yaml."""
+    """Return ``(runner_settings, analyzer_config)``; a file with ``base`` adds to that file's settings."""
     with config_path.open(encoding="utf-8") as file:
         config = yaml.safe_load(file)
     runner = config.pop("runner", {}) or {}
+    if base := config.pop("base", None):
+        base_runner, base_config = load_config(config_path.with_name(base))
+        runner, config = {**base_runner, **runner}, {**base_config, **config}
     return runner, config
 
 
@@ -173,8 +180,16 @@ def validate_records(
     analyzer_config: dict[str, Any],
     run_dir: Path,
     antipattern_warning_patterns: Iterable[str] = (),
+    version2: Mapping[str, bool] | None = None,
+    attempts: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, DbCheck]]:
-    """Validate input records; return output records (same order) and database checks."""
+    """Validate input records; return output records (same order) and database checks.
+
+    ``version2`` switches on the checks of ``meaning.py``; ``attempts`` holds the round-trip replies
+    per record ID.
+    """
+    version2 = version2 or {}
+    round_trip = meaning.RoundTrip(attempts or {}) if version2.get("round_trip") else None
     duplicates = integrity.find_duplicate_ids(records)
     issues: list[list[integrity.Issue]] = []
     integrity_ms: list[float] = []
@@ -203,6 +218,28 @@ def validate_records(
         else:
             LOGGER.warning("database %s: %s", db_id, db_checks[db_id].code)
 
+    def checked_sql(record: dict[str, Any]) -> dict[str, str]:
+        """The SQL that the checks read, if it differs from the record's SQL."""
+        sql = record.get("sql")
+        if not version2.get("normal_ranges") or not isinstance(sql, str) or not meaning.uses_ehrsql_sql(record):
+            return {}
+        replaced = meaning.replace_ranges(sql)
+        return {} if replaced == sql else {"sql": replaced}
+
+    def meaning_checks(record: dict[str, Any], output: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        """Version 2 checks of one answerable record; skipped when its SQL failed a check or timed out."""
+        names = [name for name in ("empty_result", "round_trip") if version2.get(name)]
+        if output["status"] == "rejected" or output["checks"]["execution"]["status"] == "review":
+            return {name: verdict.make_check(duration_ms=None, status="skipped") for name in names}
+        changed = checked_sql(record)
+        sql, path = changed.get("sql", record["sql"]), db_paths[record["db_id"]]
+        checks = {}
+        if "empty_result" in names:
+            checks["empty_result"] = meaning.result_check(sql, path, meaning.uses_ehrsql_sql(record), bool(changed))
+        if round_trip is not None:
+            checks["round_trip"] = round_trip.check(record["id"], sql, path)
+        return checks
+
     to_analyze = [
         index
         for index, record in enumerate(records)
@@ -211,7 +248,7 @@ def validate_records(
     steps: dict[str, dict[str, dict[str, Any]]] = {}
     metrics: dict[str, dict[str, dict[str, Any]]] = {}
     if to_analyze:
-        rows = [analyzer_row(index, records[index]) for index in to_analyze]
+        rows = [analyzer_row(index, {**records[index], **checked_sql(records[index])}) for index in to_analyze]
         needed = {row["db_id"] for row in rows}
         LOGGER.info("running analyzer on %d of %d records", len(rows), len(records))
         steps, metrics = run_analyzer(
@@ -222,18 +259,21 @@ def validate_records(
     for index, record in enumerate(records):
         db_id = usable_db_id(record)
         record_id = record.get("id") if isinstance(record, dict) else None
-        outputs.append(
-            verdict.build_output(
-                record,
-                integrity_issues=issues[index],
-                integrity_ms=integrity_ms[index],
-                duplicate=isinstance(record_id, str) and record_id in duplicates,
-                db_check=db_checks.get(db_id) if db_id is not None else None,
-                steps=steps.get(str(index)),
-                metrics=metrics.get(str(index)),
-                antipattern_warning_patterns=antipattern_warning_patterns,
-            )
+        build = partial(
+            verdict.build_output,
+            record,
+            integrity_issues=issues[index],
+            integrity_ms=integrity_ms[index],
+            duplicate=isinstance(record_id, str) and record_id in duplicates,
+            db_check=db_checks.get(db_id) if db_id is not None else None,
+            steps=steps.get(str(index)),
+            metrics=metrics.get(str(index)),
+            antipattern_warning_patterns=antipattern_warning_patterns,
         )
+        output = build()
+        if version2 and isinstance(record, dict) and not is_impossible(record):
+            output = build(extra_checks=meaning_checks(record, output))
+        outputs.append(output)
     return outputs, db_checks
 
 
@@ -284,6 +324,7 @@ def run(
     output_dir: Path | None,
     run_name: str,
     run_info: dict[str, Any],
+    attempts: Mapping[str, Sequence[str]] | None = None,
 ) -> Path:
     """Validate ``records`` and write the report; return the run folder."""
     started = time.perf_counter()
@@ -293,7 +334,8 @@ def run(
     run_dir.mkdir(parents=True, exist_ok=False)  # never overwrite an earlier run
 
     outputs, db_checks = validate_records(
-        records, db_root, analyzer_config, run_dir, runner_settings.get("antipattern_warning_patterns") or ()
+        records, db_root, analyzer_config, run_dir, runner_settings.get("antipattern_warning_patterns") or (),
+        runner_settings.get("version2"), attempts,
     )
     summary = {
         "run_name": run_name,
@@ -319,6 +361,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--split", choices=tuple(adapters.EHRSQL_SPLIT_ROLES), help="EHRSQL split (ehrsql)")
     parser.add_argument("--db-root", type=Path, help="Database folder; ehrsql default: --data-root")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="validation.yaml")
+    parser.add_argument("--attempts", type=Path, help="Version 2: output folder of run_round_trip.py")
     parser.add_argument("--output-dir", type=Path, help="Report folder (default: runner.output_dir in the yaml)")
     parser.add_argument("--run-name", help="Run subfolder name (default: <source>_<split>_<time>)")
     parser.add_argument("--limit", type=int, help="Validate only the first N records")
@@ -361,7 +404,13 @@ def main(argv: list[str] | None = None) -> int:
     run_name = args.run_name or f"{args.source}_{split}_{timestamp}{'_smoke' if args.smoke else ''}"
     LOGGER.info("validating %d of %d records (%s %s)", len(records), total, args.source, split)
 
-    run_dir = run(records, db_root, args.config, args.output_dir, run_name, run_info)
+    attempts = None
+    if args.attempts is not None:
+        from agentic_pipeline.agents.validation.run_round_trip import load_attempts
+
+        attempts = load_attempts(args.attempts)
+        run_info["attempts"] = str(args.attempts)
+    run_dir = run(records, db_root, args.config, args.output_dir, run_name, run_info, attempts)
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
     print(f"\n{summary['records']} records: " + ", ".join(f"{n} {s}" for s, n in sorted(summary["by_status"].items())))
     for kind in ("error_codes", "warning_codes"):

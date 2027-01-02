@@ -56,6 +56,9 @@ CODE_EFFECTS: dict[str, Effect] = {
     "ANTIPATTERN_DEFECT": "needs_review",
     "CONSISTENCY_CONTRADICTION": "needs_review",
     "CHECK_INCONCLUSIVE": "needs_review",
+    "EMPTY_RESULT_REVIEW": "needs_review",   # version 2
+    "ROUND_TRIP_NO_MATCH": "needs_review",   # version 2
+    "NORMAL_RANGES_REPLACED": "warning",     # version 2
     "EMPTY_RESULT": "warning",
     "NONDETERMINISTIC_RESULT": "warning",
     "ANTIPATTERN_REMARK": "warning",
@@ -307,6 +310,7 @@ def build_output(
     steps: dict[str, dict[str, Any]] | None = None,
     metrics: dict[str, dict[str, Any]] | None = None,
     antipattern_warning_patterns: Iterable[str] = (),
+    extra_checks: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build one output record (DATA_CONTRACT section 2).
 
@@ -317,6 +321,7 @@ def build_output(
       (metrics file stem -> metric line; ``schema_validation`` is per database)
       give the database and SQL checks.
     - ``antipattern_warning_patterns``: antipattern defects reported as warnings.
+    - ``extra_checks``: the version 2 checks (``meaning.py``); None in version 1.
     """
     fields = record if isinstance(record, dict) else {}
     checks: dict[str, dict[str, Any]] = {"integrity": integrity_check(integrity_issues, duplicate, integrity_ms)}
@@ -348,6 +353,7 @@ def build_output(
             for name in SQL_CHECKS:
                 checks[name] = mapper[name](steps.get(ANALYZER_STEPS[name]), metrics.get(METRIC_FILES[name]))
 
+    checks.update(extra_checks or {})
     return {
         "id": fields.get("id"),
         "status": record_status(checks, fields.get("source")),

@@ -105,7 +105,8 @@ def same_outcome(left: Result, right: Result) -> bool:
     return (left.ok, left.rows, left.error_type) == (right.ok, right.rows, right.error_type)
 
 
-def draw_pairs(source: str, records: Sequence[Record], db_root: Path, count: int) -> tuple[list[Record], int]:
+def draw_pairs(source: str, records: Sequence[Record], db_root: Path, count: int,
+               seed: int = SEED) -> tuple[list[Record], int]:
     """Draw ``count`` random pairs, with SQL rewritten by sqlglot; also return how many were skipped.
 
     A pair is skipped only if sqlglot cannot rewrite its SQL with the same outcome. Nothing else is
@@ -113,7 +114,7 @@ def draw_pairs(source: str, records: Sequence[Record], db_root: Path, count: int
     """
     drawn: list[Record] = []
     skipped = 0
-    for record in random.Random(f"{SEED}:{source}:draw").sample(list(records), len(records)):
+    for record in random.Random(f"{seed}:{source}:draw").sample(list(records), len(records)):
         if len(drawn) == count:
             break
         path = database_path(db_root, record["db_id"])
@@ -133,17 +134,22 @@ def draw_pairs(source: str, records: Sequence[Record], db_root: Path, count: int
 
 
 class WrongQuestions:
-    """Choose another record's question, whose own SQL gives another answer on the same database."""
+    """Choose another record's question, whose own SQL gives another answer on the same database.
 
-    def __init__(self, source: str, records: Sequence[Record], db_root: Path) -> None:
+    Random questions come from ``random_from`` if given, else from all records.
+    """
+
+    def __init__(self, source: str, records: Sequence[Record], db_root: Path,
+                 random_from: Sequence[Record] | None = None) -> None:
         self.source, self.db_root = source, db_root
         self.by_db: dict[str, list[Record]] = defaultdict(list)
         for record in records:
             self.by_db[record["db_id"]].append({"id": record["id"], "question": record["question"], "sql": record["sql"]})
+        self.random_from = random_from
         self.indexes: dict[str, BM25Index] = {}
         self.answers: dict[str, Result] = {}
 
-    def _first_wrong(self, pair: Record, options: Iterable[Record]) -> str | None:
+    def _first_wrong(self, pair: Record, options: Iterable[Record]) -> Record | None:
         path = database_path(self.db_root, pair["db_id"])
         answer = execute(self.source, pair["sql"], path)
         key = sql_keys(pair["sql"])[0]
@@ -155,38 +161,44 @@ class WrongQuestions:
             if other["id"] not in self.answers:
                 self.answers[other["id"]] = execute(self.source, other["sql"], path)
             if not same_outcome(self.answers[other["id"]], answer):
-                return other["question"]
+                return other
         return None
 
-    def random(self, pair: Record, rng: random.Random) -> str | None:
-        options = self.by_db[pair["db_id"]]
+    def random(self, pair: Record, rng: random.Random) -> Record | None:
+        options = self.by_db[pair["db_id"]] if self.random_from is None else list(self.random_from)
         return self._first_wrong(pair, rng.sample(options, min(SIMILAR_FROM, len(options))))
 
-    def similar(self, pair: Record) -> str | None:
+    def similar(self, pair: Record) -> Record | None:
         db_id = pair["db_id"]
         if db_id not in self.indexes:
             self.indexes[db_id] = BM25Index(self.by_db[db_id])
         return self._first_wrong(pair, self.indexes[db_id].top_k(pair["question"], SIMILAR_FROM))
 
 
-def add_errors(pair: Record, database: noise.Database, questions: WrongQuestions) -> list[Record]:
-    """Return one copy of the pair for each error type that fits."""
+def add_errors(pair: Record, database: noise.Database, questions: WrongQuestions, seed: int = SEED,
+               question_ids: bool = False) -> list[Record]:
+    """Return one copy of the pair for each error type that fits.
+
+    ``question_ids`` adds the ID of the record that the question comes from.
+    """
     copies = []
     tree = noise.parse(pair["sql"])
     for error in noise.ERROR_TYPES:
-        rng = random.Random(f"{SEED}:{pair['base_id']}:{error}")
-        question, sql = pair["question"], pair["sql"]
+        rng = random.Random(f"{seed}:{pair['base_id']}:{error}")
+        asked, sql = {"id": pair["base_id"], "question": pair["question"]}, pair["sql"]
         if error == "random_question":
-            question = questions.random(pair, rng)
+            asked = questions.random(pair, rng)
         elif error == "similar_question":
-            question = questions.similar(pair)
+            asked = questions.similar(pair)
         else:
             sql = noise.damage_sql(error, tree, database, rng)
-        if question is None or sql is None:
+        if asked is None or sql is None:
             continue
         if error in noise.GROUPS["structure"] and execute(pair["set"], sql, database.path).ok:
             continue  # SQLite still accepts it, for example a quoted name that turned into text
-        copies.append({**{key: value for key, value in pair.items() if key != "original_sql"}, "id": f"{pair['base_id']}#{error}", "error": error, "question": question, "sql": sql})
+        copies.append({**{key: value for key, value in pair.items() if key != "original_sql"}, "id": f"{pair['base_id']}#{error}", "error": error, "question": asked["question"], "sql": sql})
+        if question_ids:
+            copies[-1]["question_id"] = asked["id"]
     return copies
 
 
@@ -235,15 +247,21 @@ def to_record(pair: Record) -> Record:
             "is_impossible": False, "role": "train", "source": pair["set"], "split": "noise", "original": {}}
 
 
-def run_agent(pairs: Sequence[Record], db_root: Path, run_dir: Path) -> list[Record]:
-    """Run the Validation Agent with its normal settings; return status and codes per pair."""
+def run_agent(pairs: Sequence[Record], db_root: Path, run_dir: Path, version2: Mapping[str, bool] | None = None,
+              attempts: Mapping[str, Sequence[str]] | None = None) -> list[Record]:
+    """Run the Validation Agent with its normal settings; return status and codes per pair.
+
+    ``version2`` and ``attempts`` (replies per pair ID) add the version 2 checks (docs/V2_SPEC.md).
+    """
     from agentic_pipeline.agents.validation import run_validation  # needs the analyzer
 
     runner, config = run_validation.load_config(run_validation.DEFAULT_CONFIG)
     run_dir.mkdir(parents=True, exist_ok=True)
     outputs, _ = run_validation.validate_records(
-        [to_record(pair) for pair in pairs], db_root, config, run_dir, runner.get("antipattern_warning_patterns") or ())
-    return [{"status": output["status"], "codes": sorted({error["code"] for error in output["errors"]})}
+        [to_record(pair) for pair in pairs], db_root, config, run_dir, runner.get("antipattern_warning_patterns") or (),
+        version2, attempts)
+    return [{"status": output["status"], "codes": sorted({error["code"] for error in output["errors"]}),
+             **({"matches": output["checks"].get("round_trip", {}).get("matches")} if version2 else {})}
             for output in outputs]
 
 

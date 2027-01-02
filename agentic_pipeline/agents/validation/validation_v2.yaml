@@ -1,0 +1,8 @@
+# Validation Agent version 2 (docs/V2_SPEC.md): all of validation.yaml plus the checks of meaning.py.
+base: validation.yaml
+
+runner:
+  version2:
+    normal_ranges: true   # replace EHRSQL's normal-range names with numbers before checking
+    empty_result: true    # no rows or only NULL -> needs_review
+    round_trip: true      # needs the attempts of run_round_trip.py; missing attempts -> needs_review

@@ -753,6 +753,15 @@ Keep entries short. Newest entry at the bottom.
 - `approved_pairs.jsonl` (59 pairs, sha256 843d363b4c496b49f77fb5412895aa8bebc446dc516ddaa866a2d5ee0c613a64) stays in `data/generated/`; it goes to Kaggle as a private dataset only.
 - Next: run draw 1 on Kaggle; write the spec of Validation Agent version 2 meanwhile.
 
+### 2027-01-02 | Validation (E2) | Version 2 specified and built; not tested on new pairs yet
+- Decision (user, 2027-01-02): `agentic_pipeline/agents/validation/docs/V2_SPEC.md` approved. Version 2 adds the normal-range fix, an empty-result check and the round-trip check. The new checks give `needs_review`, never `rejected`.
+- Targets fixed before the run: broken SQL 100%, wrong meaning at least 85%, wrong questions at least 90%, clean pairs stopped at most 40%.
+- Found: version 1 wrongly rejected all 79 `train` and 4 `valid` pairs that it rejects. They use EHRSQL's normal-range names, and all 83 run after its official rewrite. The frozen gate sets do not change.
+- Development estimate, not a result: with saved pilot replies (patterns hidden), the round trip stops 336/351 wrong-meaning, 196/198 wrong-question and 36/100 clean pairs.
+- Built on branch `feature/validation-v2`: `meaning.py`, `validation_v2.yaml`, `run_round_trip.py`, `run_v2_test.py` and options in `run_validation.py` and `run_noise.py`. The Kaggle run reads training IDs only, so no question is uploaded.
+- Version 1 is unchanged: same pairs file and same labels and codes on all 4,809 pairs of the noise experiment. 222 validation tests pass (15 new). The GPU run is tested with a fake model only.
+- Next: make the 200 new pairs and run the local checks, then the Kaggle run after the small-organization draws.
+
 ---
 
 ## Open questions
